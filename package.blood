@@ -1,0 +1,15 @@
+Package {
+    name: "blood_vk_compute"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["vk*", "bv_*"]
+        common: Link { c_sources: ["src/vk_helpers.c"] }
+        linux: Link { libs: ["vulkan"] }
+        macos: Link { libs: ["vulkan"] }
+        windows: Link { libs: ["vulkan-1"] }
+    }
+    batches: [
+        Batch { name: "default", include: ["*.blood", "gpu_integration_tests.blood"], exclude: ["src/**"] }
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["*.blood", "gpu_integration_tests.blood"], exclude: ["src/**"] }
+    ]
+}
