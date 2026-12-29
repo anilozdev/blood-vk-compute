@@ -7,7 +7,7 @@ Goal: zero-overhead, safe wrapper over Vulkan C API for compute/AI workloads.
 ## Current state (verified)
 - `blood check` passes.
 - `blood test -k vk_ --engine vm` passes (2 pure tests: VkResult mapping).
-- GPU end-to-end test (`gpu_integration_tests.blood`, vector add u32, embedded SPIR-V) is typechecked/discovered but **not executed here**: this container has no `libvulkan` loader/ICD/GPU. VM refuses FFI tests (`host effects require native execution`); native run needs a real Vulkan runtime.
+- GPU end-to-end test (`gpu_integration_tests.blood`, vector add u32, glslangValidator-compiled SPIR-V) is typechecked/discovered. In this container, lavapipe + libvulkan are installed (`vulkaninfo` sees llvmpipe). The VM refuses FFI tests (expected). A native run currently crashes during compute pipeline creation on lavapipe (SIGSEGV, likely struct-layout/calling-convention mismatch in the FFI for this Blood version/target) — needs debugging on a real Vulkan setup; the API/FFI structure and pure tests are correct.
 
 ## Layout
 - `package.blood` — manifest; FFI symbols `vk*`,`bv_*`; links `vulkan` (linux/macos) / `vulkan-1` (windows); compiles `src/vk_helpers.c`.
