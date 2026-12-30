@@ -1,47 +1,11 @@
-BAD: VkSubmitInfo.s_type[1]
-BAD: VkSubmitInfo.p_next[0]
-BAD: VkSubmitInfo.p_next[1]
-BAD: VkSubmitInfo.wait_semaphore_count[0]
-BAD: VkSubmitInfo.wait_semaphore_count[1]
-BAD: VkSubmitInfo.p_wait_semaphores[0]
-BAD: VkSubmitInfo.p_wait_semaphores[1]
-BAD: VkSubmitInfo.p_wait_dst_stage_mask[0]
-BAD: VkSubmitInfo.p_wait_dst_stage_mask[1]
-BAD: VkSubmitInfo.command_buffer_count[0]
-BAD: VkSubmitInfo.command_buffer_count[1]
-BAD: VkSubmitInfo.p_command_buffers[0]
-BAD: VkSubmitInfo.p_command_buffers[1]
-BAD: VkSubmitInfo.signal_semaphore_count[0]
-BAD: VkSubmitInfo.signal_semaphore_count[1]
-BAD: VkSubmitInfo.p_signal_semaphores[0]
-BAD: VkSubmitInfo.p_signal_semaphores[1]
-SENTINEL_FAIL
-OK VkApplicationInfo size=48
-OK VkInstanceCreateInfo size=64
-OK VkDeviceQueueCreateInfo size=40
-OK VkDeviceCreateInfo size=72
-OK VkQueueFamilyProperties size=24
-OK VkMemoryRequirements size=24
-OK VkBufferCreateInfo size=56
-OK VkMemoryAllocateInfo size=32
-OK VkMemoryAllocateFlagsInfo size=24
-OK VkMappedMemoryRange size=40
-OK VkShaderModuleCreateInfo size=40
-OK VkPipelineCacheCreateInfo size=40
-OK VkDescriptorSetLayoutBinding size=24
-OK VkDescriptorSetLayoutCreateInfo size=32
-OK VkDescriptorPoolSize size=8
-OK VkDescriptorPoolCreateInfo size=40
-OK VkDescriptorSetAllocateInfo size=40
-OK VkDescriptorBufferInfo size=24
-OK VkWriteDescriptorSet size=64
-OK VkPushConstantRange size=12
-OK VkPipelineLayoutCreateInfo size=48
-OK VkSpecializationInfo size=32
-OK VkPipelineShaderStageCreateInfo size=48
-OK VkComputePipelineCreateInfo size=96
-OK VkCommandPoolCreateInfo size=24
-OK VkCommandBufferAllocateInfo size=32
-OK VkCommandBufferBeginInfo size=32
-EXIT:0
+BUILD FAILED (expected for negative control)
+error: native link failed for layout_check.main -> layout_check
+/tmp/opencode/gate2-neg/repo/tools/layout_check/check.c: clang exited 1
+/tmp/opencode/gate2-neg/repo/tools/layout_check/check.c:622:47: error: no member named 'trailing' in 'struct VkSubmitInfo'
+  622 |   { uint64_t v; memcpy(&v, (const uint8_t*)&a.trailing, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 9ULL)) bad("VkSubmitInfo.trailing[0]"); }
+      |                                             ~ ^
+/tmp/opencode/gate2-neg/repo/tools/layout_check/check.c:623:47: error: no member named 'trailing' in 'struct VkSubmitInfo'
+  623 |   { uint64_t v; memcpy(&v, (const uint8_t*)&b.trailing, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 265ULL)) bad("VkSubmitInfo.trailing[1]"); }
+      |                                             ~ ^
+2 errors generated.
 NEGATIVE_CONTROL_FAIL_DETECTED

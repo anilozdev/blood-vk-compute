@@ -43,5 +43,4 @@ OK VkComputePipelineCreateInfo size=96
 OK VkCommandPoolCreateInfo size=24
 OK VkCommandBufferAllocateInfo size=32
 OK VkCommandBufferBeginInfo size=32
-EXIT:0
 NEGATIVE_CONTROL_FAIL_DETECTED

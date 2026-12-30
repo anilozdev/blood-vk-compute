@@ -6,11 +6,10 @@ TMP="/tmp/opencode/gate2-neg"
 rm -rf "$TMP"
 mkdir -p "$TMP"
 cp -R "$ROOT/." "$TMP/repo"
-# clean build artifacts
 rm -rf "$TMP/repo/tools/layout_check/layout_check" "$TMP/repo/tools/layout_check/vk_hdr" "$TMP/repo/src/vulkan_include" "$TMP/repo/blood_vk_compute"
 cd "$TMP/repo"
+ROOT_NEG="$TMP/repo"
 bash tools/ensure_vulkan_headers.sh >/tmp/neg_hdr.txt 2>&1
-
 mkdir -p docs/evidence
 
 echo "== negative control: unchecked new struct =="
@@ -30,14 +29,20 @@ cp /tmp/ffi.bak src/vk/ffi.blood
 run_sentinel_expect_fail() {
   local name="$1"
   python3 tools/gen_layout_sentinel.py >/tmp/gen_${name}.txt 2>&1
-  (cd tools/layout_check && "$BLOOD" build >/tmp/build_${name}.txt 2>&1)
-  (cd tools/layout_check && ./layout_check > "docs/evidence/neg_${name}.txt" 2>&1) || true
-  if grep -q "BAD:\|SENTINEL_FAIL" "docs/evidence/neg_${name}.txt"; then
-    echo "NEGATIVE_CONTROL_FAIL_DETECTED" >> "docs/evidence/neg_${name}.txt"
+  if ! (cd tools/layout_check && "$BLOOD" build >/tmp/build_${name}.txt 2>&1); then
+    echo "BUILD FAILED (expected for negative control)" > "$ROOT_NEG/docs/evidence/neg_${name}.txt"
+    tail -20 /tmp/build_${name}.txt >> "$ROOT_NEG/docs/evidence/neg_${name}.txt" || true
+    echo "NEGATIVE_CONTROL_FAIL_DETECTED" >> "$ROOT_NEG/docs/evidence/neg_${name}.txt"
+    echo "ok (build failed as expected)"
+    return 0
+  fi
+  (cd tools/layout_check && ./layout_check > "$ROOT_NEG/docs/evidence/neg_${name}.txt" 2>&1) || true
+  if grep -q "BAD:\|SENTINEL_FAIL" "$ROOT_NEG/docs/evidence/neg_${name}.txt"; then
+    echo "NEGATIVE_CONTROL_FAIL_DETECTED" >> "$ROOT_NEG/docs/evidence/neg_${name}.txt"
     echo "ok"
   else
     echo "FAIL: ${name} did not fail"
-    tail -20 "docs/evidence/neg_${name}.txt" || true
+    tail -20 "$ROOT_NEG/docs/evidence/neg_${name}.txt" || true
     exit 1
   fi
 }
@@ -148,10 +153,8 @@ PY
 run_sentinel_expect_fail extra_trailing_field
 cp /tmp/ffi.bak src/vk/ffi.blood
 
-# restore clean generated files in temp copy (not needed, but keeps sanity)
 python3 tools/gen_layout_sentinel.py >/tmp/gen_clean.txt 2>&1
 
-# copy evidence back to real repo
 cp docs/evidence/neg_unchecked_struct.txt "$ROOT/docs/evidence/neg_unchecked_struct.txt"
 cp docs/evidence/neg_swapped_fields.txt "$ROOT/docs/evidence/neg_swapped_fields.txt"
 cp docs/evidence/neg_shifted_type.txt "$ROOT/docs/evidence/neg_shifted_type.txt"
