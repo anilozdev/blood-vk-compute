@@ -40,10 +40,10 @@ if grep -q 'libs: \["vulkan"\]' package.blood || grep -q 'libs: \["vulkan-1"\]' 
 else
   ok "package.blood does not link vulkan"
 fi
-if grep -R "dlopen\|dlsym" src/vk_helpers.c >/tmp/gate2_dlopen.txt 2>&1; then
-  ok "dlopen/dlsym present in src/vk_helpers.c"
+if grep -R "dlopen\|dlsym" src/vk_loader.c src/vk_helpers.c >/tmp/gate2_dlopen.txt 2>&1; then
+  ok "dlopen/dlsym present in loader C source"
 else
-  bad "no dlopen/dlsym in src/vk_helpers.c"
+  bad "no dlopen/dlsym in loader C source"
 fi
 
 echo "== item 6: missing loader/symbol typed Blood errors =="

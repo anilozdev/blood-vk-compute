@@ -30,6 +30,8 @@ Discovery script: `tools/check_vk_layout.py` scans `src/vk/*.blood` for `@repr(C
 
 ## Item 3: sentinel + stride check passes for every struct
 
+Result: `SENTINEL_OK checked=47`
+
 ```
 $ (cd tools/layout_check && ./layout_check) | tail -10
 OK VkQueryPoolCreateInfo size=32
