@@ -1,0 +1,41 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint cols;
+    float eps;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer X { float x[]; };
+layout(set = 0, binding = 1) readonly buffer W { float weight[]; };
+layout(set = 0, binding = 2) buffer Y { float y[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+
+    float local_sq = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float v = x[base + c];
+        local_sq += v * v;
+    }
+    sdata[tid] = local_sq;
+    barrier();
+
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            sdata[tid] += sdata[tid + s];
+        }
+        barrier();
+    }
+
+    float inv_rms = inversesqrt((sdata[0] / float(params.cols)) + params.eps);
+    barrier();
+
+    for (uint c = tid; c < params.cols; c += 64u) {
+        y[base + c] = x[base + c] * inv_rms * weight[c];
+    }
+}

@@ -1,0 +1,53 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Simplified Q4_K super-block GEMV (256 weights per block):
+// Layout per block (144 bytes): f16 d (2B), f16 dmin (2B), uint8 scales[12], uint8 qs[128].
+layout(push_constant) uniform Params {
+    uint rows;
+    uint super_blocks_per_row;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Weights { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer Input { float x[]; };
+layout(set = 0, binding = 2) buffer Output { float y[]; };
+
+uint read_byte(uint byte_off) {
+    uint word = w_words[byte_off >> 2u];
+    return (word >> ((byte_off & 3u) * 8u)) & 255u;
+}
+
+float read_f16(uint byte_off) {
+    uint lo = read_byte(byte_off);
+    uint hi = read_byte(byte_off + 1u);
+    return unpackHalf2x16(lo | (hi << 8u)).x;
+}
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= params.rows) return;
+    uint sb_base = row * params.super_blocks_per_row;
+    float acc = 0.0;
+
+    for (uint sb = 0u; sb < params.super_blocks_per_row; sb++) {
+        uint boff = (sb_base + sb) * 144u;
+        float d = read_f16(boff);
+        float dmin = read_f16(boff + 2u);
+        uint x_sb = sb * 256u;
+        for (uint g = 0u; g < 8u; g++) {
+            uint sc_byte = read_byte(boff + 4u + g);
+            float sc = d * float(sc_byte & 63u);
+            float mn = dmin * float((g < 4u) ? (read_byte(boff + 8u + g) & 63u) : (read_byte(boff + 4u + g) >> 6u));
+            uint q_base = boff + 16u + g * 16u;
+            uint x_base = x_sb + g * 32u;
+            for (uint i = 0u; i < 16u; i++) {
+                uint p = read_byte(q_base + i);
+                float q0 = float(p & 15u);
+                float q1 = float(p >> 4u);
+                acc += (sc * q0 - mn) * x[x_base + i];
+                acc += (sc * q1 - mn) * x[x_base + i + 16u];
+            }
+        }
+    }
+    y[row] = acc;
+}

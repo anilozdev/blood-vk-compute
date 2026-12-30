@@ -1,0 +1,71 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// NCHW 2D pooling & bilinear resize:
+// mode 0: MaxPool2D, mode 1: AvgPool2D, mode 2: Bilinear resize
+layout(push_constant) uniform Params {
+    uint channels;
+    uint in_h;
+    uint in_w;
+    uint out_h;
+    uint out_w;
+    uint kh;
+    uint kw;
+    uint stride;
+    uint mode;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float x[]; };
+layout(set = 0, binding = 1) buffer Out { float y[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint total = params.channels * params.out_h * params.out_w;
+    if (idx >= total || params.out_w == 0u || params.out_h == 0u) return;
+
+    uint ow = idx % params.out_w;
+    uint tmp = idx / params.out_w;
+    uint oh = tmp % params.out_h;
+    uint c = tmp / params.out_h;
+    uint c_base = c * params.in_h * params.in_w;
+
+    if (params.mode == 2u) {
+        float sy = (params.out_h > 1u) ? (float(oh) * float(params.in_h - 1u) / float(params.out_h - 1u)) : 0.0;
+        float sx = (params.out_w > 1u) ? (float(ow) * float(params.in_w - 1u) / float(params.out_w - 1u)) : 0.0;
+        uint y0 = uint(floor(sy));
+        uint x0 = uint(floor(sx));
+        uint y1 = min(y0 + 1u, params.in_h - 1u);
+        uint x1 = min(x0 + 1u, params.in_w - 1u);
+        float fy = sy - float(y0);
+        float fx = sx - float(x0);
+        float v00 = x[c_base + y0 * params.in_w + x0];
+        float v01 = x[c_base + y0 * params.in_w + x1];
+        float v10 = x[c_base + y1 * params.in_w + x0];
+        float v11 = x[c_base + y1 * params.in_w + x1];
+        float top = mix(v00, v01, fx);
+        float bot = mix(v10, v11, fx);
+        y[idx] = mix(top, bot, fy);
+        return;
+    }
+
+    float best = -3.402823466e+38;
+    float sum = 0.0;
+    uint cnt = 0u;
+    for (uint ky = 0u; ky < params.kh; ky++) {
+        uint ih = oh * params.stride + ky;
+        if (ih >= params.in_h) continue;
+        for (uint kx = 0u; kx < params.kw; kx++) {
+            uint iw = ow * params.stride + kx;
+            if (iw >= params.in_w) continue;
+            float v = x[c_base + ih * params.in_w + iw];
+            best = max(best, v);
+            sum += v;
+            cnt++;
+        }
+    }
+    if (params.mode == 0u) {
+        y[idx] = (cnt > 0u) ? best : 0.0;
+    } else {
+        y[idx] = (cnt > 0u) ? (sum / float(cnt)) : 0.0;
+    }
+}

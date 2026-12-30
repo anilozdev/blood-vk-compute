@@ -1,0 +1,56 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// NCHW 2D convolution (also serves Conv1D when H=1, and depthwise when groups=in_c).
+layout(push_constant) uniform Params {
+    uint in_c;
+    uint in_h;
+    uint in_w;
+    uint out_c;
+    uint out_h;
+    uint out_w;
+    uint kh;
+    uint kw;
+    uint stride_h;
+    uint stride_w;
+    uint pad_h;
+    uint pad_w;
+    uint groups;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float x[]; };
+layout(set = 0, binding = 1) readonly buffer Weight { float w[]; };
+layout(set = 0, binding = 2) buffer Out { float y[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint total = params.out_c * params.out_h * params.out_w;
+    if (idx >= total || params.groups == 0u) return;
+
+    uint ow = idx % params.out_w;
+    uint tmp = idx / params.out_w;
+    uint oh = tmp % params.out_h;
+    uint oc = tmp / params.out_h;
+
+    uint ic_per_g = params.in_c / params.groups;
+    uint oc_per_g = params.out_c / params.groups;
+    uint g = oc / max(oc_per_g, 1u);
+    uint ic_start = g * ic_per_g;
+
+    float acc = 0.0;
+    for (uint ic_rel = 0u; ic_rel < ic_per_g; ic_rel++) {
+        uint ic = ic_start + ic_rel;
+        for (uint ky = 0u; ky < params.kh; ky++) {
+            int ih = int(oh * params.stride_h + ky) - int(params.pad_h);
+            if (ih < 0 || ih >= int(params.in_h)) continue;
+            for (uint kx = 0u; kx < params.kw; kx++) {
+                int iw = int(ow * params.stride_w + kx) - int(params.pad_w);
+                if (iw < 0 || iw >= int(params.in_w)) continue;
+                uint x_idx = (ic * params.in_h + uint(ih)) * params.in_w + uint(iw);
+                uint w_idx = ((oc * ic_per_g + ic_rel) * params.kh + ky) * params.kw + kx;
+                acc += x[x_idx] * w[w_idx];
+            }
+        }
+    }
+    y[idx] = acc;
+}

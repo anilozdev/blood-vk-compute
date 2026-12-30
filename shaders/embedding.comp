@@ -1,0 +1,23 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint seq_len;
+    uint dim;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Tokens { uint tokens[]; };
+layout(set = 0, binding = 1) readonly buffer Table { float table[]; };
+layout(set = 0, binding = 2) buffer Out { float out_data[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint total = params.seq_len * params.dim;
+    if (idx >= total) {
+        return;
+    }
+    uint t = idx / params.dim;
+    uint d = idx % params.dim;
+    uint tok = tokens[t];
+    out_data[idx] = table[tok * params.dim + d];
+}

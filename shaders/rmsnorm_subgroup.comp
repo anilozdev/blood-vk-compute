@@ -1,0 +1,41 @@
+#version 450
+#extension GL_KHR_shader_subgroup_arithmetic : enable
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint cols;
+    float eps;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer X { float x[]; };
+layout(set = 0, binding = 1) readonly buffer W { float weight[]; };
+layout(set = 0, binding = 2) buffer Y { float y[]; };
+
+shared float sg_buf[64];
+shared float inv_rms_shared;
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+
+    float local_sq = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float v = x[base + c];
+        local_sq += v * v;
+    }
+    float sg_sq = subgroupAdd(local_sq);
+    if (subgroupElect()) { sg_buf[gl_SubgroupID] = sg_sq; }
+    barrier();
+    if (tid == 0u) {
+        float s = 0.0;
+        for (uint i = 0u; i < gl_NumSubgroups; i++) { s += sg_buf[i]; }
+        inv_rms_shared = inversesqrt((s / float(params.cols)) + params.eps);
+    }
+    barrier();
+    float inv_rms = inv_rms_shared;
+
+    for (uint c = tid; c < params.cols; c += 64u) {
+        y[base + c] = x[base + c] * inv_rms * weight[c];
+    }
+}

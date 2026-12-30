@@ -1,0 +1,53 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Row-wise RMSNorm backward pass w.r.t. input X:
+// dX[c] = inv_rms * (dY[c] * W[c] - X[c] * (dot(dY*W, X) / cols) * inv_rms^2)
+layout(push_constant) uniform Params {
+    uint cols;
+    float eps;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer X { float x[]; };
+layout(set = 0, binding = 1) readonly buffer W { float w[]; };
+layout(set = 0, binding = 2) readonly buffer DY { float dy[]; };
+layout(set = 0, binding = 3) buffer DX { float dx[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+
+    float lsq = 0.0;
+    float ldot = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float xv = x[base + c];
+        lsq += xv * xv;
+        ldot += dy[base + c] * w[c] * xv;
+    }
+    sdata[tid] = lsq;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) sdata[tid] += sdata[tid + s];
+        barrier();
+    }
+    float inv_rms = inversesqrt((sdata[0] / float(max(params.cols, 1u))) + params.eps);
+    barrier();
+
+    sdata[tid] = ldot;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) sdata[tid] += sdata[tid + s];
+        barrier();
+    }
+    float mean_dot = sdata[0] / float(max(params.cols, 1u));
+    float inv_rms2 = inv_rms * inv_rms;
+    barrier();
+
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float grad = dy[base + c] * w[c] - x[base + c] * mean_dot * inv_rms2;
+        dx[base + c] = grad * inv_rms;
+    }
+}

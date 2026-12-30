@@ -1,0 +1,31 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Parallel bitonic sort pass (keys + values/indices, ascending).
+// Host invokes for k = 2,4,...,N and j = k/2,k/4,...,1.
+layout(push_constant) uniform Params {
+    uint n;
+    uint j;
+    uint k;
+} params;
+
+layout(set = 0, binding = 0) buffer Keys { uint keys[]; };
+layout(set = 0, binding = 1) buffer Vals { uint vals[]; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= params.n) return;
+    uint ixj = i ^ params.j;
+    if (ixj <= i || ixj >= params.n) return;
+    bool ascending = ((i & params.k) == 0u);
+    uint ki = keys[i];
+    uint kj = keys[ixj];
+    bool swap = ascending ? (ki > kj) : (ki < kj);
+    if (swap) {
+        keys[i] = kj;
+        keys[ixj] = ki;
+        uint vi = vals[i];
+        vals[i] = vals[ixj];
+        vals[ixj] = vi;
+    }
+}

@@ -1,0 +1,29 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint n;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float data_in[]; };
+layout(set = 0, binding = 1) buffer Out { float partial_sums[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint idx = gl_GlobalInvocationID.x;
+    sdata[tid] = (idx < params.n) ? data_in[idx] : 0.0;
+    barrier();
+
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            sdata[tid] += sdata[tid + s];
+        }
+        barrier();
+    }
+
+    if (tid == 0u) {
+        partial_sums[gl_WorkGroupID.x] = sdata[0];
+    }
+}

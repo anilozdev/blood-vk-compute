@@ -1,0 +1,107 @@
+namespace blood_vk_compute
+
+/// Benchmark result for a single GPU kernel or memory bandwidth test.
+@derive(Copy, Show)
+pub struct BenchmarkResult {
+    pub elapsed_ns: f64
+    pub gflops: f64
+    pub bandwidth_gb_s: f64
+}
+
+/// Measure tiled `f32` `MatMul` (`size x size`) throughput on `dev` using `TimestampPool`.
+pub fn bench_matmul_f32(dev: Device, size: u32, iterations: u32) -> BenchmarkResult needs { VulkanFFI } fails { VkError } {
+    let n = size
+    let count = (n * n).to_u64()
+    let bytes = count * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+    let b = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+    defer destroy_buffer(move c)
+    defer destroy_buffer(move b)
+    defer destroy_buffer(move a)
+
+    let spirv = kernel_matmul_f32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 12)?
+    defer destroy_pipeline(move pipe)
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, b)
+    pipeline_bind_buffer(pipe, 2, c)
+
+    let ts = create_timestamp_pool(dev, 2)?
+    defer destroy_timestamp_pool(move ts)
+    let batch = create_command_batch(dev)?
+    defer destroy_command_batch(move batch)
+
+    let push = pc_u32_3(n, n, n)
+    let gx = (n + 15) / 16
+    let gy = (n + 15) / 16
+
+    // Warmup
+    dispatch_with_push_constants(dev, pipe, batch, gx, gy, 1, push.view_of())?
+
+    batch_begin(mut batch)?
+    batch_reset_timestamps(batch, ts, 0, 2)
+    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+    batch_bind_pipeline(batch, pipe)
+    let i: u32 = 0
+    while i < iterations {
+        batch_push_constants(batch, pipe, push.view_of())?
+        batch_dispatch(batch, gx, gy, 1)
+        if i + 1 < iterations {
+            batch_compute_barrier(batch)
+        }
+        i = i + 1
+    }
+    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+
+    let total_ns = timestamp_elapsed_ns(ts, 0, 1)?
+    let avg_ns = if iterations > 0 { total_ns / iterations.to_f64() } else { total_ns }
+    let flops = 2.0 * n.to_f64() * n.to_f64() * n.to_f64()
+    let gflops = if avg_ns > 0.0 { flops / avg_ns } else { 0.0 }
+    let total_bytes = (3 * bytes).to_f64()
+    let bw = if avg_ns > 0.0 { total_bytes / avg_ns } else { 0.0 }
+    BenchmarkResult { elapsed_ns: avg_ns, gflops: gflops, bandwidth_gb_s: bw }
+}
+
+/// Measure host-to-device staging upload bandwidth (bytes / elapsed_ns = GB/s).
+pub fn bench_bandwidth_h2d(dev: Device, bytes: u64, iterations: u32) -> BenchmarkResult needs { VulkanFFI } fails { VkError } {
+    let aligned = align_up(bytes, 256)
+    let belt = create_staging_belt(dev, aligned)?
+    defer destroy_staging_belt(move belt)
+    let dst = create_storage_buffer(dev, aligned, BufferKind.DeviceLocal)?
+    defer destroy_buffer(move dst)
+    let ts = create_timestamp_pool(dev, 2)?
+    defer destroy_timestamp_pool(move ts)
+    let batch = create_command_batch(dev)?
+    defer destroy_command_batch(move batch)
+
+    // Warmup
+    batch_begin(mut batch)?
+    batch_copy_buffer(batch, belt.buf, dst, 0, 0, aligned)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+
+    batch_begin(mut batch)?
+    batch_reset_timestamps(batch, ts, 0, 2)
+    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+    let i: u32 = 0
+    while i < iterations {
+        batch_copy_buffer(batch, belt.buf, dst, 0, 0, aligned)
+        i = i + 1
+    }
+    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+
+    let total_ns = timestamp_elapsed_ns(ts, 0, 1)?
+    let avg_ns = if iterations > 0 { total_ns / iterations.to_f64() } else { total_ns }
+    let bw = if avg_ns > 0.0 { aligned.to_f64() / avg_ns } else { 0.0 }
+    BenchmarkResult { elapsed_ns: avg_ns, gflops: 0.0, bandwidth_gb_s: bw }
+}
+
+/// Format a `BenchmarkResult` as a single JSON object string for CI regression tracking.
+pub fn benchmark_result_to_json(name: str, r: BenchmarkResult) -> str {
+    "{\"name\":\"$name\",\"elapsed_ns\":${r.elapsed_ns},\"gflops\":${r.gflops},\"bandwidth_gb_s\":${r.bandwidth_gb_s}}"
+}

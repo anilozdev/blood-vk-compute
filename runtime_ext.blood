@@ -1,0 +1,1278 @@
+namespace blood_vk_compute
+
+// --- Memory heap & budget reporting (P5) ---
+
+/// Physical device VRAM heap summary (includes live `VK_EXT_memory_budget` usage when supported).
+@derive(Copy)
+pub struct MemoryBudgetInfo {
+    pub total_device_local_bytes: u64
+    pub total_host_visible_bytes: u64
+    pub live_device_local_budget_bytes: u64
+    pub live_device_local_usage_bytes: u64
+    pub live_host_visible_budget_bytes: u64
+    pub live_host_visible_usage_bytes: u64
+    pub has_rebar: bool
+    pub budget_extension_active: bool
+}
+
+/// Query device-local / host-visible memory heap totals, ReBAR availability, and live `VK_EXT_memory_budget` data.
+pub fn query_memory_budget(dev: Device) -> MemoryBudgetInfo needs { VulkanFFI } {
+    let mp_size = VulkanFFI.bv_mem_props_size()
+    let has_budget = has_device_extension(dev.physical_device, "VK_EXT_memory_budget")
+
+    let mp = zero_bytes(mp_size)
+    let budget_buf = zero_bytes(VulkanFFI.bv_mem_budget_props_size())
+    let p2_buf = zero_bytes(16 + mp_size)
+    if has_budget {
+        let bs = budget_buf.slice_mut(0, budget_buf.len())
+        VulkanFFI.bv_mem_budget_init(mut bs, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT)
+        let b_ptr = {
+            let p = budget_buf.slice_mut(0, budget_buf.len())
+            VulkanFFI.bv_mut_slice_ptr(mut p)
+        }
+        let s0 = p2_buf.slice_mut(0, p2_buf.len())
+        VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2.to_u32())
+        let s1 = p2_buf.slice_mut(0, p2_buf.len())
+        VulkanFFI.bv_write_u64(mut s1, 8, b_ptr)
+        let p2_ptr = {
+            let p = p2_buf.slice_mut(0, p2_buf.len())
+            VulkanFFI.bv_mut_slice_ptr(mut p)
+        }
+        VulkanFFI.vkGetPhysicalDeviceMemoryProperties2(dev.physical_device, p2_ptr)
+        keep(p2_buf)
+        keep(budget_buf)
+        // Copy embedded VkPhysicalDeviceMemoryProperties from offset 16.
+        let p2v = p2_buf.view_of()
+        let ms = mp.slice_mut(0, mp_size)
+        let i: u64 = 0
+        while i < mp_size {
+            ms[i] = p2v[16 + i]
+            i = i + 1
+        }
+    } else {
+        let ps = mp.slice_mut(0, mp_size)
+        let p_ptr = VulkanFFI.bv_mut_slice_ptr(mut ps)
+        VulkanFFI.vkGetPhysicalDeviceMemoryProperties(dev.physical_device, p_ptr)
+        keep(mp)
+    }
+
+    let mv = mp.view_of()
+    let bv = budget_buf.view_of()
+    let heap_count = VulkanFFI.bv_mem_heap_count(mv)
+    let total_dl: u64 = 0
+    let total_hv: u64 = 0
+    let live_dl_budget: u64 = 0
+    let live_dl_usage: u64 = 0
+    let live_hv_budget: u64 = 0
+    let live_hv_usage: u64 = 0
+    let hi: u32 = 0
+    while hi < heap_count {
+        let sz = VulkanFFI.bv_mem_heap_size(mv, hi)
+        let fl = VulkanFFI.bv_mem_heap_flags(mv, hi)
+        if (fl & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0 {
+            total_dl = total_dl + sz
+            if has_budget {
+                live_dl_budget = live_dl_budget + VulkanFFI.bv_mem_heap_budget(bv, hi)
+                live_dl_usage = live_dl_usage + VulkanFFI.bv_mem_heap_usage(bv, hi)
+            }
+        } else {
+            total_hv = total_hv + sz
+            if has_budget {
+                live_hv_budget = live_hv_budget + VulkanFFI.bv_mem_heap_budget(bv, hi)
+                live_hv_usage = live_hv_usage + VulkanFFI.bv_mem_heap_usage(bv, hi)
+            }
+        }
+        hi = hi + 1
+    }
+
+    let type_count = VulkanFFI.bv_mem_type_count(mv)
+    let has_rebar = false
+    let rebar_mask = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+    let ti: u32 = 0
+    while ti < type_count {
+        let tf = VulkanFFI.bv_mem_type_flags(mv, ti)
+        if (tf & rebar_mask) == rebar_mask {
+            has_rebar = true
+        }
+        ti = ti + 1
+    }
+
+    MemoryBudgetInfo {
+        total_device_local_bytes: total_dl,
+        total_host_visible_bytes: total_hv,
+        live_device_local_budget_bytes: if has_budget { live_dl_budget } else { total_dl },
+        live_device_local_usage_bytes: live_dl_usage,
+        live_host_visible_budget_bytes: if has_budget { live_hv_budget } else { total_hv },
+        live_host_visible_usage_bytes: live_hv_usage,
+        has_rebar: has_rebar,
+        budget_extension_active: has_budget,
+    }
+}
+
+/// Reclaim completely unused free-list tail bytes on `pool` by resetting offsets of empty blocks.
+/// Returns the number of bytes compacted back to bump space.
+pub fn pool_trim(mut pool: MemoryPool) -> u64 {
+    let reclaimed: u64 = 0
+    let bi: u64 = 0
+    while bi < pool.blocks.len() {
+        let bumped = pool.offsets[bi]
+        if bumped > 0 {
+            let free_in_blk: u64 = 0
+            let fi: u64 = 0
+            while fi < pool.free_sizes.len() {
+                if pool.free_blocks[fi] == bi {
+                    free_in_blk = free_in_blk + pool.free_sizes[fi]
+                }
+                fi = fi + 1
+            }
+            if free_in_blk >= bumped {
+                reclaimed = reclaimed + bumped
+                pool.offsets[bi] = 0
+                let nb: Vec<u64> = Vec.new<u64>()
+                let no: Vec<u64> = Vec.new<u64>()
+                let ns: Vec<u64> = Vec.new<u64>()
+                let k: u64 = 0
+                while k < pool.free_sizes.len() {
+                    if pool.free_blocks[k] != bi {
+                        nb.push(pool.free_blocks[k])
+                        no.push(pool.free_offsets[k])
+                        ns.push(pool.free_sizes[k])
+                    }
+                    k = k + 1
+                }
+                pool.free_blocks = nb
+                pool.free_offsets = no
+                pool.free_sizes = ns
+            }
+        }
+        bi = bi + 1
+    }
+    reclaimed
+}
+
+/// Summary statistics for a `MemoryPool`.
+@derive(Copy)
+pub struct PoolStats {
+    pub block_count: u64
+    pub total_capacity: u64
+    pub bumped_bytes: u64
+    pub free_list_bytes: u64
+    pub allocation_count: u64
+}
+
+/// Return current capacity, bump usage, free-list reclaimable bytes, and live allocation count.
+pub fn pool_stats(pool: MemoryPool) -> PoolStats {
+    let total_cap: u64 = 0
+    let bumped: u64 = 0
+    let i: u64 = 0
+    while i < pool.blocks.len() {
+        total_cap = total_cap + pool.blocks[i].size
+        bumped = bumped + pool.offsets[i]
+        i = i + 1
+    }
+    let free_bytes: u64 = 0
+    let j: u64 = 0
+    while j < pool.free_sizes.len() {
+        free_bytes = free_bytes + pool.free_sizes[j]
+        j = j + 1
+    }
+    PoolStats {
+        block_count: pool.blocks.len(),
+        total_capacity: total_cap,
+        bumped_bytes: bumped,
+        free_list_bytes: free_bytes,
+        allocation_count: pool.allocation_count,
+    }
+}
+
+// --- Additional typed BufferSlice transfers (P5) ---
+
+/// Upload raw bytes into a host-visible `BufferSlice`.
+pub fn slice_upload_bytes(slice: BufferSlice, data: [u8]) -> () needs { VulkanFFI } fails { VkError } {
+    if slice.mapped_ptr == 0 { fail make_error(VkErrorKind.NotHostVisible) }
+    let n = data.len()
+    if n > slice.size { fail make_error(VkErrorKind.BufferTooSmall) }
+    if n == 0 { return () }
+    VulkanFFI.bv_memcpy_to_u64(slice.mapped_ptr + slice.offset, data)
+    flush_mapped_range(slice.device, slice.memory, slice.mem_flags, slice.offset, n, slice.non_coherent_atom_size, slice.allocation_size)?
+}
+
+/// Read raw bytes from a host-visible `BufferSlice`.
+pub fn slice_read_bytes(slice: BufferSlice, mut out: [u8]) -> () needs { VulkanFFI } fails { VkError } {
+    if slice.mapped_ptr == 0 { fail make_error(VkErrorKind.NotHostVisible) }
+    let n = out.len()
+    if n > slice.size { fail make_error(VkErrorKind.BufferTooSmall) }
+    if n == 0 { return () }
+    invalidate_mapped_range(slice.device, slice.memory, slice.mem_flags, slice.offset, n, slice.non_coherent_atom_size, slice.allocation_size)?
+    VulkanFFI.bv_memcpy_from_u64(mut out, slice.mapped_ptr + slice.offset, n)
+}
+
+/// Upload `u32` data into a host-visible `BufferSlice`.
+pub fn slice_upload_u32(slice: BufferSlice, data: [u32]) -> () needs { VulkanFFI } fails { VkError } {
+    if slice.mapped_ptr == 0 { fail make_error(VkErrorKind.NotHostVisible) }
+    let n = checked_mul_u64(data.len(), 4)?
+    if n > slice.size { fail make_error(VkErrorKind.BufferTooSmall) }
+    if n == 0 { return () }
+    VulkanFFI.bv_memcpy_u32_to_u64(slice.mapped_ptr + slice.offset, data)
+    flush_mapped_range(slice.device, slice.memory, slice.mem_flags, slice.offset, n, slice.non_coherent_atom_size, slice.allocation_size)?
+}
+
+/// Read `u32` data from a host-visible `BufferSlice`.
+pub fn slice_read_u32(slice: BufferSlice, mut out: [u32]) -> () needs { VulkanFFI } fails { VkError } {
+    if slice.mapped_ptr == 0 { fail make_error(VkErrorKind.NotHostVisible) }
+    let n = checked_mul_u64(out.len(), 4)?
+    if n > slice.size { fail make_error(VkErrorKind.BufferTooSmall) }
+    if n == 0 { return () }
+    invalidate_mapped_range(slice.device, slice.memory, slice.mem_flags, slice.offset, n, slice.non_coherent_atom_size, slice.allocation_size)?
+    VulkanFFI.bv_memcpy_u32_from_u64(mut out, slice.mapped_ptr + slice.offset)
+}
+
+// --- Reusable fenced ring-buffer StagingBelt (P5 & P9) ---
+
+/// Persistently mapped host-visible ring buffer with fenced tail tracking and multi-chunk fallback.
+pub struct StagingBelt {
+    priv buf: Buffer
+    priv head: u64
+    priv tail: u64
+    priv alignment: u64
+    priv in_flight_ends: Vec<u64>
+    priv in_flight_values: Vec<u64>
+}
+
+/// Create a `StagingBelt` with `capacity` bytes (rounded up to 256-byte alignment).
+pub fn create_staging_belt(dev: Device, capacity: u64) -> StagingBelt needs { VulkanFFI } fails { VkError } {
+    if capacity == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let aligned_cap = align_up(capacity, 256)
+    let buf = create_buffer(dev, aligned_cap, BufferKind.HostVisible, BufferUsage.Storage)?
+    StagingBelt {
+        buf: buf,
+        head: 0,
+        tail: 0,
+        alignment: 256,
+        in_flight_ends: Vec.new<u64>(),
+        in_flight_values: Vec.new<u64>(),
+    }
+}
+
+/// Reclaim ring-buffer space from completed async submissions up to `completed_value`.
+pub fn staging_belt_reclaim(mut belt: StagingBelt, completed_value: u64) {
+    let keep_ends: Vec<u64> = Vec.new<u64>()
+    let keep_vals: Vec<u64> = Vec.new<u64>()
+    let i: u64 = 0
+    while i < belt.in_flight_values.len() {
+        if belt.in_flight_values[i] <= completed_value {
+            belt.tail = belt.in_flight_ends[i]
+        } else {
+            keep_ends.push(belt.in_flight_ends[i])
+            keep_vals.push(belt.in_flight_values[i])
+        }
+        i = i + 1
+    }
+    belt.in_flight_ends = keep_ends
+    belt.in_flight_values = keep_vals
+    if belt.in_flight_values.len() == 0 {
+        belt.head = 0
+        belt.tail = 0
+    }
+}
+
+/// Reserve `size` bytes from `belt` honoring fenced in-flight tail (prevents silent overwrite).
+fn staging_belt_reserve(mut belt: StagingBelt, size: u64) -> u64 fails { VkError } {
+    let need = align_up(size, belt.alignment)
+    if need > belt.buf.size {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if belt.in_flight_values.len() == 0 {
+        if belt.head + need > belt.buf.size {
+            belt.head = 0
+            belt.tail = 0
+        }
+        let off = belt.head
+        belt.head = belt.head + need
+        return off
+    }
+    // Check free space against active tail.
+    if belt.head >= belt.tail {
+        if belt.head + need <= belt.buf.size {
+            let off = belt.head
+            belt.head = belt.head + need
+            return off
+        }
+        if need <= belt.tail {
+            belt.head = need
+            return 0
+        }
+    } else if belt.head + need <= belt.tail {
+        let off = belt.head
+        belt.head = belt.head + need
+        return off
+    }
+    fail make_error(VkErrorKind.OutOfPoolMemory)
+}
+
+/// Upload raw bytes to `dst` at `dst_offset` using `belt` (automatically chunks when `data.len() > belt.buf.size`).
+pub fn staging_belt_upload_bytes(dev: Device, mut belt: StagingBelt, mut batch: CommandBatch, dst: Buffer, dst_offset: u64, data: [u8]) -> () needs { VulkanFFI } fails { VkError } {
+    let n = data.len()
+    if dst_offset > dst.size || n > dst.size - dst_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let done: u64 = 0
+    while done < n {
+        let rem = n - done
+        let step = if rem < belt.buf.size { rem } else { belt.buf.size }
+        let off = staging_belt_reserve(mut belt, step)?
+        buffer_upload_bytes_at(belt.buf, off, data[done..done + step])?
+        batch_begin(mut batch)?
+        batch_copy_buffer(batch, belt.buf, dst, off, dst_offset + done, step)
+        batch_transfer_to_compute_barrier(batch)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        done = done + step
+    }
+}
+
+/// Read raw bytes from `src` at `src_offset` using `belt` (automatically chunks when `out.len() > belt.buf.size`).
+pub fn staging_belt_read_bytes(dev: Device, mut belt: StagingBelt, mut batch: CommandBatch, src: Buffer, src_offset: u64, mut out: [u8]) -> () needs { VulkanFFI } fails { VkError } {
+    let n = out.len()
+    if src_offset > src.size || n > src.size - src_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let done: u64 = 0
+    while done < n {
+        let rem = n - done
+        let step = if rem < belt.buf.size { rem } else { belt.buf.size }
+        let off = staging_belt_reserve(mut belt, step)?
+        batch_begin(mut batch)?
+        batch_compute_to_transfer_barrier(batch)
+        batch_copy_buffer(batch, src, belt.buf, src_offset + done, off, step)
+        batch_transfer_to_host_barrier(batch)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        let tmp_chunk = zero_bytes(step)
+        let cs = tmp_chunk.slice_mut(0, step)
+        buffer_read_bytes_at(belt.buf, off, mut cs)?
+        let tv = tmp_chunk.view_of()
+        let k: u64 = 0
+        while k < step {
+            out[done + k] = tv[k]
+            k = k + 1
+        }
+        done = done + step
+    }
+}
+
+/// Record an async upload copy into an already-open `batch`, fenced by `fence_value`.
+pub fn batch_staging_belt_upload_bytes(mut belt: StagingBelt, batch: CommandBatch, dst: Buffer, dst_offset: u64, data: [u8], fence_value: u64) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    let n = data.len()
+    if dst_offset > dst.size || n > dst.size - dst_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let off = staging_belt_reserve(mut belt, n)?
+    buffer_upload_bytes_at(belt.buf, off, data)?
+    batch_copy_buffer(batch, belt.buf, dst, off, dst_offset, n)
+    belt.in_flight_ends.push(off + align_up(n, belt.alignment))
+    belt.in_flight_values.push(fence_value)
+}
+
+/// Upload `f32` slice into a `DeviceLocal` buffer using `belt`.
+pub fn staging_belt_upload_f32(dev: Device, mut belt: StagingBelt, mut batch: CommandBatch, dst: Buffer, dst_offset: u64, data: [f32]) -> () needs { VulkanFFI } fails { VkError } {
+    let n = checked_mul_u64(data.len(), 4)?
+    if dst_offset > dst.size || n > dst.size - dst_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let off = staging_belt_reserve(mut belt, n)?
+    VulkanFFI.bv_memcpy_f32_to_u64(belt.buf.mapped_ptr + off, data)
+    flush_mapped_range(belt.buf.device, belt.buf.memory, belt.buf.mem_flags, off, n, belt.buf.non_coherent_atom_size, belt.buf.allocation_size)?
+    batch_begin(mut batch)?
+    batch_copy_buffer(batch, belt.buf, dst, off, dst_offset, n)
+    batch_transfer_to_compute_barrier(batch)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+}
+
+/// Read `f32` slice from a `DeviceLocal` buffer using `belt`.
+pub fn staging_belt_read_f32(dev: Device, mut belt: StagingBelt, mut batch: CommandBatch, src: Buffer, src_offset: u64, mut out: [f32]) -> () needs { VulkanFFI } fails { VkError } {
+    let n = checked_mul_u64(out.len(), 4)?
+    if src_offset > src.size || n > src.size - src_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let off = staging_belt_reserve(mut belt, n)?
+    batch_begin(mut batch)?
+    batch_compute_to_transfer_barrier(batch)
+    batch_copy_buffer(batch, src, belt.buf, src_offset, off, n)
+    batch_transfer_to_host_barrier(batch)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    invalidate_mapped_range(belt.buf.device, belt.buf.memory, belt.buf.mem_flags, off, n, belt.buf.non_coherent_atom_size, belt.buf.allocation_size)?
+    VulkanFFI.bv_memcpy_f32_from_u64(mut out, belt.buf.mapped_ptr + off)
+}
+
+/// Reset the ring buffer cursors and clear pending fences (caller guarantees GPU is idle).
+pub fn staging_belt_reset(mut belt: StagingBelt) {
+    belt.head = 0
+    belt.tail = 0
+    belt.in_flight_ends = Vec.new<u64>()
+    belt.in_flight_values = Vec.new<u64>()
+}
+
+/// Destroy a `StagingBelt`.
+pub fn destroy_staging_belt(move belt: StagingBelt) needs { VulkanFFI } {
+    let StagingBelt { buf, head: _, tail: _, alignment: _, in_flight_ends: _, in_flight_values: _ } = belt
+    destroy_buffer(move buf)
+}
+
+// --- Shared multi-set DescriptorArena slab pool (P5) ---
+
+/// Growable descriptor pool arena allocating many descriptor sets per Vulkan pool.
+pub struct DescriptorArena {
+    priv device: u64
+    priv max_sets_per_slab: u32
+    priv pools: Vec<u64>
+    priv active_pool: u64
+    priv used_in_active: u32
+}
+
+/// Create a shared `DescriptorArena` allocating up to `max_sets_per_slab` sets per slab pool.
+pub fn create_descriptor_arena(dev: Device, max_sets_per_slab: u32) -> DescriptorArena needs { VulkanFFI } fails { VkError } {
+    if max_sets_per_slab == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let pool = alloc_descriptor_slab(dev.device, max_sets_per_slab)?
+    let pools: Vec<u64> = Vec.with_capacity<u64>(4)
+    pools.push(pool)
+    DescriptorArena {
+        device: dev.device,
+        max_sets_per_slab: max_sets_per_slab,
+        pools: pools,
+        active_pool: pool,
+        used_in_active: 0,
+    }
+}
+
+priv fn alloc_descriptor_slab(device: u64, max_sets: u32) -> u64 needs { VulkanFFI } fails { VkError } {
+    let per_type = max_sets * 8
+    let ps_buf = zero_bytes(24) // 3 descriptor types * 8 bytes
+    let p0 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p0, 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+    let p1 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p1, 4, per_type)
+    let p2 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p2, 8, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+    let p3 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p3, 12, per_type)
+    let p4 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p4, 16, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
+    let p5 = ps_buf.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut p5, 20, per_type)
+    let ps_ptr = {
+        let p = ps_buf.slice_mut(0, 24)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    let ci = VkDescriptorPoolCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        max_sets: max_sets,
+        pool_size_count: 3,
+        p_pool_sizes: ps_ptr,
+    }
+    let pool: u64 = 0
+    let rc = VulkanFFI.vkCreateDescriptorPool(device, ci, 0, mut pool)
+    keep(ps_buf)
+    vk_ok(rc)?
+    pool
+}
+
+/// Allocate a `BindGroup` from `arena` (borrowed from arena; do not call `destroy_bind_group`).
+pub fn arena_alloc_bind_group(mut arena: DescriptorArena, p: ComputePipeline) -> BindGroup needs { VulkanFFI } fails { VkError } {
+    if p.binding_count == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if arena.used_in_active >= arena.max_sets_per_slab {
+        let new_pool = alloc_descriptor_slab(arena.device, arena.max_sets_per_slab)?
+        arena.pools.push(new_pool)
+        arena.active_pool = new_pool
+        arena.used_in_active = 0
+    }
+    let dsl_arr = zero_bytes(8)
+    let da = dsl_arr.slice_mut(0, 8)
+    VulkanFFI.bv_write_u64(mut da, 0, p.descriptor_set_layout)
+    let dsl_ptr = {
+        let dp = dsl_arr.slice_mut(0, 8)
+        VulkanFFI.bv_mut_slice_ptr(mut dp)
+    }
+    let ai = VkDescriptorSetAllocateInfo {
+        s_type: VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        p_next: 0,
+        descriptor_pool: arena.active_pool,
+        descriptor_set_count: 1,
+        p_set_layouts: dsl_ptr,
+    }
+    let set: u64 = 0
+    let rc = VulkanFFI.vkAllocateDescriptorSets(arena.device, ai, mut set)
+    keep(dsl_arr)
+    vk_ok(rc)?
+    arena.used_in_active = arena.used_in_active + 1
+    // pool = 0 marks it as arena-owned so destroy_bind_group is a safe no-op.
+    BindGroup {
+        device: arena.device,
+        pool: 0,
+        set: set,
+        binding_count: p.binding_count,
+        min_ssbo_align: p.min_ssbo_align,
+        min_ubo_align: p.min_ubo_align,
+    }
+}
+
+/// Reset all descriptor slabs in `arena` in O(slabs) time.
+pub fn arena_reset(mut arena: DescriptorArena) -> () needs { VulkanFFI } fails { VkError } {
+    let i: u64 = 0
+    while i < arena.pools.len() {
+        vk_ok(VulkanFFI.vkResetDescriptorPool(arena.device, arena.pools[i], 0))?
+        i = i + 1
+    }
+    arena.active_pool = arena.pools[0]
+    arena.used_in_active = 0
+}
+
+/// Destroy all descriptor pools owned by `arena`.
+pub fn destroy_descriptor_arena(move arena: DescriptorArena) needs { VulkanFFI } {
+    let DescriptorArena { device: dev, max_sets_per_slab: _, pools, active_pool: _, used_in_active: _ } = arena
+    for p in move pools {
+        if p != 0 {
+            VulkanFFI.vkDestroyDescriptorPool(dev, p, 0)
+        }
+    }
+}
+
+// --- VK_KHR_push_descriptor zero-allocation descriptor updates (P5) ---
+
+/// Push a single storage buffer descriptor directly into a recorded command buffer (`VK_KHR_push_descriptor`).
+pub fn batch_push_descriptor_buffer(dev: Device, batch: CommandBatch, p: ComputePipeline, binding: u32, buf: Buffer, offset: u64, range: u64) -> () needs { VulkanFFI } fails { VkError } {
+    if !dev.push_descriptor_enabled || dev.fn_cmd_push_descriptor_set == 0 {
+        fail make_error(VkErrorKind.FeatureUnsupported)
+    }
+    if !batch.recording {
+        fail make_error(VkErrorKind.InvalidState)
+    }
+    if binding >= p.binding_count {
+        fail make_error(VkErrorKind.BindingOutOfRange)
+    }
+    let bi = zero_bytes(24)
+    let b0 = bi.slice_mut(0, 24)
+    VulkanFFI.bv_write_u64(mut b0, 0, buf.buffer)
+    let b1 = bi.slice_mut(0, 24)
+    VulkanFFI.bv_write_u64(mut b1, 8, offset)
+    let b2 = bi.slice_mut(0, 24)
+    VulkanFFI.bv_write_u64(mut b2, 16, range)
+    let bi_ptr = {
+        let pp = bi.slice_mut(0, 24)
+        VulkanFFI.bv_mut_slice_ptr(mut pp)
+    }
+    let dt = match buf.usage {
+        BufferUsage.Uniform => VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        _ => VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+    }
+    // VkWriteDescriptorSet layout = 64 bytes on 64-bit.
+    let w = zero_bytes(64)
+    let w0 = w.slice_mut(0, 64)
+    VulkanFFI.bv_write_u32(mut w0, 0, VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET.to_u32())
+    let w1 = w.slice_mut(0, 64)
+    VulkanFFI.bv_write_u32(mut w1, 24, binding)
+    let w2 = w.slice_mut(0, 64)
+    VulkanFFI.bv_write_u32(mut w2, 32, 1) // descriptorCount
+    let w3 = w.slice_mut(0, 64)
+    VulkanFFI.bv_write_u32(mut w3, 36, dt)
+    let w4 = w.slice_mut(0, 64)
+    VulkanFFI.bv_write_u64(mut w4, 48, bi_ptr) // pBufferInfo
+    let w_ptr = {
+        let wp = w.slice_mut(0, 64)
+        VulkanFFI.bv_mut_slice_ptr(mut wp)
+    }
+    VulkanFFI.bv_vk_cmd_push_descriptor_set(
+        dev.fn_cmd_push_descriptor_set,
+        batch.cmd,
+        VK_PIPELINE_BIND_POINT_COMPUTE,
+        p.layout,
+        0,
+        1,
+        w_ptr,
+    )
+    keep(w)
+    keep(bi)
+}
+
+/// Create a compute pipeline with `VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR`.
+pub fn create_push_descriptor_pipeline(dev: Device, spirv: [u8], binding_count: u32, push_constant_bytes: u32) -> ComputePipeline needs { VulkanFFI } fails { VkError } {
+    if !dev.push_descriptor_enabled {
+        fail make_error(VkErrorKind.FeatureUnsupported)
+    }
+    validate_spirv(spirv)?
+    let spirv_words = spirv_bytes_to_u32_vec(spirv)
+    let sm_info = VkShaderModuleCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        code_size: spirv.len(),
+        p_code: VulkanFFI.bv_u32_slice_ptr(spirv_words.view_of()),
+    }
+    let sm: u64 = 0
+    let rc0 = VulkanFFI.vkCreateShaderModule(dev.device, sm_info, 0, mut sm)
+    keep(spirv_words)
+    vk_ok(rc0)?
+
+    let bind_bytes = zero_bytes(if binding_count == 0 { 1 } else { binding_count.to_u64() * 24 })
+    let bi: u32 = 0
+    while bi < binding_count {
+        let off = bi.to_u64() * 24
+        let s0 = bind_bytes.slice_mut(0, bind_bytes.len())
+        VulkanFFI.bv_write_u32(mut s0, off, bi)
+        let s1 = bind_bytes.slice_mut(0, bind_bytes.len())
+        VulkanFFI.bv_write_u32(mut s1, off + 4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+        let s2 = bind_bytes.slice_mut(0, bind_bytes.len())
+        VulkanFFI.bv_write_u32(mut s2, off + 8, 1)
+        let s3 = bind_bytes.slice_mut(0, bind_bytes.len())
+        VulkanFFI.bv_write_u32(mut s3, off + 12, VK_SHADER_STAGE_COMPUTE_BIT)
+        bi = bi + 1
+    }
+    let bind_ptr = if binding_count == 0 { 0 } else {
+        let bp = bind_bytes.slice_mut(0, bind_bytes.len())
+        VulkanFFI.bv_mut_slice_ptr(mut bp)
+    }
+    let dsl_info = VkDescriptorSetLayoutCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        p_next: 0,
+        flags: VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
+        binding_count: binding_count,
+        p_bindings: bind_ptr,
+    }
+    let dsl: u64 = 0
+    let rc1 = VulkanFFI.vkCreateDescriptorSetLayout(dev.device, dsl_info, 0, mut dsl)
+    keep(bind_bytes)
+    if rc1 != VK_SUCCESS {
+        VulkanFFI.vkDestroyShaderModule(dev.device, sm, 0)
+        vk_ok(rc1)?
+    }
+
+    let pc_buf = zero_bytes(12)
+    let pcr_ptr = if push_constant_bytes == 0 { 0 } else {
+        let p0 = pc_buf.slice_mut(0, 12)
+        VulkanFFI.bv_write_u32(mut p0, 0, VK_SHADER_STAGE_COMPUTE_BIT)
+        let p1 = pc_buf.slice_mut(0, 12)
+        VulkanFFI.bv_write_u32(mut p1, 8, push_constant_bytes)
+        let p2 = pc_buf.slice_mut(0, 12)
+        VulkanFFI.bv_mut_slice_ptr(mut p2)
+    }
+    let dsl_arr = zero_bytes(8)
+    let da = dsl_arr.slice_mut(0, 8)
+    VulkanFFI.bv_write_u64(mut da, 0, dsl)
+    let dsl_arr_ptr = {
+        let dp = dsl_arr.slice_mut(0, 8)
+        VulkanFFI.bv_mut_slice_ptr(mut dp)
+    }
+    let pl_info = VkPipelineLayoutCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        set_layout_count: 1,
+        p_set_layouts: dsl_arr_ptr,
+        push_constant_range_count: if push_constant_bytes == 0 { 0 } else { 1 },
+        p_push_constant_ranges: pcr_ptr,
+    }
+    let layout: u64 = 0
+    let rc2 = VulkanFFI.vkCreatePipelineLayout(dev.device, pl_info, 0, mut layout)
+    keep(dsl_arr)
+    keep(pc_buf)
+    if rc2 != VK_SUCCESS {
+        VulkanFFI.vkDestroyDescriptorSetLayout(dev.device, dsl, 0)
+        VulkanFFI.vkDestroyShaderModule(dev.device, sm, 0)
+        vk_ok(rc2)?
+    }
+
+    let name = push_ascii_cstr("main")
+    let stage = VkPipelineShaderStageCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        stage: VK_SHADER_STAGE_COMPUTE_BIT,
+        module: sm,
+        p_name: VulkanFFI.bv_slice_ptr(name.view_of()),
+        p_specialization_info: 0,
+    }
+    let cp_info = VkComputePipelineCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        stage: stage,
+        layout: layout,
+        base_pipeline_handle: 0,
+        base_pipeline_index: -1,
+    }
+    let pipeline: u64 = 0
+    let rc3 = VulkanFFI.vkCreateComputePipelines(dev.device, 0, 1, cp_info, 0, mut pipeline)
+    keep(name)
+    if rc3 != VK_SUCCESS {
+        VulkanFFI.vkDestroyPipelineLayout(dev.device, layout, 0)
+        VulkanFFI.vkDestroyDescriptorSetLayout(dev.device, dsl, 0)
+        VulkanFFI.vkDestroyShaderModule(dev.device, sm, 0)
+        vk_ok(rc3)?
+    }
+    ComputePipeline {
+        device: dev.device,
+        pipeline: pipeline,
+        layout: layout,
+        descriptor_set_layout: dsl,
+        descriptor_pool: 0,
+        descriptor_set: 0,
+        shader_module: sm,
+        binding_count: binding_count,
+        push_constant_bytes: push_constant_bytes,
+        ssbo_count: binding_count,
+        ubo_count: 0,
+        storage_image_count: 0,
+        sampled_image_count: 0,
+        dynamic_ssbo_count: 0,
+        dynamic_ubo_count: 0,
+        min_ssbo_align: if dev.info.min_storage_buffer_offset_alignment > 0 { dev.info.min_storage_buffer_offset_alignment } else { 1 },
+        min_ubo_align: if dev.info.min_uniform_buffer_offset_alignment > 0 { dev.info.min_uniform_buffer_offset_alignment } else { 1 },
+    }
+}
+
+// --- Indirect dispatch, fill/update buffer, Sync2, state-checked batch ops (P5 & P8) ---
+
+/// Record an indirect compute dispatch (`VkDispatchIndirectCommand { x, y, z }` at `arg_buf + offset`).
+pub fn batch_dispatch_indirect(batch: CommandBatch, arg_buf: Buffer, offset: u64) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    if offset > arg_buf.size || 12 > arg_buf.size - offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    VulkanFFI.vkCmdDispatchIndirect(batch.cmd, arg_buf.buffer, offset)
+}
+
+/// Fill a buffer region with a 32-bit constant on the GPU (`vkCmdFillBuffer`, enforces 4-byte alignment).
+pub fn batch_fill_buffer(batch: CommandBatch, dst: Buffer, offset: u64, size: u64, value: u32) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    if (offset % 4) != 0 { fail make_error(VkErrorKind.InvalidArgument) }
+    if size != VK_WHOLE_SIZE {
+        if size == 0 || (size % 4) != 0 { fail make_error(VkErrorKind.InvalidArgument) }
+        if offset > dst.size || size > dst.size - offset {
+            fail make_error(VkErrorKind.BufferTooSmall)
+        }
+    }
+    VulkanFFI.vkCmdFillBuffer(batch.cmd, dst.buffer, offset, size, value)
+}
+
+/// Inline small buffer update (<= 65536 bytes, multiple of 4) inside a command buffer (`vkCmdUpdateBuffer`).
+pub fn batch_update_buffer(batch: CommandBatch, dst: Buffer, offset: u64, data: [u8]) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    let n = data.len()
+    if n == 0 { return () }
+    if n > 65536 || (n % 4) != 0 || (offset % 4) != 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if offset > dst.size || n > dst.size - offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    let ptr = VulkanFFI.bv_slice_ptr(data)
+    VulkanFFI.vkCmdUpdateBuffer(batch.cmd, dst.buffer, offset, n, ptr)
+    keep(data)
+}
+
+/// Emit a compute-to-compute barrier using Vulkan 1.3 `vkCmdPipelineBarrier2` when enabled,
+/// falling back to `batch_compute_barrier` otherwise.
+pub fn batch_compute_barrier2(dev: Device, batch: CommandBatch) needs { VulkanFFI } {
+    if !dev.sync2_enabled {
+        batch_compute_barrier(batch)
+        return ()
+    }
+    // VkMemoryBarrier2: sType(0), pNext(8), srcStage(16), srcAccess(24), dstStage(32), dstAccess(40) = 48B
+    let mb2 = zero_bytes(48)
+    let s0 = mb2.slice_mut(0, 48)
+    VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_MEMORY_BARRIER_2.to_u32())
+    let s1 = mb2.slice_mut(0, 48)
+    VulkanFFI.bv_write_u64(mut s1, 16, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT.to_u64())
+    let s2 = mb2.slice_mut(0, 48)
+    VulkanFFI.bv_write_u64(mut s2, 24, VK_ACCESS_SHADER_WRITE_BIT.to_u64())
+    let s3 = mb2.slice_mut(0, 48)
+    VulkanFFI.bv_write_u64(mut s3, 32, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT.to_u64())
+    let s4 = mb2.slice_mut(0, 48)
+    VulkanFFI.bv_write_u64(mut s4, 40, (VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT).to_u64())
+    let mb2_ptr = {
+        let p = mb2.slice_mut(0, 48)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    let dep = VkDependencyInfo {
+        s_type: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+        p_next: 0,
+        dependency_flags: 0,
+        memory_barrier_count: 1,
+        p_memory_barriers: mb2_ptr,
+        buffer_memory_barrier_count: 0,
+        p_buffer_memory_barriers: 0,
+        image_memory_barrier_count: 0,
+        p_image_memory_barriers: 0,
+    }
+    VulkanFFI.vkCmdPipelineBarrier2(batch.cmd, dep)
+    keep(mb2)
+}
+
+/// Checked variant of `batch_dispatch` enforcing active recording state.
+pub fn try_batch_dispatch(batch: CommandBatch, gx: u32, gy: u32, gz: u32) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    batch_dispatch(batch, gx, gy, gz)
+}
+
+/// Checked variant of `batch_bind_pipeline` enforcing active recording state.
+pub fn try_batch_bind_pipeline(batch: CommandBatch, p: ComputePipeline) -> () needs { VulkanFFI } fails { VkError } {
+    if !batch.recording { fail make_error(VkErrorKind.InvalidState) }
+    batch_bind_pipeline(batch, p)
+}
+
+// --- Debug Utils: Validation Messenger, Object Naming, Debug Labels (P8) ---
+
+/// Structured validation message captured by `VK_EXT_debug_utils`.
+pub struct ValidationMessage {
+    pub severity: u32
+    pub message_type: u32
+    pub message: str
+}
+
+/// Return the number of validation errors captured since context creation or last clear.
+pub fn validation_error_count() -> u32 needs { VulkanFFI } {
+    VulkanFFI.bv_debug_error_count()
+}
+
+/// Drain captured `VK_EXT_debug_utils` messages from the lock-free C ring buffer.
+pub fn drain_validation_messages() -> Vec<ValidationMessage> needs { VulkanFFI } {
+    let count = VulkanFFI.bv_debug_msg_count()
+    let out: Vec<ValidationMessage> = Vec.with_capacity<ValidationMessage>(count.to_u64())
+    let i: u32 = 0
+    while i < count {
+        let sev = VulkanFFI.bv_debug_msg_severity(i)
+        let typ = VulkanFFI.bv_debug_msg_type(i)
+        let buf = zero_bytes(512)
+        let s = buf.slice_mut(0, 512)
+        let len = VulkanFFI.bv_debug_msg_copy(i, mut s).to_u64()
+        let msg_bytes = std.bytes.Bytes.with_capacity(len)
+        let j: u64 = 0
+        while j < len {
+            msg_bytes.push_byte(buf.view_of()[j])
+            j = j + 1
+        }
+        out.push(ValidationMessage { severity: sev, message_type: typ, message: msg_bytes.into_str_lossy() })
+        i = i + 1
+    }
+    VulkanFFI.bv_debug_msg_clear()
+    out
+}
+
+/// Assign a debug name to a Vulkan handle (visible in RenderDoc / RGP / Nsight).
+pub fn set_object_name(dev: Device, object_type: i32, handle: u64, name: str) -> () needs { VulkanFFI } fails { VkError } {
+    if dev.fn_set_object_name == 0 || handle == 0 {
+        return ()
+    }
+    let cname = push_ascii_cstr(name)
+    let info = zero_bytes(40) // sizeof(VkDebugUtilsObjectNameInfoEXT)
+    let s0 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT.to_u32())
+    let s1 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u32(mut s1, 16, object_type.to_u32())
+    let s2 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u64(mut s2, 24, handle)
+    let s3 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u64(mut s3, 32, VulkanFFI.bv_slice_ptr(cname.view_of()))
+    let info_ptr = {
+        let p = info.slice_mut(0, 40)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    let rc = VulkanFFI.bv_vk_set_object_name(dev.fn_set_object_name, dev.device, info_ptr)
+    keep(info)
+    keep(cname)
+    vk_ok(rc)?
+}
+
+/// Open a command buffer debug label region (`VK_EXT_debug_utils`).
+pub fn batch_begin_debug_label(dev: Device, batch: CommandBatch, label: str) needs { VulkanFFI } {
+    if dev.fn_cmd_begin_label == 0 || !batch.recording {
+        return ()
+    }
+    let clabel = push_ascii_cstr(label)
+    // VkDebugUtilsLabelEXT: sType(0), pNext(8), pLabelName(16), color[4](24..40) = 40B
+    let info = zero_bytes(40)
+    let s0 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT.to_u32())
+    let s1 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_u64(mut s1, 16, VulkanFFI.bv_slice_ptr(clabel.view_of()))
+    let s2 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_f32(mut s2, 24, 0.2)
+    let s3 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_f32(mut s3, 28, 0.8)
+    let s4 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_f32(mut s4, 32, 0.4)
+    let s5 = info.slice_mut(0, 40)
+    VulkanFFI.bv_write_f32(mut s5, 36, 1.0)
+    let info_ptr = {
+        let p = info.slice_mut(0, 40)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    VulkanFFI.bv_vk_cmd_begin_label(dev.fn_cmd_begin_label, batch.cmd, info_ptr)
+    keep(info)
+    keep(clabel)
+}
+
+/// Close a command buffer debug label region (`VK_EXT_debug_utils`).
+pub fn batch_end_debug_label(dev: Device, batch: CommandBatch) needs { VulkanFFI } {
+    if dev.fn_cmd_end_label == 0 || !batch.recording {
+        return ()
+    }
+    VulkanFFI.bv_vk_cmd_end_label(dev.fn_cmd_end_label, batch.cmd)
+}
+
+// --- Cooperative Matrix shape enumeration (P6) ---
+
+/// Supported `VK_KHR_cooperative_matrix` tile shape and component types.
+@derive(Copy, Show)
+pub struct CoopMatrixShape {
+    pub m: u32
+    pub n: u32
+    pub k: u32
+    pub a_type: u32
+    pub b_type: u32
+    pub c_type: u32
+    pub result_type: u32
+    pub scope: u32
+}
+
+/// Enumerate cooperative matrix shapes supported by `device_index` (`VK_KHR_cooperative_matrix`).
+pub fn enumerate_cooperative_matrix_shapes(ctx: Context, device_index: u32) -> Vec<CoopMatrixShape> needs { VulkanFFI } fails { VkError } {
+    let out: Vec<CoopMatrixShape> = Vec.new<CoopMatrixShape>()
+    if ctx.fn_get_coop_mat_props == 0 {
+        return out
+    }
+    let pds = enumerate_physical_device_handles(ctx)?
+    if device_index.to_u64() >= pds.len() {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let pd = pds.view_of()[device_index.to_u64()]
+    if !has_device_extension(pd, "VK_KHR_cooperative_matrix") {
+        return out
+    }
+    let count: u32 = 0
+    if VulkanFFI.bv_vk_get_coop_mat_props(ctx.fn_get_coop_mat_props, pd, mut count, 0) != VK_SUCCESS || count == 0 {
+        return out
+    }
+    // VkCooperativeMatrixPropertiesKHR: sType(0), pNext(8), MSize(16), NSize(20), KSize(24),
+    // AType(28), BType(32), CType(36), ResultType(40), saturatingAccumulation(44), scope(48), pad(52) = 56B
+    let stride: u64 = 56
+    let buf = zero_bytes(stride * count.to_u64())
+    let i: u32 = 0
+    while i < count {
+        let s = buf.slice_mut(0, buf.len())
+        VulkanFFI.bv_write_u32(mut s, i.to_u64() * stride, VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR.to_u32())
+        i = i + 1
+    }
+    let ptr = {
+        let p = buf.slice_mut(0, buf.len())
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    let rc = VulkanFFI.bv_vk_get_coop_mat_props(ctx.fn_get_coop_mat_props, pd, mut count, ptr)
+    keep(buf)
+    if rc != VK_SUCCESS {
+        return out
+    }
+    let bv = buf.view_of()
+    let j: u32 = 0
+    while j < count {
+        let off = j.to_u64() * stride
+        out.push(CoopMatrixShape {
+            m: VulkanFFI.bv_read_u32(bv, off + 16),
+            n: VulkanFFI.bv_read_u32(bv, off + 20),
+            k: VulkanFFI.bv_read_u32(bv, off + 24),
+            a_type: VulkanFFI.bv_read_u32(bv, off + 28),
+            b_type: VulkanFFI.bv_read_u32(bv, off + 32),
+            c_type: VulkanFFI.bv_read_u32(bv, off + 36),
+            result_type: VulkanFFI.bv_read_u32(bv, off + 40),
+            scope: VulkanFFI.bv_read_u32(bv, off + 48),
+        })
+        j = j + 1
+    }
+    out
+}
+
+/// Check whether a device supports a `16x16x16` `f16 * f16 + f32 -> f32` subgroup cooperative matrix.
+pub fn supports_coopmat_f16_f32_16x16x16(shapes: [CoopMatrixShape]) -> bool {
+    let i: u64 = 0
+    while i < shapes.len() {
+        let s = shapes[i]
+        if s.m == 16 && s.n == 16 && s.k == 16
+            && s.a_type == VK_COMPONENT_TYPE_FLOAT16_KHR
+            && s.b_type == VK_COMPONENT_TYPE_FLOAT16_KHR
+            && s.c_type == VK_COMPONENT_TYPE_FLOAT32_KHR
+            && s.result_type == VK_COMPONENT_TYPE_FLOAT32_KHR
+            && s.scope == VK_SCOPE_SUBGROUP_KHR
+        {
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+// --- 2D StorageImage support for vision/image compute (P8) ---
+
+/// Supported 2D storage image formats.
+@derive(Copy, Eq, Show)
+pub enum ImageFormat {
+    R8Unorm,
+    RGBA8Unorm,
+    R16Float,
+    RGBA16Float,
+    R32Float,
+    RGBA32Float,
+}
+
+fn image_format_vk(f: ImageFormat) -> i32 {
+    match f {
+        ImageFormat.R8Unorm => VK_FORMAT_R8_UNORM,
+        ImageFormat.RGBA8Unorm => VK_FORMAT_R8G8B8A8_UNORM,
+        ImageFormat.R16Float => VK_FORMAT_R16_SFLOAT,
+        ImageFormat.RGBA16Float => VK_FORMAT_R16G16B16A16_SFLOAT,
+        ImageFormat.R32Float => VK_FORMAT_R32_SFLOAT,
+        ImageFormat.RGBA32Float => VK_FORMAT_R32G32B32A32_SFLOAT,
+    }
+}
+
+/// Owns a 2D `VkImage`, its `VkImageView`, and its backing `VkDeviceMemory`.
+pub struct Image2D {
+    priv device: u64
+    priv image: u64
+    priv view: u64
+    priv memory: u64
+    pub width: u32
+    pub height: u32
+    pub format: ImageFormat
+}
+
+/// Create a 2D device-local storage image (usable as compute `image2D` and transfer src/dst).
+pub fn create_storage_image_2d(dev: Device, width: u32, height: u32, format: ImageFormat) -> Image2D needs { VulkanFFI } fails { VkError } {
+    if width == 0 || height == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let vk_fmt = image_format_vk(format)
+    let ici = VkImageCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        image_type: VK_IMAGE_TYPE_2D,
+        format: vk_fmt,
+        extent_width: width,
+        extent_height: height,
+        extent_depth: 1,
+        mip_levels: 1,
+        array_layers: 1,
+        samples: VK_SAMPLE_COUNT_1_BIT,
+        tiling: VK_IMAGE_TILING_OPTIMAL,
+        usage: VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        sharing_mode: VK_SHARING_MODE_EXCLUSIVE,
+        queue_family_index_count: 0,
+        p_queue_family_indices: 0,
+        initial_layout: VK_IMAGE_LAYOUT_UNDEFINED,
+    }
+    let image: u64 = 0
+    vk_ok(VulkanFFI.vkCreateImage(dev.device, ici, 0, mut image))?
+
+    let req = VkMemoryRequirements { size: 0, alignment: 0, memory_type_bits: 0 }
+    VulkanFFI.vkGetImageMemoryRequirements(dev.device, image, mut req)
+    let mt_opt = find_memory_type_with_flags(
+        dev.physical_device,
+        req.memory_type_bits,
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+    )
+    if mt_opt.is_none() {
+        VulkanFFI.vkDestroyImage(dev.device, image, 0)
+        fail make_error(VkErrorKind.NoSuitableMemoryType)
+    }
+    let (mem_type, _flags) = mt_opt ?? (0, 0)
+    let ai = VkMemoryAllocateInfo {
+        s_type: VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        p_next: 0,
+        allocation_size: req.size,
+        memory_type_index: mem_type,
+    }
+    let memory: u64 = 0
+    let rc1 = VulkanFFI.vkAllocateMemory(dev.device, ai, 0, mut memory)
+    if rc1 != VK_SUCCESS {
+        VulkanFFI.vkDestroyImage(dev.device, image, 0)
+        vk_ok(rc1)?
+    }
+    let rc2 = VulkanFFI.vkBindImageMemory(dev.device, image, memory, 0)
+    if rc2 != VK_SUCCESS {
+        VulkanFFI.vkFreeMemory(dev.device, memory, 0)
+        VulkanFFI.vkDestroyImage(dev.device, image, 0)
+        vk_ok(rc2)?
+    }
+
+    let ivci = VkImageViewCreateInfo {
+        s_type: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        p_next: 0,
+        flags: 0,
+        image: image,
+        view_type: VK_IMAGE_VIEW_TYPE_2D,
+        format: vk_fmt,
+        comp_r: 0,
+        comp_g: 0,
+        comp_b: 0,
+        comp_a: 0,
+        aspect_mask: VK_IMAGE_ASPECT_COLOR_BIT,
+        base_mip_level: 0,
+        level_count: 1,
+        base_array_layer: 0,
+        layer_count: 1,
+    }
+    let view: u64 = 0
+    let rc3 = VulkanFFI.vkCreateImageView(dev.device, ivci, 0, mut view)
+    if rc3 != VK_SUCCESS {
+        VulkanFFI.vkFreeMemory(dev.device, memory, 0)
+        VulkanFFI.vkDestroyImage(dev.device, image, 0)
+        vk_ok(rc3)?
+    }
+    Image2D {
+        device: dev.device,
+        image: image,
+        view: view,
+        memory: memory,
+        width: width,
+        height: height,
+        format: format,
+    }
+}
+
+/// Bind an `Image2D` as a `StorageImage` descriptor (in `GENERAL` layout) to a `BindGroup`.
+pub fn bind_group_set_storage_image(group: BindGroup, binding: u32, img: Image2D) -> () needs { VulkanFFI } fails { VkError } {
+    if binding >= group.binding_count {
+        fail make_error(VkErrorKind.BindingOutOfRange)
+    }
+    let ii = zero_bytes(24) // sizeof(VkDescriptorImageInfo)
+    let i0 = ii.slice_mut(0, 24)
+    VulkanFFI.bv_write_u64(mut i0, 8, img.view)
+    let i1 = ii.slice_mut(0, 24)
+    VulkanFFI.bv_write_u32(mut i1, 16, VK_IMAGE_LAYOUT_GENERAL.to_u32())
+    let ii_ptr = {
+        let p = ii.slice_mut(0, 24)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    let write = VkWriteDescriptorSet {
+        s_type: VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        p_next: 0,
+        dst_set: group.set,
+        dst_binding: binding,
+        dst_array_element: 0,
+        descriptor_count: 1,
+        descriptor_type: VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        p_image_info: ii_ptr,
+        p_buffer_info: 0,
+        p_texel_buffer_view: 0,
+    }
+    VulkanFFI.vkUpdateDescriptorSets(group.device, 1, write, 0, 0)
+    keep(ii)
+}
+
+/// Record an image layout transition barrier inside a command batch.
+pub fn batch_transition_image_layout(
+    batch: CommandBatch,
+    img: Image2D,
+    old_layout: i32,
+    new_layout: i32,
+    src_stage: u32,
+    dst_stage: u32,
+    src_access: u32,
+    dst_access: u32,
+) needs { VulkanFFI } {
+    // VkImageMemoryBarrier size = 72 bytes on 64-bit.
+    let imb = zero_bytes(72)
+    let b0 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b0, 0, VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER.to_u32())
+    let b1 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b1, 16, src_access)
+    let b2 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b2, 20, dst_access)
+    let b3 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b3, 24, old_layout.to_u32())
+    let b4 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b4, 28, new_layout.to_u32())
+    let b5 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b5, 32, VK_QUEUE_FAMILY_IGNORED)
+    let b6 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b6, 36, VK_QUEUE_FAMILY_IGNORED)
+    let b7 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u64(mut b7, 40, img.image)
+    let b8 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b8, 48, VK_IMAGE_ASPECT_COLOR_BIT)
+    let b9 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b9, 56, 1) // levelCount
+    let b10 = imb.slice_mut(0, 72)
+    VulkanFFI.bv_write_u32(mut b10, 64, 1) // layerCount
+    let imb_ptr = {
+        let p = imb.slice_mut(0, 72)
+        VulkanFFI.bv_mut_slice_ptr(mut p)
+    }
+    VulkanFFI.vkCmdPipelineBarrier(batch.cmd, src_stage, dst_stage, 0, 0, 0, 0, 0, 1, imb_ptr)
+    keep(imb)
+}
+
+/// Copy a buffer into a 2D image (image must be in `TRANSFER_DST_OPTIMAL` or `GENERAL` layout).
+pub fn batch_copy_buffer_to_image(batch: CommandBatch, src_buf: Buffer, dst_img: Image2D, layout: i32) needs { VulkanFFI } {
+    let copy_reg = VkBufferImageCopy {
+        buffer_offset: 0,
+        buffer_row_length: 0,
+        buffer_image_height: 0,
+        aspect_mask: VK_IMAGE_ASPECT_COLOR_BIT,
+        mip_level: 0,
+        base_array_layer: 0,
+        layer_count: 1,
+        offset_x: 0,
+        offset_y: 0,
+        offset_z: 0,
+        extent_width: dst_img.width,
+        extent_height: dst_img.height,
+        extent_depth: 1,
+    }
+    VulkanFFI.vkCmdCopyBufferToImage(batch.cmd, src_buf.buffer, dst_img.image, layout, 1, copy_reg)
+}
+
+/// Copy a 2D image into a buffer (image must be in `TRANSFER_SRC_OPTIMAL` or `GENERAL` layout).
+pub fn batch_copy_image_to_buffer(batch: CommandBatch, src_img: Image2D, dst_buf: Buffer, layout: i32) needs { VulkanFFI } {
+    let copy_reg = VkBufferImageCopy {
+        buffer_offset: 0,
+        buffer_row_length: 0,
+        buffer_image_height: 0,
+        aspect_mask: VK_IMAGE_ASPECT_COLOR_BIT,
+        mip_level: 0,
+        base_array_layer: 0,
+        layer_count: 1,
+        offset_x: 0,
+        offset_y: 0,
+        offset_z: 0,
+        extent_width: src_img.width,
+        extent_height: src_img.height,
+        extent_depth: 1,
+    }
+    VulkanFFI.vkCmdCopyImageToBuffer(batch.cmd, src_img.image, layout, dst_buf.buffer, 1, copy_reg)
+}
+
+/// Destroy an `Image2D` and free its backing memory.
+pub fn destroy_image_2d(move img: Image2D) needs { VulkanFFI } {
+    let Image2D { device: dev, image: im, view: iv, memory: mem, width: _, height: _, format: _ } = img
+    if iv != 0 { VulkanFFI.vkDestroyImageView(dev, iv, 0) }
+    if im != 0 { VulkanFFI.vkDestroyImage(dev, im, 0) }
+    if mem != 0 { VulkanFFI.vkFreeMemory(dev, mem, 0) }
+}

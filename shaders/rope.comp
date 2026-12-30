@@ -1,0 +1,54 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Rotary Position Embeddings (RoPE) supporting:
+// - Multi-token sequences (pos = pos_offset + token_idx)
+// - mode 0: interleaved pairs (LLaMA style)
+// - mode 1: half-split pairs (GPT-NeoX / Qwen / HuggingFace style)
+// - freq_scale: YaRN / linear context scaling factor (defaults to 1.0 if <= 0.0)
+layout(push_constant) uniform Params {
+    uint num_pairs;
+    uint half_dim;
+    uint pairs_per_token;
+    uint pos_offset;
+    uint mode;
+    float theta_base;
+    float freq_scale;
+} params;
+
+layout(set = 0, binding = 0) buffer QK { float x[]; };
+
+void main() {
+    uint pair_idx = gl_GlobalInvocationID.x;
+    if (pair_idx >= params.num_pairs || params.half_dim == 0u) {
+        return;
+    }
+    uint ppt = (params.pairs_per_token > 0u) ? params.pairs_per_token : params.half_dim;
+    uint token_idx = pair_idx / ppt;
+    uint in_tok = pair_idx % ppt;
+    uint head_idx = in_tok / params.half_dim;
+    uint dim_pair = in_tok % params.half_dim;
+
+    float pos = float(params.pos_offset + token_idx);
+    float fscale = (params.freq_scale > 0.0) ? params.freq_scale : 1.0;
+    float freq = pow(params.theta_base, -float(dim_pair * 2u) / float(params.half_dim * 2u)) / fscale;
+    float angle = pos * freq;
+    float c = cos(angle);
+    float s = sin(angle);
+
+    uint head_base = (token_idx * (ppt / params.half_dim) + head_idx) * (params.half_dim * 2u);
+    uint i0;
+    uint i1;
+    if (params.mode == 1u) {
+        i0 = head_base + dim_pair;
+        i1 = head_base + params.half_dim + dim_pair;
+    } else {
+        i0 = head_base + dim_pair * 2u;
+        i1 = i0 + 1u;
+    }
+
+    float x0 = x[i0];
+    float x1 = x[i1];
+    x[i0] = x0 * c - x1 * s;
+    x[i1] = x0 * s + x1 * c;
+}

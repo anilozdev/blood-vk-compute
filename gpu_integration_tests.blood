@@ -1,1286 +1,19 @@
 namespace blood_vk_compute
 
-fn push_u32_le(mut b: std.bytes.Bytes, v: u32) {
+fn test_push_u32_le(mut b: std.bytes.Bytes, v: u32) {
     b.push_byte((v & 255).to_u8())
     b.push_byte(((v >> 8) & 255).to_u8())
     b.push_byte(((v >> 16) & 255).to_u8())
     b.push_byte(((v >> 24) & 255).to_u8())
 }
 
-// SPIR-V for:
-// #version 450
-// layout(local_size_x = 64) in;
-// layout(set=0, binding=0) buffer A { uint a[]; };
-// layout(set=0, binding=1) buffer B { uint b[]; };
-// layout(set=0, binding=2) buffer C { uint c[]; };
-// void main(){ uint i = gl_GlobalInvocationID.x; c[i] = a[i] + b[i]; }
-fn vector_add_spirv() -> std.bytes.Bytes {
-    let b = std.bytes.Bytes.with_capacity(1264)
-    b.push_byte(3)
-    b.push_byte(2)
-    b.push_byte(35)
-    b.push_byte(7)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(43)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(76)
-    b.push_byte(83)
-    b.push_byte(76)
-    b.push_byte(46)
-    b.push_byte(115)
-    b.push_byte(116)
-    b.push_byte(100)
-    b.push_byte(46)
-    b.push_byte(52)
-    b.push_byte(53)
-    b.push_byte(48)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(14)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(15)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(109)
-    b.push_byte(97)
-    b.push_byte(105)
-    b.push_byte(110)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(16)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(64)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(194)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(109)
-    b.push_byte(97)
-    b.push_byte(105)
-    b.push_byte(110)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(105)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(103)
-    b.push_byte(108)
-    b.push_byte(95)
-    b.push_byte(71)
-    b.push_byte(108)
-    b.push_byte(111)
-    b.push_byte(98)
-    b.push_byte(97)
-    b.push_byte(108)
-    b.push_byte(73)
-    b.push_byte(110)
-    b.push_byte(118)
-    b.push_byte(111)
-    b.push_byte(99)
-    b.push_byte(97)
-    b.push_byte(116)
-    b.push_byte(105)
-    b.push_byte(111)
-    b.push_byte(110)
-    b.push_byte(73)
-    b.push_byte(68)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(67)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(99)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(65)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(97)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(26)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(66)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(98)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(28)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(16)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(72)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(35)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(23)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(72)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(35)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(26)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(26)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(31)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(72)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(35)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(71)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(42)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(25)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(7)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(7)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(23)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(9)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(10)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(9)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(59)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(10)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(43)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(12)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(13)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(29)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(16)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(30)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(16)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(18)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(17)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(59)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(18)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(20)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(43)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(20)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(29)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(23)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(30)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(23)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(25)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(24)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(59)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(25)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(26)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(28)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(29)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(31)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(30)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(31)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(32)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(59)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(33)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(43)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(40)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(64)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(43)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(41)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(44)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(9)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(42)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(40)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(41)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(41)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(54)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(248)
-    b.push_byte(0)
-    b.push_byte(2)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(59)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(7)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(7)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(65)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(13)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(14)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(11)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(12)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(15)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(14)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(62)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(15)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(22)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(27)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(65)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(28)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(29)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(26)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(27)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(30)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(29)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(35)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(8)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(65)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(28)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(36)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(34)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(35)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(61)
-    b.push_byte(0)
-    b.push_byte(4)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(37)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(36)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(128)
-    b.push_byte(0)
-    b.push_byte(5)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(38)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(30)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(37)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(65)
-    b.push_byte(0)
-    b.push_byte(6)
-    b.push_byte(0)
-    b.push_byte(28)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(39)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(19)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(21)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(22)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(62)
-    b.push_byte(0)
-    b.push_byte(3)
-    b.push_byte(0)
-    b.push_byte(39)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(38)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(0)
-    b.push_byte(253)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b.push_byte(56)
-    b.push_byte(0)
-    b.push_byte(1)
-    b.push_byte(0)
-    b
+fn test_push_f32_le(mut b: std.bytes.Bytes, v: f32) {
+    test_push_u32_le(mut b, v.to_bits())
+}
+
+fn approx_eq(a: f32, b: f32, tol: f32) -> bool {
+    let diff = if a >= b { a - b } else { b - a }
+    diff <= tol
 }
 
 test "gpu vector add end-to-end" {
@@ -1298,21 +31,21 @@ test "gpu vector add end-to-end" {
         let b_data = std.bytes.Bytes.with_capacity(bytes)
         let i: u32 = 0
         while i.to_u64() < n {
-            push_u32_le(mut a_data, i)
-            push_u32_le(mut b_data, i * 2)
+            test_push_u32_le(mut a_data, i)
+            test_push_u32_le(mut b_data, i * 2)
             i = i + 1
         }
         buffer_upload_bytes(a, a_data.view_of())?
         buffer_upload_bytes(b, b_data.view_of())?
 
-        let spirv = vector_add_spirv()
+        let spirv = kernel_vector_add_u32_spirv()
         let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
         pipeline_bind_buffer(pipe, 0, a)
         pipeline_bind_buffer(pipe, 1, b)
         pipeline_bind_buffer(pipe, 2, c)
 
         let batch = create_command_batch(dev)?
-        dispatch(dev, pipe, batch, 4, 1, 1)? // 4 * 64 = 256
+        dispatch(dev, pipe, batch, 4, 1, 1)?
 
         let out = zero_bytes(bytes)
         let out_slice = out.slice_mut(0, bytes)
@@ -1331,6 +64,1571 @@ test "gpu vector add end-to-end" {
         destroy_buffer(move c)
         destroy_buffer(move b)
         destroy_buffer(move a)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu vector add multi-workgroup typed u32" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let n: u64 = 4096
+        let bytes: u64 = n * 4
+
+        let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+        let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let b_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let i: u32 = 0
+        while i.to_u64() < n {
+            a_vec.push(i * 3 + 7)
+            b_vec.push(i * 5 + 11)
+            out_vec.push(0)
+            i = i + 1
+        }
+        buffer_upload_u32(a, a_vec.view_of())?
+        buffer_upload_u32(b, b_vec.view_of())?
+
+        let spirv = kernel_vector_add_u32_spirv()
+        let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+        pipeline_bind_buffer(pipe, 0, a)
+        pipeline_bind_buffer(pipe, 1, b)
+        pipeline_bind_buffer(pipe, 2, c)
+
+        let batch = create_command_batch(dev)?
+        dispatch(dev, pipe, batch, 64, 1, 1)?
+
+        let out_slice = out_vec.view_of_mut()
+        buffer_read_u32(c, mut out_slice)?
+
+        let j: u64 = 0
+        while j < n {
+            let jj = j.to_u32()
+            let got = out_vec.view_of()[j]
+            let expected: u32 = (jj * 3 + 7) + (jj * 5 + 11)
+            assert got == expected
+            j = j + 1
+        }
+
+        destroy_command_batch(move batch)
+        destroy_pipeline(move pipe)
+        destroy_buffer(move c)
+        destroy_buffer(move b)
+        destroy_buffer(move a)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu saxpy f32 push constants specialization and batch reuse" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let n: u32 = 300
+        let bytes: u64 = n.to_u64() * 4
+
+        let x = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let y = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+        let x_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let y_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let out_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let i: u32 = 0
+        while i < n {
+            x_vec.push(i.to_f32())
+            y_vec.push(1.0)
+            out_vec.push(0.0)
+            i = i + 1
+        }
+        buffer_upload_f32(x, x_vec.view_of())?
+        buffer_upload_f32(y, y_vec.view_of())?
+
+        let spirv = kernel_saxpy_f32_spirv()
+        let bindings: Vec<DescriptorBinding> = Vec.with_capacity<DescriptorBinding>(2)
+        bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageBuffer })
+        bindings.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageBuffer })
+        // Override local_size_x specialization constant (id=0) to 32.
+        let specs: Vec<SpecConstantU32> = Vec.with_capacity<SpecConstantU32>(1)
+        specs.push(SpecConstantU32 { constant_id: 0, value: 32 })
+        let pipe = create_compute_pipeline_ex(dev, 0, spirv.view_of(), bindings.view_of(), 8, specs.view_of())?
+        try_pipeline_bind_buffer(pipe, 0, x)?
+        try_pipeline_bind_buffer(pipe, 1, y)?
+
+        let batch = create_command_batch(dev)?
+        let push = std.bytes.Bytes.with_capacity(8)
+        test_push_f32_le(mut push, 2.0)
+        test_push_u32_le(mut push, n)
+
+        // 10 workgroups * 32 threads = 320 >= 300
+        dispatch_with_push_constants(dev, pipe, batch, 10, 1, 1, push.view_of())?
+        dispatch_with_push_constants(dev, pipe, batch, 10, 1, 1, push.view_of())?
+
+        let out_slice = out_vec.view_of_mut()
+        buffer_read_f32(y, mut out_slice)?
+
+        let j: u64 = 0
+        while j < n.to_u64() {
+            assert out_vec.view_of()[j] == 4.0 * j.to_f32() + 1.0
+            j = j + 1
+        }
+
+        destroy_command_batch(move batch)
+        destroy_pipeline(move pipe)
+        destroy_buffer(move y)
+        destroy_buffer(move x)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu device enumeration limits and subgroup info" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        assert context_api_version(ctx) >= VK_API_VERSION_1_2
+        let devs = enumerate_devices(ctx)?
+        assert devs.len() >= 1
+
+        let dev = create_compute_device(ctx)?
+        let info = device_info(dev)
+        assert info.vendor_id != 0
+        assert info.max_push_constants_size >= 128
+        assert info.max_workgroup_invocations >= 128
+        assert info.max_compute_shared_memory_size >= 16384
+        assert info.min_storage_buffer_offset_alignment >= 1
+        assert info.timestamp_period_ns > 0.0
+        assert info.subgroup_size >= 1
+
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu device-local staged compute roundtrip" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let n: u64 = 1024
+        let bytes: u64 = n * 4
+
+        let a = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+        let b = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+        let c = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+
+        let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let b_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+        let i: u32 = 0
+        while i.to_u64() < n {
+            a_vec.push(i * 2)
+            b_vec.push(i * 7 + 3)
+            out_vec.push(0)
+            i = i + 1
+        }
+
+        let batch = create_command_batch(dev)?
+        buffer_upload_u32_staged(dev, mut batch, a, a_vec.view_of())?
+        buffer_upload_u32_staged(dev, mut batch, b, b_vec.view_of())?
+
+        let spirv = kernel_vector_add_u32_spirv()
+        let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+        pipeline_bind_buffer(pipe, 0, a)
+        pipeline_bind_buffer(pipe, 1, b)
+        pipeline_bind_buffer(pipe, 2, c)
+        dispatch(dev, pipe, batch, 16, 1, 1)?
+
+        let out_slice = out_vec.view_of_mut()
+        buffer_read_u32_staged(dev, mut batch, c, mut out_slice)?
+
+        let j: u64 = 0
+        while j < n {
+            let jj = j.to_u32()
+            assert out_vec.view_of()[j] == (jj * 2) + (jj * 7 + 3)
+            j = j + 1
+        }
+
+        destroy_command_batch(move batch)
+        destroy_pipeline(move pipe)
+        destroy_buffer(move c)
+        destroy_buffer(move b)
+        destroy_buffer(move a)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu negative validation checks" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+
+        // 0-size buffer rejected.
+        let z = try {
+            let b = create_storage_buffer(dev, 0, BufferKind.HostVisible)?
+            destroy_buffer(move b)
+            false
+        } catch {
+            VkError { kind: VkErrorKind.InvalidArgument, .. } => true,
+            _ => false,
+        }
+        assert z
+
+        // Direct host upload to DeviceLocal rejected.
+        let dl = create_storage_buffer(dev, 64, BufferKind.DeviceLocal)?
+        let small = zero_bytes(16)
+        let r_nhv = try { buffer_upload_bytes(dl, small.view_of())?; false } catch {
+            VkError { kind: VkErrorKind.NotHostVisible, .. } => true,
+            _ => false,
+        }
+        assert r_nhv
+        destroy_buffer(move dl)
+
+        // Upload larger than buffer rejected.
+        let hv = create_storage_buffer(dev, 16, BufferKind.HostVisible)?
+        let too_big = zero_bytes(32)
+        let r_oob = try { buffer_upload_bytes(hv, too_big.view_of())?; false } catch {
+            VkError { kind: VkErrorKind.BufferTooSmall, .. } => true,
+            _ => false,
+        }
+        assert r_oob
+
+        // Invalid SPIR-V rejected.
+        let bad = zero_bytes(20)
+        let r_spv = try {
+            let p = create_compute_pipeline(dev, bad.view_of(), 0, 0)?
+            destroy_pipeline(move p)
+            false
+        } catch {
+            VkError { kind: VkErrorKind.InvalidSpirv, .. } => true,
+            _ => false,
+        }
+        assert r_spv
+
+        // Binding out of range & push constant overflow rejected.
+        let spirv = kernel_vector_add_u32_spirv()
+        let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+        let r_bind = try { try_pipeline_bind_buffer(pipe, 5, hv)?; false } catch {
+            VkError { kind: VkErrorKind.BindingOutOfRange, .. } => true,
+            _ => false,
+        }
+        assert r_bind
+
+        let batch = create_command_batch(dev)?
+        let r_pc = try { dispatch_with_push_constants(dev, pipe, batch, 1, 1, 1, small.view_of())?; false } catch {
+            VkError { kind: VkErrorKind.PushConstantOutOfRange, .. } => true,
+            _ => false,
+        }
+        assert r_pc
+
+        destroy_command_batch(move batch)
+        destroy_pipeline(move pipe)
+        destroy_buffer(move hv)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu multi-dispatch barrier bind groups and memory pool" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+        let n: u64 = 128
+        let bytes: u64 = n * 4
+
+        let s_x = pool_alloc(mut pool, bytes)?
+        let s_y1 = pool_alloc(mut pool, bytes)?
+        let s_y2 = pool_alloc(mut pool, bytes)?
+
+        let x_data: Vec<f32> = Vec.with_capacity<f32>(n)
+        let y_data: Vec<f32> = Vec.with_capacity<f32>(n)
+        let out1: Vec<f32> = Vec.with_capacity<f32>(n)
+        let out2: Vec<f32> = Vec.with_capacity<f32>(n)
+        let i: u32 = 0
+        while i.to_u64() < n {
+            x_data.push(i.to_f32())
+            y_data.push(1.0)
+            out1.push(0.0)
+            out2.push(0.0)
+            i = i + 1
+        }
+        slice_upload_f32(s_x, x_data.view_of())?
+        slice_upload_f32(s_y1, y_data.view_of())?
+        slice_upload_f32(s_y2, y_data.view_of())?
+
+        let spirv = kernel_saxpy_f32_spirv()
+        let pipe = create_compute_pipeline(dev, spirv.view_of(), 2, 8)?
+
+        let bg1 = create_bind_group(dev, pipe)?
+        bind_group_set_slice(bg1, 0, s_x)?
+        bind_group_set_slice(bg1, 1, s_y1)?
+
+        let bg2 = create_bind_group(dev, pipe)?
+        bind_group_set_slice(bg2, 0, s_x)?
+        bind_group_set_slice(bg2, 1, s_y2)?
+
+        let push = std.bytes.Bytes.with_capacity(8)
+        test_push_f32_le(mut push, 3.0)
+        test_push_u32_le(mut push, n.to_u32())
+
+        // Record two dispatches with different BindGroups in one CommandBatch + compute barrier.
+        let batch = create_command_batch(dev)?
+        batch_begin(mut batch)?
+        batch_bind_pipeline(batch, pipe)
+        batch_bind_group(batch, pipe, bg1)
+        batch_push_constants(batch, pipe, push.view_of())?
+        batch_dispatch(batch, 2, 1, 1)
+        batch_compute_barrier(batch)
+        batch_bind_group(batch, pipe, bg2)
+        batch_push_constants(batch, pipe, push.view_of())?
+        batch_dispatch(batch, 2, 1, 1)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+
+        let o1 = out1.view_of_mut()
+        let o2 = out2.view_of_mut()
+        slice_read_f32(s_y1, mut o1)?
+        slice_read_f32(s_y2, mut o2)?
+
+        let j: u64 = 0
+        while j < n {
+            let expected = 3.0 * j.to_f32() + 1.0
+            assert out1.view_of()[j] == expected
+            assert out2.view_of()[j] == expected
+            j = j + 1
+        }
+
+        pool_reset(mut pool)
+        destroy_command_batch(move batch)
+        destroy_bind_group(move bg2)
+        destroy_bind_group(move bg1)
+        destroy_pipeline(move pipe)
+        destroy_memory_pool(move pool)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu pipeline cache timeline semaphore timestamps and bda" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev_opts = DeviceOptions {
+            queue_preference: QueuePreference.DefaultCompute,
+            features: DeviceFeatures {
+                timeline_semaphore: true,
+                buffer_device_address: true,
+                float16: true,
+                storage_16bit: true,
+                int8: false,
+                int64: false,
+                storage_8bit: false,
+                cooperative_matrix: false,
+                synchronization2: false,
+            },
+        }
+        let dev = create_compute_device_with_options(ctx, dev_opts)?
+        let info = device_info(dev)
+
+        let empty_cache = zero_bytes(0)
+        let cache = create_pipeline_cache(dev, empty_cache.view_of())?
+        let spirv = kernel_vector_add_u32_spirv()
+        let pipe = create_compute_pipeline_cached(dev, cache, spirv.view_of(), 3, 0)?
+        let cache_bytes = pipeline_cache_data(cache)?
+        assert cache_bytes.len() > 0
+
+        let bytes: u64 = 256 * 4
+        let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        pipeline_bind_buffer(pipe, 0, a)
+        pipeline_bind_buffer(pipe, 1, b)
+        pipeline_bind_buffer(pipe, 2, c)
+
+        if info.supports_buffer_device_address {
+            let addr = buffer_device_address(dev, a)?
+            assert addr != 0
+        }
+
+        // Timestamp query pool profiling.
+        let ts = create_timestamp_pool(dev, 2)?
+        let batch = create_command_batch(dev)?
+        batch_begin(mut batch)?
+        batch_reset_timestamps(batch, ts, 0, 2)
+        batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+        batch_bind_pipeline(batch, pipe)
+        batch_dispatch(batch, 4, 1, 1)
+        batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+        batch_end(mut batch)?
+
+        if info.supports_timeline_semaphore {
+            let sem = create_timeline_semaphore(dev, 0)?
+            batch_submit_signal_timeline(dev, mut batch, sem, 42)?
+            timeline_wait_host(sem, 42, 5000000000)?
+            assert timeline_value(sem)? == 42
+            destroy_timeline_semaphore(move sem)
+        } else {
+            batch_submit_and_wait(dev, mut batch)?
+        }
+
+        let elapsed = timestamp_elapsed_ns(ts, 0, 1)?
+        assert elapsed >= 0.0
+
+        destroy_command_batch(move batch)
+        destroy_timestamp_pool(move ts)
+        destroy_buffer(move c)
+        destroy_buffer(move b)
+        destroy_buffer(move a)
+        destroy_pipeline(move pipe)
+        destroy_pipeline_cache(move cache)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu matmul reduce softmax and rmsnorm kernels" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let batch = create_command_batch(dev)?
+
+        // 1. Tiled MatMul 32x32
+        let m: u32 = 32
+        let n: u32 = 32
+        let k: u32 = 32
+        let count: u64 = (m * n).to_u64()
+        let bytes = count * 4
+        let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+        let av: Vec<f32> = Vec.with_capacity<f32>(count)
+        let bv: Vec<f32> = Vec.with_capacity<f32>(count)
+        let cv: Vec<f32> = Vec.with_capacity<f32>(count)
+        let idx: u64 = 0
+        while idx < count {
+            av.push(1.0)
+            bv.push(2.0)
+            cv.push(0.0)
+            idx = idx + 1
+        }
+        buffer_upload_f32(a, av.view_of())?
+        buffer_upload_f32(b, bv.view_of())?
+
+        let mm_spv = kernel_matmul_f32_spirv()
+        let mm_pipe = create_compute_pipeline(dev, mm_spv.view_of(), 3, 12)?
+        pipeline_bind_buffer(mm_pipe, 0, a)
+        pipeline_bind_buffer(mm_pipe, 1, b)
+        pipeline_bind_buffer(mm_pipe, 2, c)
+        let mm_push = std.bytes.Bytes.with_capacity(12)
+        test_push_u32_le(mut mm_push, m)
+        test_push_u32_le(mut mm_push, n)
+        test_push_u32_le(mut mm_push, k)
+        dispatch_with_push_constants(dev, mm_pipe, batch, 2, 2, 1, mm_push.view_of())?
+        let cs = cv.view_of_mut()
+        buffer_read_f32(c, mut cs)?
+        assert cv.view_of()[0] == 64.0
+        assert cv.view_of()[count - 1] == 64.0
+        destroy_pipeline(move mm_pipe)
+        destroy_buffer(move c)
+        destroy_buffer(move b)
+        destroy_buffer(move a)
+
+        // 2. Reduce sum (256 elements = 4 workgroups of 64, each element = 1.0 -> partial = 64.0)
+        let rn: u32 = 256
+        let r_in = create_storage_buffer(dev, rn.to_u64() * 4, BufferKind.HostVisible)?
+        let r_out = create_storage_buffer(dev, 4 * 4, BufferKind.HostVisible)?
+        let rv: Vec<f32> = Vec.with_capacity<f32>(rn.to_u64())
+        let ri: u32 = 0
+        while ri < rn { rv.push(1.0); ri = ri + 1 }
+        buffer_upload_f32(r_in, rv.view_of())?
+        let r_spv = kernel_reduce_sum_f32_spirv()
+        let r_pipe = create_compute_pipeline(dev, r_spv.view_of(), 2, 4)?
+        pipeline_bind_buffer(r_pipe, 0, r_in)
+        pipeline_bind_buffer(r_pipe, 1, r_out)
+        let r_push = std.bytes.Bytes.with_capacity(4)
+        test_push_u32_le(mut r_push, rn)
+        dispatch_with_push_constants(dev, r_pipe, batch, 4, 1, 1, r_push.view_of())?
+        let rout: Vec<f32> = Vec.with_capacity<f32>(4)
+        rout.push(0.0); rout.push(0.0); rout.push(0.0); rout.push(0.0)
+        let ros = rout.view_of_mut()
+        buffer_read_f32(r_out, mut ros)?
+        assert rout.view_of()[0] + rout.view_of()[1] + rout.view_of()[2] + rout.view_of()[3] == 256.0
+        destroy_pipeline(move r_pipe)
+        destroy_buffer(move r_out)
+        destroy_buffer(move r_in)
+
+        // 3. Softmax (2 rows x 64 uniform cols -> each output == 1/64 = 0.015625)
+        let cols: u32 = 64
+        let rows: u32 = 2
+        let sm_count: u64 = (rows * cols).to_u64()
+        let sm_in = create_storage_buffer(dev, sm_count * 4, BufferKind.HostVisible)?
+        let sm_out = create_storage_buffer(dev, sm_count * 4, BufferKind.HostVisible)?
+        let sm_v: Vec<f32> = Vec.with_capacity<f32>(sm_count)
+        let sm_o: Vec<f32> = Vec.with_capacity<f32>(sm_count)
+        let si: u64 = 0
+        while si < sm_count { sm_v.push(3.0); sm_o.push(0.0); si = si + 1 }
+        buffer_upload_f32(sm_in, sm_v.view_of())?
+        let sm_spv = kernel_softmax_f32_spirv()
+        let sm_pipe = create_compute_pipeline(dev, sm_spv.view_of(), 2, 4)?
+        pipeline_bind_buffer(sm_pipe, 0, sm_in)
+        pipeline_bind_buffer(sm_pipe, 1, sm_out)
+        let sm_push = std.bytes.Bytes.with_capacity(4)
+        test_push_u32_le(mut sm_push, cols)
+        dispatch_with_push_constants(dev, sm_pipe, batch, rows, 1, 1, sm_push.view_of())?
+        let smos = sm_o.view_of_mut()
+        buffer_read_f32(sm_out, mut smos)?
+        assert approx_eq(sm_o.view_of()[0], 1.0 / 64.0, 0.0001)
+        assert approx_eq(sm_o.view_of()[127], 1.0 / 64.0, 0.0001)
+        destroy_pipeline(move sm_pipe)
+        destroy_buffer(move sm_out)
+        destroy_buffer(move sm_in)
+
+        // 4. RMSNorm (2 rows x 64 cols of 2.0, weight = 1.0, eps = 0 -> output == 1.0)
+        let rn_in = create_storage_buffer(dev, sm_count * 4, BufferKind.HostVisible)?
+        let rn_w = create_storage_buffer(dev, cols.to_u64() * 4, BufferKind.HostVisible)?
+        let rn_out = create_storage_buffer(dev, sm_count * 4, BufferKind.HostVisible)?
+        let rnv: Vec<f32> = Vec.with_capacity<f32>(sm_count)
+        let rno: Vec<f32> = Vec.with_capacity<f32>(sm_count)
+        let rnw: Vec<f32> = Vec.with_capacity<f32>(cols.to_u64())
+        let xi: u64 = 0
+        while xi < sm_count { rnv.push(2.0); rno.push(0.0); xi = xi + 1 }
+        let wi: u64 = 0
+        while wi < cols.to_u64() { rnw.push(1.0); wi = wi + 1 }
+        buffer_upload_f32(rn_in, rnv.view_of())?
+        buffer_upload_f32(rn_w, rnw.view_of())?
+        let rn_spv = kernel_rmsnorm_f32_spirv()
+        let rn_pipe = create_compute_pipeline(dev, rn_spv.view_of(), 3, 8)?
+        pipeline_bind_buffer(rn_pipe, 0, rn_in)
+        pipeline_bind_buffer(rn_pipe, 1, rn_w)
+        pipeline_bind_buffer(rn_pipe, 2, rn_out)
+        let rn_push = std.bytes.Bytes.with_capacity(8)
+        test_push_u32_le(mut rn_push, cols)
+        test_push_f32_le(mut rn_push, 0.00001)
+        dispatch_with_push_constants(dev, rn_pipe, batch, rows, 1, 1, rn_push.view_of())?
+        let rnos = rno.view_of_mut()
+        buffer_read_f32(rn_out, mut rnos)?
+        assert approx_eq(rno.view_of()[0], 1.0, 0.001)
+        assert approx_eq(rno.view_of()[127], 1.0, 0.001)
+        destroy_pipeline(move rn_pipe)
+        destroy_buffer(move rn_out)
+        destroy_buffer(move rn_w)
+        destroy_buffer(move rn_in)
+
+        destroy_command_batch(move batch)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu load_spirv_file and raii scope helpers" {
+    provide { std.sys.SystemFs } {
+        provide { VulkanFFI } {
+            let spirv = load_spirv_file("shaders/vector_add.spv")?
+            let ok: i32 = try {
+                with_context<i32, VkError>() { ctx =>
+                    let dev = create_compute_device(ctx)?
+                    defer destroy_device(move dev)
+                    let buf = create_storage_buffer(dev, 64, BufferKind.HostVisible)?
+                    defer destroy_buffer(move buf)
+
+                    let f16_in: Vec<f32> = Vec.with_capacity<f32>(4)
+                    f16_in.push(1.0); f16_in.push(-2.0); f16_in.push(3.5); f16_in.push(0.0)
+                    buffer_upload_f16_from_f32(buf, f16_in.view_of())?
+                    let f16_out: Vec<f32> = Vec.with_capacity<f32>(4)
+                    f16_out.push(0.0); f16_out.push(0.0); f16_out.push(0.0); f16_out.push(0.0)
+                    let os = f16_out.view_of_mut()
+                    buffer_read_f16_to_f32(buf, mut os)?
+                    assert f16_out.view_of()[0] == 1.0
+                    assert f16_out.view_of()[1] == -2.0
+                    assert f16_out.view_of()[2] == 3.5
+
+                    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+                    destroy_pipeline(move pipe)
+                    1
+                }?
+            } catch {
+                VkError { .. } => 0,
+            }
+            assert ok == 1
+        }
+    }
+}
+
+test "gpu p5 memory budget staging belt pool free descriptor arena and push descriptors" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device_with_options(ctx, DeviceOptions {
+            queue_preference: QueuePreference.DefaultCompute,
+            features: DeviceFeatures {
+                float16: false,
+                int8: false,
+                int64: false,
+                storage_16bit: false,
+                storage_8bit: false,
+                buffer_device_address: false,
+                timeline_semaphore: false,
+                cooperative_matrix: false,
+                synchronization2: true,
+            },
+        })?
+
+        let budget = query_memory_budget(dev)
+        assert budget.total_device_local_bytes > 0
+
+        // MemoryPool free-list coalescing check.
+        let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+        let s1 = pool_alloc(mut pool, 512)?
+        let s2 = pool_alloc(mut pool, 512)?
+        let s3 = pool_alloc(mut pool, 512)?
+        let st0 = pool_stats(pool)
+        assert st0.allocation_count == 3
+        pool_free(mut pool, s1)
+        pool_free(mut pool, s2)
+        let st1 = pool_stats(pool)
+        assert st1.allocation_count == 1
+        assert st1.free_list_bytes >= 1024
+        // Reallocate coalesced space.
+        let s4 = pool_alloc(mut pool, 1024)?
+        assert s4.offset == s1.offset
+        let _ = s3
+        destroy_memory_pool(move pool)
+
+        // Reusable StagingBelt round-trip.
+        let belt = create_staging_belt(dev, 4096)?
+        let dl = create_storage_buffer(dev, 256 * 4, BufferKind.DeviceLocal)?
+        let batch = create_command_batch(dev)?
+        let in_f: Vec<f32> = Vec.with_capacity<f32>(64)
+        let out_f: Vec<f32> = Vec.with_capacity<f32>(64)
+        let i: u32 = 0
+        while i < 64 {
+            in_f.push(i.to_f32() * 1.5)
+            out_f.push(0.0)
+            i = i + 1
+        }
+        staging_belt_upload_f32(dev, mut belt, mut batch, dl, 0, in_f.view_of())?
+        let os = out_f.view_of_mut()
+        staging_belt_read_f32(dev, mut belt, mut batch, dl, 0, mut os)?
+        assert out_f.view_of()[0] == 0.0
+        assert out_f.view_of()[63] == 63.0 * 1.5
+        staging_belt_reset(mut belt)
+
+        // Shared DescriptorArena multi-set slab pool.
+        let spirv = kernel_vector_add_u32_spirv()
+        let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+        let arena = create_descriptor_arena(dev, 8)?
+        let g1 = arena_alloc_bind_group(mut arena, pipe)?
+        let g2 = arena_alloc_bind_group(mut arena, pipe)?
+        bind_group_set_buffer(g1, 0, dl)?
+        bind_group_set_buffer(g2, 0, dl)?
+        arena_reset(mut arena)?
+        destroy_descriptor_arena(move arena)
+        destroy_pipeline(move pipe)
+
+        // Inline fill, update, barrier2, and indirect dispatch.
+        let fill_buf = create_storage_buffer(dev, 64, BufferKind.HostVisible)?
+        let ind_buf = create_storage_buffer(dev, 16, BufferKind.HostVisible)?
+        let ind_data = std.bytes.Bytes.with_capacity(12)
+        test_push_u32_le(mut ind_data, 1)
+        test_push_u32_le(mut ind_data, 1)
+        test_push_u32_le(mut ind_data, 1)
+        buffer_upload_bytes(ind_buf, ind_data.view_of())?
+
+        let v_pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+        pipeline_bind_buffer(v_pipe, 0, fill_buf)
+        pipeline_bind_buffer(v_pipe, 1, fill_buf)
+        pipeline_bind_buffer(v_pipe, 2, fill_buf)
+        batch_begin(mut batch)?
+        batch_fill_buffer(batch, fill_buf, 0, 64, 7)?
+        batch_compute_barrier2(dev, batch)
+        batch_bind_pipeline(batch, v_pipe)
+        batch_dispatch_indirect(batch, ind_buf, 0)?
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        let check_u: Vec<u32> = Vec.with_capacity<u32>(16)
+        let ci: u32 = 0
+        while ci < 16 { check_u.push(0); ci = ci + 1 }
+        let cs = check_u.view_of_mut()
+        buffer_read_u32(fill_buf, mut cs)?
+        assert check_u.view_of()[0] == 14
+
+        // Debug utils object naming and label markers.
+        set_object_name(dev, VK_OBJECT_TYPE_BUFFER, buffer_handle(fill_buf), "fill_buf")?
+        batch_begin(mut batch)?
+        batch_begin_debug_label(dev, batch, "test_label")
+        batch_end_debug_label(dev, batch)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+
+        // Recording state-machine negative check (ending when not recording -> InvalidState).
+        let bad_end = try { batch_end(mut batch)?; false } catch {
+            VkError { kind: VkErrorKind.InvalidState, .. } => true,
+            _ => false,
+        }
+        assert bad_end
+
+        // VK_KHR_push_descriptor test (if supported by device).
+        if dev.push_descriptor_enabled {
+            let pd_pipe = create_push_descriptor_pipeline(dev, spirv.view_of(), 3, 0)?
+            batch_begin(mut batch)?
+            batch_bind_pipeline(batch, pd_pipe)
+            batch_push_descriptor_buffer(dev, batch, pd_pipe, 0, dl, 0, dl.size)?
+            batch_push_descriptor_buffer(dev, batch, pd_pipe, 1, dl, 0, dl.size)?
+            batch_push_descriptor_buffer(dev, batch, pd_pipe, 2, dl, 0, dl.size)?
+            batch_dispatch(batch, 1, 1, 1)
+            batch_end(mut batch)?
+            batch_submit_and_wait(dev, mut batch)?
+            destroy_pipeline(move pd_pipe)
+        }
+
+        destroy_pipeline(move v_pipe)
+        destroy_buffer(move ind_buf)
+        destroy_buffer(move fill_buf)
+        destroy_command_batch(move batch)
+        destroy_buffer(move dl)
+        destroy_staging_belt(move belt)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu p6 subgroup coopmat quantized llm and transformer ops" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device_with_options(ctx, DeviceOptions {
+            queue_preference: QueuePreference.DefaultCompute,
+            features: DeviceFeatures {
+                float16: true,
+                int8: false,
+                int64: false,
+                storage_16bit: true,
+                storage_8bit: false,
+                buffer_device_address: false,
+                timeline_semaphore: false,
+                cooperative_matrix: true,
+                synchronization2: false,
+            },
+        })?
+        let batch = create_command_batch(dev)?
+
+        // 1. Subgroup reduce sum (256 * 1.0 == 256.0)
+        let rn: u32 = 256
+        let r_in = create_storage_buffer(dev, rn.to_u64() * 4, BufferKind.HostVisible)?
+        let r_out = create_storage_buffer(dev, 16, BufferKind.HostVisible)?
+        let rv: Vec<f32> = Vec.with_capacity<f32>(rn.to_u64())
+        let ri: u32 = 0
+        while ri < rn { rv.push(1.0); ri = ri + 1 }
+        buffer_upload_f32(r_in, rv.view_of())?
+        let sg_spv = kernel_reduce_sum_subgroup_f32_spirv()
+        let sg_pipe = create_compute_pipeline(dev, sg_spv.view_of(), 2, 4)?
+        pipeline_bind_buffer(sg_pipe, 0, r_in)
+        pipeline_bind_buffer(sg_pipe, 1, r_out)
+        let r_pc = pc_u32_1(rn)
+        dispatch_with_push_constants(dev, sg_pipe, batch, 4, 1, 1, r_pc.view_of())?
+        let rout: Vec<f32> = Vec.with_capacity<f32>(4)
+        rout.push(0.0); rout.push(0.0); rout.push(0.0); rout.push(0.0)
+        let ros = rout.view_of_mut()
+        buffer_read_f32(r_out, mut ros)?
+        assert rout.view_of()[0] + rout.view_of()[1] + rout.view_of()[2] + rout.view_of()[3] == 256.0
+        destroy_pipeline(move sg_pipe)
+        destroy_buffer(move r_out)
+        destroy_buffer(move r_in)
+
+        // 2. Cooperative Matrix f16 -> f32 GEMM (16x16x16 of 1.0 * 2.0 == 32.0) with auto-fallback
+        if dev.info.supports_float16 && dev.info.supports_16bit_storage {
+            let m: u32 = 16
+            let n: u32 = 16
+            let k: u32 = 16
+            let af = create_storage_buffer(dev, 256 * 2, BufferKind.HostVisible)?
+            let bf = create_storage_buffer(dev, 256 * 2, BufferKind.HostVisible)?
+            let cf = create_storage_buffer(dev, 256 * 4, BufferKind.HostVisible)?
+            let av: Vec<f32> = Vec.with_capacity<f32>(256)
+            let bv: Vec<f32> = Vec.with_capacity<f32>(256)
+            let cv: Vec<f32> = Vec.with_capacity<f32>(256)
+            let idx: u32 = 0
+            while idx < 256 { av.push(1.0); bv.push(2.0); cv.push(0.0); idx = idx + 1 }
+            buffer_upload_f16_from_f32(af, av.view_of())?
+            buffer_upload_f16_from_f32(bf, bv.view_of())?
+            let _used_coop = op_matmul_f16_f32(ctx, dev, mut batch, af, bf, cf, m, n, k)?
+            let cvs = cv.view_of_mut()
+            buffer_read_f32(cf, mut cvs)?
+            assert approx_eq(cv.view_of()[0], 32.0, 0.1)
+            assert approx_eq(cv.view_of()[255], 32.0, 0.1)
+            destroy_buffer(move cf)
+            destroy_buffer(move bf)
+            destroy_buffer(move af)
+        }
+
+        // 3. Quantized LLM GEMV: Q8_0 & BitNet b1.58 (1 row x 32 cols of +1.0 dot 1.0 == 32.0)
+        let qw: Vec<f32> = Vec.with_capacity<f32>(32)
+        let qx: Vec<f32> = Vec.with_capacity<f32>(32)
+        let qi: u32 = 0
+        while qi < 32 { qw.push(1.0); qx.push(1.0); qi = qi + 1 }
+        let q8 = quantize_q8_0(qw.view_of(), 1, 32)?
+        let bw8 = create_storage_buffer(dev, q8.words.len() * 4, BufferKind.HostVisible)?
+        let bs8 = create_storage_buffer(dev, q8.scales.len() * 4, BufferKind.HostVisible)?
+        let bx8 = create_storage_buffer(dev, 32 * 4, BufferKind.HostVisible)?
+        let by8 = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        buffer_upload_u32(bw8, q8.words.view_of())?
+        buffer_upload_f32(bs8, q8.scales.view_of())?
+        buffer_upload_f32(bx8, qx.view_of())?
+        let q8_spv = kernel_gemv_q8_0_spirv()
+        let q8_pipe = create_compute_pipeline(dev, q8_spv.view_of(), 4, 8)?
+        pipeline_bind_buffer(q8_pipe, 0, bw8)
+        pipeline_bind_buffer(q8_pipe, 1, bs8)
+        pipeline_bind_buffer(q8_pipe, 2, bx8)
+        pipeline_bind_buffer(q8_pipe, 3, by8)
+        let q8_pc = pc_u32_2(1, 1)
+        dispatch_with_push_constants(dev, q8_pipe, batch, 1, 1, 1, q8_pc.view_of())?
+        let y8_out: Vec<f32> = Vec.new<f32>(); y8_out.push(0.0)
+        let y8s = y8_out.view_of_mut()
+        buffer_read_f32(by8, mut y8s)?
+        assert approx_eq(y8_out.view_of()[0], 32.0, 0.01)
+        destroy_pipeline(move q8_pipe)
+        destroy_buffer(move by8); destroy_buffer(move bx8); destroy_buffer(move bs8); destroy_buffer(move bw8)
+
+        let bn = quantize_bitnet_b158(qw.view_of(), 1, 32)?
+        let bwb = create_storage_buffer(dev, bn.words.len() * 4, BufferKind.HostVisible)?
+        let bsb = create_storage_buffer(dev, bn.row_scales.len() * 4, BufferKind.HostVisible)?
+        let bxb = create_storage_buffer(dev, 32 * 4, BufferKind.HostVisible)?
+        let byb = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        buffer_upload_u32(bwb, bn.words.view_of())?
+        buffer_upload_f32(bsb, bn.row_scales.view_of())?
+        buffer_upload_f32(bxb, qx.view_of())?
+        let bn_spv = kernel_gemv_bitnet_i2_spirv()
+        let bn_pipe = create_compute_pipeline(dev, bn_spv.view_of(), 4, 12)?
+        pipeline_bind_buffer(bn_pipe, 0, bwb)
+        pipeline_bind_buffer(bn_pipe, 1, bsb)
+        pipeline_bind_buffer(bn_pipe, 2, bxb)
+        pipeline_bind_buffer(bn_pipe, 3, byb)
+        let bn_pc = pc_u32_3(1, bn.words_per_row, 32)
+        dispatch_with_push_constants(dev, bn_pipe, batch, 1, 1, 1, bn_pc.view_of())?
+        let yb_out: Vec<f32> = Vec.new<f32>(); yb_out.push(0.0)
+        let ybs = yb_out.view_of_mut()
+        buffer_read_f32(byb, mut ybs)?
+        assert approx_eq(yb_out.view_of()[0], 32.0, 0.01)
+        destroy_pipeline(move bn_pipe)
+        destroy_buffer(move byb); destroy_buffer(move bxb); destroy_buffer(move bsb); destroy_buffer(move bwb)
+
+        // 4. ArgMax GPU greedy decoding
+        let logits: Vec<f32> = Vec.with_capacity<f32>(64)
+        let li: u32 = 0
+        while li < 64 {
+            logits.push(if li == 42 { 99.5 } else { li.to_f32() * 0.1 })
+            li = li + 1
+        }
+        let lb = create_storage_buffer(dev, 64 * 4, BufferKind.HostVisible)?
+        let ob = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        buffer_upload_f32(lb, logits.view_of())?
+        let am_spv = kernel_argmax_f32_spirv()
+        let am_pipe = create_compute_pipeline(dev, am_spv.view_of(), 2, 4)?
+        pipeline_bind_buffer(am_pipe, 0, lb)
+        pipeline_bind_buffer(am_pipe, 1, ob)
+        let am_pc = pc_u32_1(64)
+        dispatch_with_push_constants(dev, am_pipe, batch, 1, 1, 1, am_pc.view_of())?
+        let am_out: Vec<u32> = Vec.new<u32>(); am_out.push(0)
+        let ams = am_out.view_of_mut()
+        buffer_read_u32(ob, mut ams)?
+        assert am_out.view_of()[0] == 42
+        destroy_pipeline(move am_pipe)
+        destroy_buffer(move ob); destroy_buffer(move lb)
+
+        // 5. StorageImage 2D invert round-trip (rgba32f, 8x8)
+        let img_in = create_storage_image_2d(dev, 8, 8, ImageFormat.RGBA32Float)?
+        let img_out = create_storage_image_2d(dev, 8, 8, ImageFormat.RGBA32Float)?
+        let px_bytes: u64 = 8 * 8 * 4 * 4
+        let src_buf = create_storage_buffer(dev, px_bytes, BufferKind.HostVisible)?
+        let dst_buf = create_storage_buffer(dev, px_bytes, BufferKind.HostVisible)?
+        let px_in: Vec<f32> = Vec.with_capacity<f32>(256)
+        let px_out: Vec<f32> = Vec.with_capacity<f32>(256)
+        let pi: u32 = 0
+        while pi < 256 { px_in.push(0.25); px_out.push(0.0); pi = pi + 1 }
+        buffer_upload_f32(src_buf, px_in.view_of())?
+
+        let img_spv = kernel_image_invert_rgba32f_spirv()
+        let img_bindings: Vec<DescriptorBinding> = Vec.new<DescriptorBinding>()
+        img_bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageImage })
+        img_bindings.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageImage })
+        let img_spec: Vec<SpecConstantU32> = Vec.new<SpecConstantU32>()
+        let img_pipe = create_compute_pipeline_ex(dev, 0, img_spv.view_of(), img_bindings.view_of(), 0, img_spec.view_of())?
+        let img_bg = create_bind_group(dev, img_pipe)?
+        bind_group_set_storage_image(img_bg, 0, img_in)?
+        bind_group_set_storage_image(img_bg, 1, img_out)?
+
+        batch_begin(mut batch)?
+        batch_transition_image_layout(batch, img_in, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_ACCESS_TRANSFER_WRITE_BIT)
+        batch_transition_image_layout(batch, img_out, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, VK_ACCESS_SHADER_WRITE_BIT)
+        batch_copy_buffer_to_image(batch, src_buf, img_in, VK_IMAGE_LAYOUT_GENERAL)
+        batch_transition_image_layout(batch, img_in, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT)
+        batch_bind_pipeline(batch, img_pipe)
+        batch_bind_group(batch, img_pipe, img_bg)
+        batch_dispatch(batch, 1, 1, 1)
+        batch_transition_image_layout(batch, img_out, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT)
+        batch_copy_image_to_buffer(batch, img_out, dst_buf, VK_IMAGE_LAYOUT_GENERAL)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+
+        let pos = px_out.view_of_mut()
+        buffer_read_f32(dst_buf, mut pos)?
+        assert approx_eq(px_out.view_of()[0], 0.75, 0.001)
+        assert approx_eq(px_out.view_of()[3], 0.25, 0.001) // alpha preserved
+
+        destroy_bind_group(move img_bg)
+        destroy_pipeline(move img_pipe)
+        destroy_buffer(move dst_buf); destroy_buffer(move src_buf)
+        destroy_image_2d(move img_out); destroy_image_2d(move img_in)
+
+        destroy_command_batch(move batch)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu p7 tensor multi-gpu reusable batch and benchmark" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let mg = create_multi_gpu_context(ctx)?
+        assert mg.devices.len() >= 1
+
+        let dev = mg.devices[0]
+        let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+        let sh: Vec<u64> = Vec.new<u64>(); sh.push(2); sh.push(4)
+        let t = tensor_alloc(mut pool, DType.F32, sh.view_of())?
+        let t_data: Vec<f32> = Vec.with_capacity<f32>(8)
+        let i: u32 = 0
+        while i < 8 { t_data.push(i.to_f32()); i = i + 1 }
+        tensor_upload_f32(t, t_data.view_of())?
+        let tt = tensor_transpose_2d(t)?
+        assert tt.shape[0] == 4
+        assert tt.shape[1] == 2
+        assert !tensor_is_contiguous(tt)
+
+        let res = bench_matmul_f32(dev, 32, 4)?
+        assert res.elapsed_ns >= 0.0
+
+        destroy_memory_pool(move pool)
+        destroy_multi_gpu_context(move mg)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu v1 full kernel parity suite and p9-p15 gates" {
+    provide { VulkanFFI } {
+        let ctx = create_context_with_options(ContextOptions {
+            validation: true,
+            validation_required: false,
+            debug_utils: true,
+            api_version: VK_API_VERSION_1_3,
+        })?
+        defer destroy_context(move ctx)
+        let dev = create_compute_device(ctx)?
+        defer destroy_device(move dev)
+        let reg = create_kernel_registry(dev)?
+        defer destroy_kernel_registry(move reg)
+        let batch = create_command_batch(dev)?
+        defer destroy_command_batch(move batch)
+
+        // 1. Live VK_EXT_memory_budget & fault info probe
+        let budget = query_memory_budget(dev)
+        assert budget.total_device_local_bytes > 0
+        let _fault = query_device_fault_info(dev)
+
+        // 2. Corrupt PipelineCache header rejection
+        let corrupt = zero_bytes(16)
+        assert !validate_pipeline_cache_header(dev, corrupt.view_of())
+
+        // 3. MemoryPool 3-way bidirectional coalescing + pool_trim
+        let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+        let a_s = pool_alloc(mut pool, 512)?
+        let b_s = pool_alloc(mut pool, 512)?
+        let c_s = pool_alloc(mut pool, 512)?
+        pool_free(mut pool, a_s)
+        pool_free(mut pool, c_s)
+        pool_free(mut pool, b_s) // bridges left (a_s) and right (c_s) into 1 span!
+        assert pool.free_sizes.len() == 1
+        let trimmed = pool_trim(mut pool)
+        assert trimmed >= 1536
+        destroy_memory_pool(move pool)
+
+        // 4. StagingBelt multi-chunk transfer larger than belt capacity
+        let small_belt = create_staging_belt(dev, 256)?
+        let dl = create_storage_buffer(dev, 1024, BufferKind.DeviceLocal)?
+        let big_in = zero_bytes(1024)
+        let bs0 = big_in.slice_mut(0, 1024)
+        bs0[0] = 42; bs0[1023] = 99
+        staging_belt_upload_bytes(dev, mut small_belt, mut batch, dl, 0, big_in.view_of())?
+        let big_out = zero_bytes(1024)
+        let bo0 = big_out.slice_mut(0, 1024)
+        staging_belt_read_bytes(dev, mut small_belt, mut batch, dl, 0, mut bo0)?
+        assert big_out.view_of()[0] == 42
+        assert big_out.view_of()[1023] == 99
+        destroy_buffer(move dl)
+        destroy_staging_belt(move small_belt)
+
+        // 5. CommandBatch in-flight double-submit guard
+        batch_begin(mut batch)?
+        batch_end(mut batch)?
+        batch_submit(dev, mut batch)?
+        let blocked = try {
+            batch_begin(mut batch)?
+            false
+        } catch {
+            VkError { kind: VkErrorKind.InvalidState, .. } => true,
+            _ => false,
+        }
+        assert blocked
+        batch_wait(mut batch, 10000000000)?
+
+        // 6. Auto-reflected pipeline + CommandStream
+        let va_spv = kernel_vector_add_u32_spirv()
+        let auto_pipe = create_compute_pipeline_auto(dev, va_spv.view_of(), 0)?
+        assert pipeline_binding_count(auto_pipe) == 3
+        destroy_pipeline(move auto_pipe)
+
+        let stream = create_command_stream(dev, 2)?
+        let s0 = stream_next_slot(mut stream)?
+        batch_begin(mut stream.batches[s0])?
+        batch_end(mut stream.batches[s0])?
+        batch_submit(dev, mut stream.batches[s0])?
+        stream_mark_submitted(mut stream, s0)
+        stream_wait_all(mut stream)?
+        destroy_command_stream(move stream)
+
+        // 7. Previously untested shaders + new P12 shaders parity checks
+        let n: u32 = 64
+        let bytes: u64 = n.to_u64() * 4
+        let b0 = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b1 = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b2 = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b3 = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let b4 = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let ones: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let twos: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let out_f: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+        let ii: u32 = 0
+        while ii < n { ones.push(1.0); twos.push(2.0); out_f.push(0.0); ii = ii + 1 }
+        buffer_upload_f32(b0, ones.view_of())?
+        buffer_upload_f32(b1, twos.view_of())?
+
+        // Elementwise binary (add: 1 + 2 = 3)
+        op_elementwise_binary_f32(dev, mut reg, mut batch, b0, b1, b2, n, 0, 0)?
+        let ofs = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs)?
+        assert approx_eq(out_f.view_of()[0], 3.0, 0.001)
+
+        // Elementwise unary (exp(1.0) ~= 2.71828)
+        op_elementwise_unary_f32(dev, mut reg, mut batch, b0, b2, n, 0, 0.0, 0.0)?
+        let ofs2 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs2)?
+        assert approx_eq(out_f.view_of()[0], 2.71828, 0.01)
+
+        // Softmax subgroup (64 uniform ones -> 1/64)
+        op_softmax_f32(dev, mut reg, mut batch, b0, b2, 1, n)?
+        let ofs3 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs3)?
+        assert approx_eq(out_f.view_of()[0], 1.0 / 64.0, 0.001)
+
+        // RMSNorm subgroup (twos with weight ones -> 1.0)
+        op_rmsnorm_f32(dev, mut reg, mut batch, b1, b0, b2, 1, n, 0.00001)?
+        let ofs4 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs4)?
+        assert approx_eq(out_f.view_of()[0], 1.0, 0.001)
+
+        // Fused Add + RMSNorm
+        op_add_rmsnorm_f32(dev, mut reg, mut batch, b0, b1, b0, b3, b4, 1, n, 0.00001)?
+        let ofs5 = out_f.view_of_mut()
+        buffer_read_f32(b3, mut ofs5)?
+        assert approx_eq(out_f.view_of()[0], 3.0, 0.001)
+
+        // LayerNorm (constant input -> beta = 2.0)
+        op_layernorm_f32(dev, mut reg, mut batch, b0, b0, b1, b2, 1, n, 0.00001)?
+        let ofs6 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs6)?
+        assert approx_eq(out_f.view_of()[0], 2.0, 0.001)
+
+        // SwiGLU (mode 0)
+        op_swiglu_f32(dev, mut reg, mut batch, b0, b1, b2, n, 0)?
+        let ofs7 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs7)?
+        assert out_f.view_of()[0] > 1.0
+
+        // RoPE (pos_offset=0 -> identity rotation)
+        buffer_upload_f32(b2, ones.view_of())?
+        op_rope_f32(dev, mut reg, mut batch, b2, n / 2, n / 2, n / 2, 0, 0, 10000.0, 1.0)?
+        let ofs8 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs8)?
+        assert approx_eq(out_f.view_of()[0], 1.0, 0.001)
+
+        // Attention (causal, 1 head, seq=4, dim=16)
+        op_attention_f32(dev, mut reg, mut batch, b0, b0, b1, b2, 4, 1, 1, 16, 1, 0.25)?
+        let ofs9 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofs9)?
+        assert approx_eq(out_f.view_of()[0], 2.0, 0.001)
+
+        // Fused Graph execution: silu(1 + 2) = silu(3) ~= 2.8577
+        graph_execute_add_silu_fused(dev, mut reg, b0, b1, b3, b4, n)?
+        let ofsg = out_f.view_of_mut()
+        buffer_read_f32(b4, mut ofsg)?
+        assert approx_eq(out_f.view_of()[0], 2.8577, 0.01)
+
+        // Batched MatMul (batch=2, 16x16? Use 4x4 of 1*2 -> 8.0)
+        op_batched_matmul_f32(dev, mut reg, mut batch, b0, b1, b2, 1, 4, 4, 4)?
+        let ofsb = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofsb)?
+        assert approx_eq(out_f.view_of()[0], 8.0, 0.001)
+
+        // Embedding lookup (tok=0 -> row 0)
+        let tok_buf = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        let tv: Vec<u32> = Vec.new<u32>(); tv.push(0)
+        buffer_upload_u32(tok_buf, tv.view_of())?
+        op_embedding_f32(dev, mut reg, mut batch, tok_buf, b1, b2, 1, 8)?
+        let ofse = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofse)?
+        assert approx_eq(out_f.view_of()[0], 2.0, 0.001)
+        destroy_buffer(move tok_buf)
+
+        // GGUF-exact Q8_0 & Q4_0 batched GEMM (M=1, N=1, 32 cols of +1 dot +1 == 32)
+        let w32: Vec<f32> = Vec.with_capacity<f32>(32)
+        let wi: u32 = 0
+        while wi < 32 { w32.push(1.0); wi = wi + 1 }
+        let gq8 = quantize_gguf_q8_0(w32.view_of(), 1, 32)?
+        let gq8_buf = create_storage_buffer(dev, gq8.len(), BufferKind.HostVisible)?
+        buffer_upload_bytes(gq8_buf, gq8.view_of())?
+        op_gemm_gguf_q8_0(dev, mut reg, mut batch, gq8_buf, b0, b2, 1, 1, 1)?
+        let ofsq8 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofsq8)?
+        assert approx_eq(out_f.view_of()[0], 32.0, 0.5)
+        destroy_buffer(move gq8_buf)
+
+        let gq4 = quantize_gguf_q4_0(w32.view_of(), 1, 32)?
+        let gq4_buf = create_storage_buffer(dev, gq4.len(), BufferKind.HostVisible)?
+        buffer_upload_bytes(gq4_buf, gq4.view_of())?
+        op_gemm_gguf_q4_0(dev, mut reg, mut batch, gq4_buf, b0, b2, 1, 1, 1)?
+        let ofsq4 = out_f.view_of_mut()
+        buffer_read_f32(b2, mut ofsq4)?
+        assert approx_eq(out_f.view_of()[0], 32.0, 0.5)
+        destroy_buffer(move gq4_buf)
+
+        // AdamW step
+        op_adamw_step_f32(dev, mut reg, mut batch, b2, b0, b3, b4, n, 0.01, 0.9, 0.999, 0.00001, 0.0, 10.0, 31.62)?
+
+        destroy_buffer(move b4)
+        destroy_buffer(move b3)
+        destroy_buffer(move b2)
+        destroy_buffer(move b1)
+        destroy_buffer(move b0)
+
+        // 8. Validation error gate
+        if context_validation_enabled(ctx) {
+            assert validation_error_count() == 0
+        }
+    }
+}
+
+test "gpu multi-gpu all reduce and benchmark json" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        defer destroy_context(move ctx)
+        let mg = create_multi_gpu_context(ctx)?
+        defer destroy_multi_gpu_context(move mg)
+
+        let bufs: Vec<Buffer> = Vec.with_capacity<Buffer>(mg.devices.len())
+        let init: Vec<f32> = Vec.new<f32>()
+        init.push(1.0); init.push(2.0); init.push(3.0); init.push(4.0)
+        let i: u64 = 0
+        while i < mg.devices.len() {
+            let b = create_storage_buffer(mg.devices[i], 16, BufferKind.HostVisible)?
+            buffer_upload_f32(b, init.view_of())?
+            bufs.push(move b)
+            i = i + 1
+        }
+        let reduced = multi_gpu_all_reduce_sum_f32(mg, bufs.view_of(), 4)?
+        let expected_scale = mg.devices.len().to_f32()
+        assert approx_eq(reduced[0], 1.0 * expected_scale, 0.001)
+        assert approx_eq(reduced[3], 4.0 * expected_scale, 0.001)
+        for b in move bufs {
+            destroy_buffer(move b)
+        }
+
+        let br = bench_bandwidth_h2d(mg.devices[0], 4096, 4)?
+        let j = benchmark_result_to_json("h2d_4k", br)
+        assert j.len() > 10
+    }
+}
+
+test "gpu remaining kernels parity and 10k soak test" {
+    provide { VulkanFFI } {
+        let ctx = create_context_with_options(ContextOptions {
+            validation: true,
+            validation_required: false,
+            debug_utils: true,
+            api_version: VK_API_VERSION_1_3,
+        })?
+        defer destroy_context(move ctx)
+        let dev = create_compute_device(ctx)?
+        defer destroy_device(move dev)
+        let reg = create_kernel_registry(dev)?
+        defer destroy_kernel_registry(move reg)
+        let batch = create_command_batch(dev)?
+        defer destroy_command_batch(move batch)
+
+        let baseline_live = device_live_object_count(dev)
+        assert device_allocation_headroom(dev) > 0
+
+        // 1. Multi-stage global reduce_sum (n = 1000 of 1.0 == 1000.0)
+        let rn: u32 = 1000
+        let rbuf = create_storage_buffer(dev, rn.to_u64() * 4, BufferKind.HostVisible)?
+        let rdata: Vec<f32> = Vec.with_capacity<f32>(rn.to_u64())
+        let ri: u32 = 0
+        while ri < rn { rdata.push(1.0); ri = ri + 1 }
+        buffer_upload_f32(rbuf, rdata.view_of())?
+        let rsum = op_reduce_sum_f32(dev, mut reg, mut batch, rbuf, rn)?
+        assert approx_eq(rsum, 1000.0, 0.01)
+
+        // 2. Multi-stage global ArgMax (n = 1000, peak at index 777)
+        rdata[777] = 1234.5
+        buffer_upload_f32(rbuf, rdata.view_of())?
+        let best_idx = op_argmax_global_f32(dev, mut reg, mut batch, rbuf, rn)?
+        assert best_idx == 777
+        destroy_buffer(move rbuf)
+
+        // 3. Prefix sum (inclusive & exclusive)
+        let pn: u32 = 16
+        let pin = create_storage_buffer(dev, pn.to_u64() * 4, BufferKind.HostVisible)?
+        let pout = create_storage_buffer(dev, pn.to_u64() * 4, BufferKind.HostVisible)?
+        let ones16: Vec<f32> = Vec.with_capacity<f32>(16)
+        let pchk: Vec<f32> = Vec.with_capacity<f32>(16)
+        let pi: u32 = 0
+        while pi < 16 { ones16.push(1.0); pchk.push(0.0); pi = pi + 1 }
+        buffer_upload_f32(pin, ones16.view_of())?
+        op_prefix_sum_f32(dev, mut reg, mut batch, pin, pout, 16, 1)?
+        let ps = pchk.view_of_mut()
+        buffer_read_f32(pout, mut ps)?
+        assert approx_eq(pchk[0], 1.0, 0.001)
+        assert approx_eq(pchk[15], 16.0, 0.001)
+        destroy_buffer(move pout)
+        destroy_buffer(move pin)
+
+        // 4. Parallel bitonic key-value sort (n = 8)
+        let sk = create_storage_buffer(dev, 32, BufferKind.HostVisible)?
+        let sv = create_storage_buffer(dev, 32, BufferKind.HostVisible)?
+        let keys: Vec<u32> = Vec.new<u32>()
+        let vals: Vec<u32> = Vec.new<u32>()
+        keys.push(5); keys.push(1); keys.push(8); keys.push(3)
+        keys.push(7); keys.push(2); keys.push(6); keys.push(4)
+        vals.push(0); vals.push(1); vals.push(2); vals.push(3)
+        vals.push(4); vals.push(5); vals.push(6); vals.push(7)
+        buffer_upload_u32(sk, keys.view_of())?
+        buffer_upload_u32(sv, vals.view_of())?
+        op_radix_sort_u32(dev, mut reg, mut batch, sk, sv, 8)?
+        let ks = keys.view_of_mut()
+        buffer_read_u32(sk, mut ks)?
+        assert keys[0] == 1
+        assert keys[7] == 8
+        destroy_buffer(move sv)
+        destroy_buffer(move sk)
+
+        // 5. Cast (f32 -> f16 -> f32) + contiguous_copy + conv2d + groupnorm + pool2d + fft_1d + cross_entropy + rmsnorm_bwd
+        let cb0 = create_storage_buffer(dev, 256, BufferKind.HostVisible)?
+        let cb1 = create_storage_buffer(dev, 256, BufferKind.HostVisible)?
+        let cb2 = create_storage_buffer(dev, 256, BufferKind.HostVisible)?
+        let cb3 = create_storage_buffer(dev, 256, BufferKind.HostVisible)?
+        let d16: Vec<f32> = Vec.with_capacity<f32>(16)
+        let o16: Vec<f32> = Vec.with_capacity<f32>(16)
+        let ci: u32 = 0
+        while ci < 16 { d16.push(1.0); o16.push(0.0); ci = ci + 1 }
+        buffer_upload_f32(cb0, d16.view_of())?
+        op_cast(dev, mut reg, mut batch, cb0, cb1, 16, 0)? // f32 -> f16
+        op_cast(dev, mut reg, mut batch, cb1, cb2, 16, 1)? // f16 -> f32
+        let os16 = o16.view_of_mut()
+        buffer_read_f32(cb2, mut os16)?
+        assert approx_eq(o16[0], 1.0, 0.01)
+
+        op_contiguous_2d_f32(dev, mut reg, mut batch, cb0, cb2, 4, 4, 1, 4, 0)?
+        op_conv2d_f32(dev, mut reg, mut batch, cb0, cb0, cb2, 1, 4, 4, 1, 2, 2, 3, 3, 1, 1, 0, 0, 1)?
+        let os_conv = o16.view_of_mut()
+        buffer_read_f32(cb2, mut os_conv)?
+        assert approx_eq(o16[0], 9.0, 0.01)
+
+        op_groupnorm_f32(dev, mut reg, mut batch, cb0, cb0, cb0, cb2, 2, 8, 2, 0, 0.00001)?
+        op_pool2d_resize_f32(dev, mut reg, mut batch, cb0, cb2, 1, 4, 4, 2, 2, 2, 2, 2, 1)?
+        let os_pool = o16.view_of_mut()
+        buffer_read_f32(cb2, mut os_pool)?
+        assert approx_eq(o16[0], 1.0, 0.01)
+
+        op_fft_1d_stage_c64(dev, mut reg, mut batch, cb2, 8, 1, 0)?
+        op_cross_entropy_loss_f32(dev, mut reg, mut batch, cb0, cb1, cb2, cb3, 1, 4)?
+        op_rmsnorm_backward_f32(dev, mut reg, mut batch, cb0, cb0, cb0, cb2, 1, 4, 0.00001)?
+        op_flash_decoding_f32(dev, mut reg, mut batch, cb0, cb0, cb0, cb2, 1, 1, 2, 4, 1, 0.5)?
+        op_kv_cache_update_f32(dev, mut reg, mut batch, cb0, cb0, cb2, cb3, 1, 1, 4, 4, 0)?
+        op_top_k_sample_f32(dev, mut reg, mut batch, cb0, cb1, 4, 1, 42, 0.0)?
+
+        // 6. SpecConstantValue extended pipeline + dedicated allocation query + queue-family barrier
+        let spv = kernel_saxpy_f32_spirv()
+        let bd: Vec<DescriptorBinding> = Vec.new<DescriptorBinding>()
+        bd.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageBuffer })
+        bd.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageBuffer })
+        let scs: Vec<SpecConstant> = Vec.new<SpecConstant>()
+        scs.push(SpecConstant { constant_id: 0, value: SpecConstantValue.U32(32) })
+        let sp_pipe = create_compute_pipeline_spec(dev, 0, spv.view_of(), bd.view_of(), 8, scs.view_of())?
+        destroy_pipeline(move sp_pipe)
+
+        let _pref = buffer_prefers_dedicated_allocation(dev, cb0)
+        batch_begin(mut batch)?
+        batch_queue_family_buffer_barrier(
+            batch, cb0, 0, cb0.size,
+            VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+        )
+        batch_end(mut batch)?
+        batch_submit_and_wait_timeout(dev, mut batch, 10000000000)?
+
+        destroy_buffer(move cb3); destroy_buffer(move cb2); destroy_buffer(move cb1); destroy_buffer(move cb0)
+
+        // 7. 10,000-cycle MemoryPool alloc/free soak test (zero leak / zero fragmentation)
+        let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+        let iter: u32 = 0
+        while iter < 10000 {
+            let sl = pool_alloc(mut pool, 256)?
+            pool_free(mut pool, sl)
+            iter = iter + 1
+        }
+        assert pool.allocation_count == 0
+        assert pool.free_sizes.len() <= 2
+        destroy_memory_pool(move pool)
+
+        // Verify live tracked objects equal baseline + cached pipelines in KernelRegistry (zero leaks)
+        assert device_live_object_count(dev) == baseline_live + reg.pipelines.len().to_i32()
+        if context_validation_enabled(ctx) {
+            assert validation_error_count() == 0
+        }
+    }
+}
+
+test "gpu tensor record_op single-batch and flash_attention2 parity" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let reg = create_kernel_registry(dev)?
+        let pool = create_memory_pool(dev, 1024 * 1024, BufferKind.HostVisible)?
+
+        // --- record_op matmul + residual add in one batch ---
+        let a = tensor_alloc(mut pool, DType.F32, [2, 3])?
+        let b = tensor_alloc(mut pool, DType.F32, [3, 2])?
+        let c = tensor_alloc(mut pool, DType.F32, [2, 2])?
+        let bias = tensor_alloc(mut pool, DType.F32, [2, 2])?
+        // A = identity-like 2x3
+        tensor_upload_f32(a, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])?
+        // B = 3x2
+        tensor_upload_f32(b, [1.0, 0.0, 0.0, 1.0, 1.0, 1.0])?
+        tensor_upload_f32(bias, [10.0, 20.0, 30.0, 40.0])?
+        // zero c
+        tensor_upload_f32(c, [0.0, 0.0, 0.0, 0.0])?
+
+        let batch = create_command_batch(dev)?
+        batch_begin(mut batch)?
+        record_op_matmul_f32(dev, mut reg, mut batch, a, b, c, 2, 2, 3)?
+        batch_compute_barrier(batch)
+        // c = c + bias (in place)
+        record_op_elementwise_binary_f32(dev, mut reg, mut batch, c, bias, c, 4, 0, 0)?
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        destroy_command_batch(move batch)
+
+        let out: Vec<f32> = Vec.with_capacity<f32>(4)
+        let i: u32 = 0
+        while i < 4 { out.push(0.0); i = i + 1 }
+        tensor_read_f32(c, mut out.view_of_mut())?
+        // A*B = [[4,5],[10,11]] + bias = [[14,25],[40,51]]
+        assert approx_eq(out[0], 14.0, 0.01)
+        assert approx_eq(out[1], 25.0, 0.01)
+        assert approx_eq(out[2], 40.0, 0.01)
+        assert approx_eq(out[3], 51.0, 0.01)
+
+        // --- flash_attention2 parity vs attention_f32 (small case) ---
+        let seq: u32 = 2
+        let heads: u32 = 1
+        let dim: u32 = 4
+        let n = (seq * heads * dim).to_u64()
+        let q = tensor_alloc(mut pool, DType.F32, [n])?
+        let k = tensor_alloc(mut pool, DType.F32, [n])?
+        let v = tensor_alloc(mut pool, DType.F32, [n])?
+        let o1 = tensor_alloc(mut pool, DType.F32, [n])?
+        let o2 = tensor_alloc(mut pool, DType.F32, [n])?
+        tensor_upload_f32(q, [1.0, 0.0, 0.0, 0.0,  0.0, 1.0, 0.0, 0.0])?
+        tensor_upload_f32(k, [1.0, 0.0, 0.0, 0.0,  0.0, 1.0, 0.0, 0.0])?
+        tensor_upload_f32(v, [1.0, 2.0, 3.0, 4.0,  5.0, 6.0, 7.0, 8.0])?
+        tensor_upload_f32(o1, [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0])?
+        tensor_upload_f32(o2, [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0])?
+
+        let b2 = create_command_batch(dev)?
+        batch_begin(mut b2)?
+        record_op_attention_f32(dev, mut reg, mut b2, q, k, v, o1, seq, heads, heads, dim, 0, 0.5)?
+        record_op_flash_attention2_f32(dev, mut reg, mut b2, q, k, v, o2, seq, heads, heads, dim, 0, 0.5)?
+        batch_end(mut b2)?
+        batch_submit_and_wait(dev, mut b2)?
+        destroy_command_batch(move b2)
+
+        let r1: Vec<f32> = Vec.with_capacity<f32>(8)
+        let r2: Vec<f32> = Vec.with_capacity<f32>(8)
+        let j: u32 = 0
+        while j < 8 { r1.push(0.0); r2.push(0.0); j = j + 1 }
+        tensor_read_f32(o1, mut r1.view_of_mut())?
+        tensor_read_f32(o2, mut r2.view_of_mut())?
+        let k2: u64 = 0
+        while k2 < 8 {
+            assert approx_eq(r1[k2], r2[k2], 0.05)
+            k2 = k2 + 1
+        }
+
+        destroy_kernel_registry(move reg)
+        destroy_memory_pool(move pool)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu sequence prefill primitives single batch" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let reg = create_kernel_registry(dev)?
+        let pool = create_memory_pool(dev, 1024 * 1024, BufferKind.HostVisible)?
+
+        let seq: u32 = 4
+        let dim: u32 = 8
+        let x = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+        let w = tensor_alloc(mut pool, DType.F32, [dim.to_u64()])?
+        let y = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+        let q = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+        let k = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+        let v = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+        let o = tensor_alloc(mut pool, DType.F32, [(seq * dim).to_u64()])?
+
+        let ones: Vec<f32> = Vec.with_capacity<f32>((seq * dim).to_u64())
+        let i: u32 = 0
+        while i < seq * dim { ones.push(0.1 * (i.to_f32() + 1.0)); i = i + 1 }
+        tensor_upload_f32(x, ones.view_of())?
+        let ww: Vec<f32> = Vec.with_capacity<f32>(dim.to_u64())
+        let j: u32 = 0
+        while j < dim { ww.push(1.0); j = j + 1 }
+        tensor_upload_f32(w, ww.view_of())?
+        tensor_upload_f32(q, ones.view_of())?
+        tensor_upload_f32(k, ones.view_of())?
+        tensor_upload_f32(v, ones.view_of())?
+
+        let batch = create_command_batch(dev)?
+        batch_begin(mut batch)?
+        // N-token RMSNorm (rows=seq)
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, x, w, y, seq, dim, 0.00001)?
+        batch_compute_barrier(batch)
+        // RoPE over full sequence
+        record_op_rope_f32(dev, mut reg, mut batch, q, (seq * dim) / 2, dim / 2, dim / 2, 0, 0, 10000.0, 1.0)?
+        batch_compute_barrier(batch)
+        // Full-sequence causal attention
+        record_op_attention_f32(dev, mut reg, mut batch, q, k, v, o, seq, 1, 1, dim, 1, 0.35355338)?
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        destroy_command_batch(move batch)
+
+        let out: Vec<f32> = Vec.with_capacity<f32>((seq * dim).to_u64())
+        let z: u32 = 0
+        while z < seq * dim { out.push(0.0); z = z + 1 }
+        tensor_read_f32(o, mut out.view_of_mut())?
+        // Sanity: output is finite and non-zero
+        assert out[0] == out[0]
+        assert out[0] != 0.0
+
+        destroy_kernel_registry(move reg)
+        destroy_memory_pool(move pool)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu command batch reuse 16x" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let reg = create_kernel_registry(dev)?
+        let pool = create_memory_pool(dev, 1024 * 1024, BufferKind.HostVisible)?
+
+        let a = tensor_alloc(mut pool, DType.F32, [4])?
+        let b = tensor_alloc(mut pool, DType.F32, [4])?
+        let out = tensor_alloc(mut pool, DType.F32, [4])?
+        tensor_upload_f32(a, [1.0, 2.0, 3.0, 4.0])?
+        tensor_upload_f32(b, [10.0, 20.0, 30.0, 40.0])?
+        tensor_upload_f32(out, [0.0, 0.0, 0.0, 0.0])?
+
+        let batch = create_command_batch(dev)?
+        let i: u32 = 0
+        while i < 16 {
+            batch_begin(mut batch)?
+            record_op_elementwise_binary_f32(dev, mut reg, mut batch, a, b, out, 4, 0, 0)?
+            batch_end(mut batch)?
+            batch_submit_and_wait(dev, mut batch)?
+            batch_reset(mut batch)?
+            i = i + 1
+        }
+
+        let res: Vec<f32> = Vec.with_capacity<f32>(4)
+        let k: u32 = 0
+        while k < 4 { res.push(0.0); k = k + 1 }
+        tensor_read_f32(out, mut res.view_of_mut())?
+        assert approx_eq(res[0], 11.0, 0.01)
+        assert approx_eq(res[1], 22.0, 0.01)
+        assert approx_eq(res[2], 33.0, 0.01)
+        assert approx_eq(res[3], 44.0, 0.01)
+
+        destroy_command_batch(move batch)
+        destroy_kernel_registry(move reg)
+        destroy_memory_pool(move pool)
+        destroy_device(move dev)
+        destroy_context(move ctx)
+    }
+}
+
+test "gpu command batch desc pool overflow" {
+    provide { VulkanFFI } {
+        let ctx = create_context()?
+        let dev = create_compute_device(ctx)?
+        let reg = create_kernel_registry(dev)?
+        let pool = create_memory_pool(dev, 1024 * 1024, BufferKind.HostVisible)?
+
+        let a = tensor_alloc(mut pool, DType.F32, [4])?
+        let b = tensor_alloc(mut pool, DType.F32, [4])?
+        let out = tensor_alloc(mut pool, DType.F32, [4])?
+        tensor_upload_f32(a, [1.0, 2.0, 3.0, 4.0])?
+        tensor_upload_f32(b, [1.0, 1.0, 1.0, 1.0])?
+        tensor_upload_f32(out, [0.0, 0.0, 0.0, 0.0])?
+
+        let batch = create_command_batch_with_desc_capacity(dev, 2)?
+        batch_begin(mut batch)?
+        let i: u32 = 0
+        while i < 8 {
+            record_op_elementwise_binary_f32(dev, mut reg, mut batch, a, b, out, 4, 0, 0)?
+            i = i + 1
+        }
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+
+        assert batch_desc_pool_count(batch) > 1
+
+        let res: Vec<f32> = Vec.with_capacity<f32>(4)
+        let k: u32 = 0
+        while k < 4 { res.push(0.0); k = k + 1 }
+        tensor_read_f32(out, mut res.view_of_mut())?
+        assert approx_eq(res[0], 2.0, 0.01)
+        assert approx_eq(res[1], 3.0, 0.01)
+        assert approx_eq(res[2], 4.0, 0.01)
+        assert approx_eq(res[3], 5.0, 0.01)
+
+        destroy_command_batch(move batch)
+        destroy_kernel_registry(move reg)
+        destroy_memory_pool(move pool)
         destroy_device(move dev)
         destroy_context(move ctx)
     }

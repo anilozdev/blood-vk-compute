@@ -1,0 +1,42 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint n;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Logits { float logits[]; };
+layout(set = 0, binding = 1) buffer OutIdx { uint out_idx[]; };
+
+shared float s_val[64];
+shared uint  s_idx[64];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    float best_v = -3.402823466e+38;
+    uint best_i = 0u;
+    for (uint i = tid; i < params.n; i += 64u) {
+        float v = logits[i];
+        if (v > best_v) {
+            best_v = v;
+            best_i = i;
+        }
+    }
+    s_val[tid] = best_v;
+    s_idx[tid] = best_i;
+    barrier();
+
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            if (s_val[tid + s] > s_val[tid]) {
+                s_val[tid] = s_val[tid + s];
+                s_idx[tid] = s_idx[tid + s];
+            }
+        }
+        barrier();
+    }
+
+    if (tid == 0u) {
+        out_idx[0] = s_idx[0];
+    }
+}

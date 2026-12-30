@@ -1,0 +1,31 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Unified elementwise binary kernel:
+// op 0: add, 1: sub, 2: mul, 3: div, 4: max, 5: min
+// Supports simple broadcasting via b_mod (0 = no broadcast / same len, >0 = b[i % b_mod]).
+layout(push_constant) uniform Params {
+    uint n;
+    uint op;
+    uint b_mod;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer A { float a[]; };
+layout(set = 0, binding = 1) readonly buffer B { float b[]; };
+layout(set = 0, binding = 2) buffer Out { float o[]; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= params.n) return;
+    float av = a[i];
+    uint bi = (params.b_mod > 0u) ? (i % params.b_mod) : i;
+    float bv = b[bi];
+    float r = 0.0;
+    if (params.op == 0u) r = av + bv;
+    else if (params.op == 1u) r = av - bv;
+    else if (params.op == 2u) r = av * bv;
+    else if (params.op == 3u) r = av / bv;
+    else if (params.op == 4u) r = max(av, bv);
+    else r = min(av, bv);
+    o[i] = r;
+}

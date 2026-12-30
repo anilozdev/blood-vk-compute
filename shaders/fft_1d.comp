@@ -1,0 +1,36 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Cooley-Tukey radix-2 1D complex FFT butterfly stage (data stored as vec2(re, im)).
+// Host executes bit-reversal permutation then runs log2(N) stages with half_size = 1, 2, 4, ...
+layout(push_constant) uniform Params {
+    uint n;
+    uint half_size;
+    uint inverse;
+} params;
+
+layout(set = 0, binding = 0) buffer Data { vec2 d[]; };
+
+const float PI = 3.14159265358979323846;
+
+void main() {
+    uint tid = gl_GlobalInvocationID.x;
+    uint num_butterflies = params.n / 2u;
+    if (tid >= num_butterflies || params.half_size == 0u) return;
+
+    uint block_size = params.half_size * 2u;
+    uint block = tid / params.half_size;
+    uint j = tid % params.half_size;
+    uint i0 = block * block_size + j;
+    uint i1 = i0 + params.half_size;
+
+    float sign = (params.inverse != 0u) ? 1.0 : -1.0;
+    float angle = sign * 2.0 * PI * float(j) / float(block_size);
+    vec2 tw = vec2(cos(angle), sin(angle));
+
+    vec2 a = d[i0];
+    vec2 b = d[i1];
+    vec2 tb = vec2(b.x * tw.x - b.y * tw.y, b.x * tw.y + b.y * tw.x);
+    d[i0] = a + tb;
+    d[i1] = a - tb;
+}

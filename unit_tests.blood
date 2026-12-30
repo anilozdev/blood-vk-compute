@@ -1,0 +1,350 @@
+namespace blood_vk_compute
+
+test "vk_error maps codes" {
+    let e = vk_error(VK_ERROR_DEVICE_LOST)
+    assert e.code == -4
+    assert e.kind == VkErrorKind.DeviceLost
+
+    let e2 = vk_error(VK_ERROR_OUT_OF_HOST_MEMORY)
+    assert e2.code == -1
+    assert e2.kind == VkErrorKind.OutOfHostMemory
+
+    let e3 = vk_error(VK_TIMEOUT)
+    assert e3.kind == VkErrorKind.Timeout
+
+    let e4 = vk_error(VK_NOT_READY)
+    assert e4.kind == VkErrorKind.NotReady
+
+    let e5 = vk_error(VK_ERROR_OUT_OF_POOL_MEMORY)
+    assert e5.kind == VkErrorKind.OutOfPoolMemory
+
+    let e6 = vk_error(VK_ERROR_TOO_MANY_OBJECTS)
+    assert e6.kind == VkErrorKind.TooManyObjects
+}
+
+test "vk_ok accepts success and rejects error" {
+    let r: i32 = try { vk_ok(VK_SUCCESS)?; 1 } catch { VkError { .. } => 0 }
+    assert r == 1
+    let r2: i32 = try { vk_ok(VK_ERROR_DEVICE_LOST)?; 1 } catch { VkError { .. } => 0 }
+    assert r2 == 0
+}
+
+test "vk_align_up rounds properly" {
+    assert align_up(0, 256) == 0
+    assert align_up(1, 256) == 256
+    assert align_up(256, 256) == 256
+    assert align_up(257, 256) == 512
+    assert align_up(13, 1) == 13
+    assert align_up(13, 0) == 13
+}
+
+test "vk_device_scoring prefers discrete gpu" {
+    let d = score_device_type(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+    let i = score_device_type(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
+    let v = score_device_type(VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU)
+    let c = score_device_type(VK_PHYSICAL_DEVICE_TYPE_CPU)
+    assert d > i
+    assert i > v
+    assert v > c
+}
+
+test "vk_validate_spirv rejects invalid inputs" {
+    let empty = std.bytes.Bytes.new()
+    let r0 = try { validate_spirv(empty.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r0
+
+    let bad_len = std.bytes.Bytes.new()
+    bad_len.push_byte(3); bad_len.push_byte(2); bad_len.push_byte(35); bad_len.push_byte(7)
+    let r1 = try { validate_spirv(bad_len.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r1
+
+    let bad_magic = zero_bytes(20)
+    let r2 = try { validate_spirv(bad_magic.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r2
+
+    let valid_hdr = zero_bytes(20)
+    let s = valid_hdr.slice_mut(0, 4)
+    s[0] = 3; s[1] = 2; s[2] = 35; s[3] = 7
+    let r3 = try { validate_spirv(valid_hdr.view_of())?; true } catch { _ => false }
+    assert r3
+}
+
+test "vk_f16_and_bf16_roundtrip" {
+    let h0 = f32_to_f16_bits(0.0)
+    assert f16_bits_to_f32(h0) == 0.0
+
+    let h1 = f32_to_f16_bits(1.0)
+    assert f16_bits_to_f32(h1) == 1.0
+
+    let h2 = f32_to_f16_bits(-3.5)
+    assert f16_bits_to_f32(h2) == -3.5
+
+    let h3 = f32_to_f16_bits(65504.0)
+    assert f16_bits_to_f32(h3) == 65504.0
+
+    let b0 = f32_to_bf16_bits(0.0)
+    assert bf16_bits_to_f32(b0) == 0.0
+
+    let b1 = f32_to_bf16_bits(1.5)
+    assert bf16_bits_to_f32(b1) == 1.5
+
+    let b2 = f32_to_bf16_bits(-42.25)
+    assert bf16_bits_to_f32(b2) == -42.25
+}
+
+test "vk_quantize_q8_q4_bitnet" {
+    let w: Vec<f32> = Vec.with_capacity<f32>(32)
+    let i: u32 = 0
+    while i < 32 {
+        let val: f32 = if (i % 2) == 0 { 1.0 } else { -1.0 }
+        w.push(val)
+        i = i + 1
+    }
+    let q8 = quantize_q8_0(w.view_of(), 1, 32)?
+    assert q8.rows == 1
+    assert q8.blocks_per_row == 1
+    assert q8.words.len() == 8
+    assert q8.scales.len() == 1
+    assert q8.scales[0] > 0.0
+
+    let q4 = quantize_q4_0(w.view_of(), 1, 32)?
+    assert q4.words.len() == 4
+    assert q4.scales.len() == 1
+    assert q4.scales[0] > 0.0
+
+    let bn = quantize_bitnet_b158(w.view_of(), 1, 32)?
+    assert bn.words_per_row == 2
+    assert bn.words.len() == 2
+    assert bn.row_scales[0] == 1.0
+}
+
+test "vk_tensor_strides_and_compute_graph_aliasing" {
+    let shape: Vec<u64> = Vec.with_capacity<u64>(3)
+    shape.push(2); shape.push(3); shape.push(4)
+    assert shape_numel(shape.view_of()) == 24
+    let st = compute_contiguous_strides(shape.view_of())
+    assert st[0] == 12
+    assert st[1] == 4
+    assert st[2] == 1
+
+    // Build a 3-node chain: t0 -> [t1] -> [t2] -> t3.
+    // t1 and t2 are intermediates whose lifetimes overlap only at node 1; t1 can alias with t3? t3 is IO.
+    // Add t4 used only at node 2 -> t1 (first=0,last=1) and t4 (first=2,last=2) MUST alias to the same offset!
+    let g = graph_new()
+    let t0 = graph_add_tensor(mut g, 1024, true)
+    let t1 = graph_add_tensor(mut g, 1024, false)
+    let t2 = graph_add_tensor(mut g, 1024, false)
+    let t3 = graph_add_tensor(mut g, 1024, true)
+    let t4 = graph_add_tensor(mut g, 1024, false)
+
+    let in0: Vec<u32> = Vec.new<u32>(); in0.push(t0)
+    let out0: Vec<u32> = Vec.new<u32>(); out0.push(t1)
+    let _n0 = graph_add_node(mut g, in0.view_of(), out0.view_of())
+
+    let in1: Vec<u32> = Vec.new<u32>(); in1.push(t1)
+    let out1: Vec<u32> = Vec.new<u32>(); out1.push(t2)
+    let _n1 = graph_add_node(mut g, in1.view_of(), out1.view_of())
+
+    let in2: Vec<u32> = Vec.new<u32>(); in2.push(t2)
+    let out2: Vec<u32> = Vec.new<u32>(); out2.push(t4)
+    let _n2 = graph_add_node(mut g, in2.view_of(), out2.view_of())
+
+    let in3: Vec<u32> = Vec.new<u32>(); in3.push(t4)
+    let out3: Vec<u32> = Vec.new<u32>(); out3.push(t3)
+    let _n3 = graph_add_node(mut g, in3.view_of(), out3.view_of())
+
+    let plan = graph_plan_memory(mut g, 256)
+    assert plan.barriers_inserted == 3
+    assert plan.offsets[t4.to_u64()] == plan.offsets[t1.to_u64()]
+    assert plan.peak_bytes < plan.unaliased_bytes
+}
+
+test "vk_checked_mul_overflow_and_error_messages" {
+    let ok = checked_mul_u64(1024, 4)?
+    assert ok == 4096
+    let ov = try {
+        let _ = checked_mul_u64(18446744073709551615, 2)?
+        false
+    } catch {
+        VkError { kind: VkErrorKind.InvalidArgument, .. } => true,
+        _ => false,
+    }
+    assert ov
+    let msg = vk_error_message(vk_error(VK_ERROR_DEVICE_LOST))
+    assert msg.len() > 0
+}
+
+test "vk_reflect_spirv_on_embedded_kernels" {
+    let va = kernel_vector_add_u32_spirv()
+    let r = reflect_spirv(va.view_of())?
+    assert r.local_size_x == 64
+    assert r.bindings.len() == 3
+    assert !r.has_push_constants
+
+    let mm = kernel_matmul_f32_spirv()
+    let rm = reflect_spirv(mm.view_of())?
+    assert rm.local_size_x == 16
+    assert rm.local_size_y == 16
+    assert rm.bindings.len() == 3
+    assert rm.has_push_constants
+}
+
+test "vk_gguf_q8_q4_roundtrip_and_block_sizing" {
+    assert tensor_nbytes(DType.Q8_0, 32)? == 34
+    assert tensor_nbytes(DType.Q4_0, 32)? == 18
+    assert tensor_nbytes(DType.F32, 10)? == 40
+
+    let w: Vec<f32> = Vec.with_capacity<f32>(32)
+    let i: u32 = 0
+    while i < 32 {
+        let val: f32 = if (i % 2) == 0 { 1.0 } else { -1.0 }
+        w.push(val)
+        i = i + 1
+    }
+    let raw8 = quantize_gguf_q8_0(w.view_of(), 1, 32)?
+    assert raw8.len() >= 34
+    let dec8 = dequantize_gguf_q8_0(raw8.view_of(), 1)?
+    assert dec8.len() == 32
+    assert dec8[0] > 0.9
+    assert dec8[1] < -0.9
+
+    let raw4 = quantize_gguf_q4_0(w.view_of(), 1, 32)?
+    assert raw4.len() >= 18
+    let dec4 = dequantize_gguf_q4_0(raw4.view_of(), 1)?
+    assert dec4.len() == 32
+    assert dec4[0] > 0.9
+    assert dec4[1] < -0.9
+}
+
+test "vk_graph_fusion_detection" {
+    let ops: Vec<GraphOpKind> = Vec.new<GraphOpKind>()
+    ops.push(GraphOpKind.ElementwiseAdd)
+    ops.push(GraphOpKind.RMSNorm)
+    ops.push(GraphOpKind.Silu)
+    ops.push(GraphOpKind.ElementwiseAdd)
+    ops.push(GraphOpKind.RMSNorm)
+    let st = graph_count_add_rmsnorm_fusions(ops.view_of())
+    assert st.fused_add_rmsnorm == 2
+}
+
+test "vk_reflect_spirv_fuzz_truncated" {
+    let bad = zero_bytes(24)
+    let s = bad.slice_mut(0, 4)
+    s[0] = 3; s[1] = 2; s[2] = 35; s[3] = 7
+    let s2 = bad.slice_mut(20, 24)
+    s2[0] = 100; s2[1] = 0; s2[2] = 50; s2[3] = 0 // word_count=50 > remaining words
+    let rejected = try {
+        let _ = reflect_spirv(bad.view_of())?
+        false
+    } catch {
+        VkError { kind: VkErrorKind.InvalidSpirv, .. } => true,
+        _ => false,
+    }
+    assert rejected
+}
+
+test "vk_fp8_e4m3_roundtrip_and_fnv1a" {
+    let f0 = f32_to_fp8_e4m3(1.0)
+    assert fp8_e4m3_to_f32(f0) == 1.0
+    let f1 = f32_to_fp8_e4m3(-2.5)
+    assert fp8_e4m3_to_f32(f1) == -2.5
+    let f2 = f32_to_fp8_e4m3(0.0)
+    assert fp8_e4m3_to_f32(f2) == 0.0
+
+    let data = std.bytes.of_str("blood-vk-compute")
+    let h1 = fnv1a_64_update(14695981039346656037, data.view_of())
+    let h2 = fnv1a_64_update(14695981039346656037, data.view_of())
+    assert h1 == h2
+    assert h1 != 0
+}
+
+test "vk_safetensors_and_gguf_fuzz_hardening" {
+    provide { VulkanFFI } {
+        // 1. Valid safetensors header with two non-overlapping tensors
+        let json = "{\"w0\":{\"dtype\":\"F32\",\"data_offsets\":[0,16]},\"w1\":{\"dtype\":\"F32\",\"data_offsets\":[16,32]}}"
+        let jb = std.bytes.of_str(json)
+        let st = std.bytes.Bytes.with_capacity(8 + jb.len())
+        st.push_u64_le(jb.len())
+        let i: u64 = 0
+        while i < jb.len() { st.push_byte(jb.view_of()[i]); i = i + 1 }
+        let parsed = parse_safetensors_entries(st.view_of(), st.len() + 32)?
+        assert parsed.entries.len() == 2
+        assert parsed.entries[0].name == "w0"
+        assert parsed.entries[1].data_end == 32
+
+        // 2. Overlapping safetensors offsets MUST be rejected
+        let bad_json = "{\"a\":{\"dtype\":\"F32\",\"data_offsets\":[0,20]},\"b\":{\"dtype\":\"F32\",\"data_offsets\":[16,32]}}"
+        let bjb = std.bytes.of_str(bad_json)
+        let bst = std.bytes.Bytes.with_capacity(8 + bjb.len())
+        bst.push_u64_le(bjb.len())
+        let j: u64 = 0
+        while j < bjb.len() { bst.push_byte(bjb.view_of()[j]); j = j + 1 }
+        let rej_overlap = try {
+            let _ = parse_safetensors_entries(bst.view_of(), bst.len() + 64)?
+            false
+        } catch {
+            VkError { kind: VkErrorKind.InvalidArgument, .. } => true,
+            _ => false,
+        }
+        assert rej_overlap
+
+        // 3. Valid minimal GGUF v3 model (0 KV, 0 tensors) + bad magic rejection
+        let gguf = std.bytes.Bytes.with_capacity(24)
+        gguf.push_byte(71); gguf.push_byte(71); gguf.push_byte(85); gguf.push_byte(70) // "GGUF"
+        gguf.push_u32_le(3) // version 3
+        gguf.push_u64_le(0) // tensor_count
+        gguf.push_u64_le(0) // metadata_kv_count
+        let gm = parse_gguf_model(gguf.view_of())?
+        assert gm.header.version == 3
+        assert gm.alignment == 32
+
+        let bad_gguf = zero_bytes(24)
+        let rej_gguf = try {
+            let _ = parse_gguf_model(bad_gguf.view_of())?
+            false
+        } catch {
+            VkError { kind: VkErrorKind.InvalidArgument, .. } => true,
+            _ => false,
+        }
+        assert rej_gguf
+    }
+}
+
+test "gguf tokenizer byte fallback and vocab decode" {
+    let tok = LlmTokenizer {
+        tokens: Vec.new<str>(),
+        merges: Vec.new<str>(),
+        scores: Vec.new<f32>(),
+        bos: 1,
+        eos: 2,
+        add_bos: false,
+        add_eos: false,
+    }
+    let ids = llm_tokenize(tok, "Hi")
+    assert ids.len() == 2
+    assert ids[0] == 72
+    assert ids[1] == 105
+    let back = llm_detokenize(tok, ids.view_of())
+    assert back == "Hi"
+}
+
+test "gguf tokenizer greedy longest match without merges" {
+    let tokens: Vec<str> = Vec.new<str>()
+    tokens.push("H")
+    tokens.push("i")
+    tokens.push("Hi")
+    let tok = LlmTokenizer {
+        tokens: tokens,
+        merges: Vec.new<str>(),
+        scores: Vec.new<f32>(),
+        bos: 1,
+        eos: 2,
+        add_bos: false,
+        add_eos: false,
+    }
+    let ids = llm_tokenize(tok, "Hi")
+    assert ids.len() == 1
+    assert ids[0] == 2
+    let back = llm_detokenize(tok, ids.view_of())
+    assert back == "Hi"
+}

@@ -1,0 +1,25 @@
+namespace blood_vk_compute
+
+/// End-to-end GGUF text generation example.
+/// Usage: provide a GGUF model path via argument in a real host harness.
+pub fn example_gguf_text_gen_main() -> () needs { VulkanFFI, std.sys.Fs, std.sys.Stdio } {
+    let path = "model.gguf"
+    let prompt = "Hello"
+    let r: i32 = try {
+        let ctx = create_context()?
+        defer destroy_context(move ctx)
+        let dev = create_compute_device(ctx)?
+        defer destroy_device(move dev)
+        let text = run_gguf_text_generation(dev, path, prompt, 32)?
+        std.sys.Stdio.eprintln(text)
+        1
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(vk_error_message(e))
+            0
+        },
+    }
+    if r == 1 {
+        std.sys.Stdio.eprintln("example_gguf_text_gen: OK")
+    }
+}

@@ -1,0 +1,62 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Numeric cast kernel operating on 32-bit word buffers.
+// mode 0: f32 -> f16 (packed pairs in uint32)
+// mode 1: f16 (packed pairs) -> f32
+// mode 2: f32 -> bf16 (packed pairs in uint32)
+// mode 3: bf16 (packed pairs) -> f32
+// mode 4: f32 -> i32
+// mode 5: i32 -> f32
+layout(push_constant) uniform Params {
+    uint n;
+    uint mode;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { uint src[]; };
+layout(set = 0, binding = 1) buffer Out { uint dst[]; };
+
+uint f32_to_bf16(float x) {
+    uint bits = floatBitsToUint(x);
+    uint rounding = 32767u + ((bits >> 16u) & 1u);
+    return (bits + rounding) >> 16u;
+}
+
+float bf16_to_f32(uint h) {
+    return uintBitsToFloat(h << 16u);
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (params.mode == 0u) {
+        uint pair = i;
+        if (pair * 2u >= params.n) return;
+        float a = uintBitsToFloat(src[pair * 2u]);
+        float b = (pair * 2u + 1u < params.n) ? uintBitsToFloat(src[pair * 2u + 1u]) : 0.0;
+        dst[pair] = packHalf2x16(vec2(a, b));
+    } else if (params.mode == 1u) {
+        uint pair = i;
+        if (pair * 2u >= params.n) return;
+        vec2 v = unpackHalf2x16(src[pair]);
+        dst[pair * 2u] = floatBitsToUint(v.x);
+        if (pair * 2u + 1u < params.n) dst[pair * 2u + 1u] = floatBitsToUint(v.y);
+    } else if (params.mode == 2u) {
+        uint pair = i;
+        if (pair * 2u >= params.n) return;
+        float a = uintBitsToFloat(src[pair * 2u]);
+        float b = (pair * 2u + 1u < params.n) ? uintBitsToFloat(src[pair * 2u + 1u]) : 0.0;
+        dst[pair] = f32_to_bf16(a) | (f32_to_bf16(b) << 16u);
+    } else if (params.mode == 3u) {
+        uint pair = i;
+        if (pair * 2u >= params.n) return;
+        uint w = src[pair];
+        dst[pair * 2u] = floatBitsToUint(bf16_to_f32(w & 65535u));
+        if (pair * 2u + 1u < params.n) dst[pair * 2u + 1u] = floatBitsToUint(bf16_to_f32(w >> 16u));
+    } else if (params.mode == 4u) {
+        if (i >= params.n) return;
+        dst[i] = uint(int(uintBitsToFloat(src[i])));
+    } else {
+        if (i >= params.n) return;
+        dst[i] = floatBitsToUint(float(int(src[i])));
+    }
+}

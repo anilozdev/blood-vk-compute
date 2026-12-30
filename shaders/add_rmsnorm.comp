@@ -1,0 +1,42 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Fused ResidualAdd + RMSNorm (1 workgroup per row):
+// h = x + residual; y = (h / rms(h)) * weight
+layout(push_constant) uniform Params {
+    uint cols;
+    float eps;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer X { float x[]; };
+layout(set = 0, binding = 1) readonly buffer Residual { float res[]; };
+layout(set = 0, binding = 2) readonly buffer Weight { float w[]; };
+layout(set = 0, binding = 3) buffer Hidden { float h[]; };
+layout(set = 0, binding = 4) buffer Out { float y[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+
+    float local_ss = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float hv = x[base + c] + res[base + c];
+        h[base + c] = hv;
+        local_ss += hv * hv;
+    }
+    sdata[tid] = local_ss;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) sdata[tid] += sdata[tid + s];
+        barrier();
+    }
+    float inv_rms = inversesqrt((sdata[0] / float(max(params.cols, 1u))) + params.eps);
+    barrier();
+
+    for (uint c = tid; c < params.cols; c += 64u) {
+        y[base + c] = h[base + c] * inv_rms * w[c];
+    }
+}

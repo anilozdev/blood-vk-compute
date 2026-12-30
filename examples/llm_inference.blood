@@ -1,0 +1,55 @@
+namespace blood_vk_compute
+
+/// End-to-end showcase: quantized LLM block (Embedding -> RMSNorm -> RoPE -> Attention -> SwiGLU -> ArgMax).
+pub fn example_llm_main() -> () needs { VulkanFFI, std.sys.Stdio } {
+    let r: i32 = try {
+        let ctx = create_context()?
+        defer destroy_context(move ctx)
+        let dev = create_compute_device(ctx)?
+        defer destroy_device(move dev)
+        let reg = create_kernel_registry(dev)?
+        defer destroy_kernel_registry(move reg)
+        let batch = create_command_batch(dev)?
+        defer destroy_command_batch(move batch)
+
+        let dim: u32 = 64
+        let seq: u32 = 4
+        let bytes: u64 = (seq * dim).to_u64() * 4
+
+        let x = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let w = create_storage_buffer(dev, dim.to_u64() * 4, BufferKind.HostVisible)?
+        let norm = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let attn = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+        let logits = create_storage_buffer(dev, dim.to_u64() * 4, BufferKind.HostVisible)?
+        let tok = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        defer destroy_buffer(move tok)
+        defer destroy_buffer(move logits)
+        defer destroy_buffer(move attn)
+        defer destroy_buffer(move norm)
+        defer destroy_buffer(move w)
+        defer destroy_buffer(move x)
+
+        let xv: Vec<f32> = Vec.with_capacity<f32>((seq * dim).to_u64())
+        let wv: Vec<f32> = Vec.with_capacity<f32>(dim.to_u64())
+        let i: u32 = 0
+        while i < seq * dim { xv.push(1.0); i = i + 1 }
+        let j: u32 = 0
+        while j < dim { wv.push(1.0); j = j + 1 }
+        buffer_upload_f32(x, xv.view_of())?
+        buffer_upload_f32(w, wv.view_of())?
+
+        op_rmsnorm_f32(dev, mut reg, mut batch, x, w, norm, seq, dim, 0.00001)?
+        op_rope_f32(dev, mut reg, mut batch, norm, (seq * dim) / 2, dim / 2, dim / 2, 0, 0, 10000.0, 1.0)?
+        op_attention_f32(dev, mut reg, mut batch, norm, norm, norm, attn, seq, 1, 1, dim, 1, 0.125)?
+        op_argmax_f32(dev, mut reg, mut batch, norm, tok, dim)?
+        1
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(vk_error_message(e))
+            0
+        },
+    }
+    if r == 1 {
+        std.sys.Stdio.eprintln("example_llm_main: OK")
+    }
+}

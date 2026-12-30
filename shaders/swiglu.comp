@@ -1,0 +1,31 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// mode 0: SwiGLU = silu(gate) * up
+// mode 1: SiLU   = gate / (1 + exp(-gate))
+// mode 2: GeLU   = 0.5 * gate * (1 + tanh(sqrt(2/pi) * (gate + 0.044715 * gate^3)))
+layout(push_constant) uniform Params {
+    uint n;
+    uint mode;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Gate { float gate[]; };
+layout(set = 0, binding = 1) readonly buffer Up { float up[]; };
+layout(set = 0, binding = 2) buffer Out { float y[]; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= params.n) {
+        return;
+    }
+    float g = gate[i];
+    if (params.mode == 0u) {
+        float silu = g / (1.0 + exp(-g));
+        y[i] = silu * up[i];
+    } else if (params.mode == 1u) {
+        y[i] = g / (1.0 + exp(-g));
+    } else {
+        float k = 0.7978845608 * (g + 0.044715 * g * g * g);
+        y[i] = 0.5 * g * (1.0 + tanh(k));
+    }
+}

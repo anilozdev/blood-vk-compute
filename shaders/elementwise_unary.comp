@@ -1,0 +1,34 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Unified elementwise unary kernel:
+// op 0: exp, 1: log, 2: sqrt, 3: rsqrt, 4: abs, 5: neg, 6: silu, 7: gelu, 8: tanh, 9: clamp
+layout(push_constant) uniform Params {
+    uint n;
+    uint op;
+    float p0;
+    float p1;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer A { float a[]; };
+layout(set = 0, binding = 1) buffer Out { float o[]; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= params.n) return;
+    float x = a[i];
+    float r = x;
+    if (params.op == 0u) r = exp(x);
+    else if (params.op == 1u) r = log(x);
+    else if (params.op == 2u) r = sqrt(x);
+    else if (params.op == 3u) r = inversesqrt(x);
+    else if (params.op == 4u) r = abs(x);
+    else if (params.op == 5u) r = -x;
+    else if (params.op == 6u) r = x / (1.0 + exp(-x));
+    else if (params.op == 7u) {
+        float k = 0.7978845608 * (x + 0.044715 * x * x * x);
+        r = 0.5 * x * (1.0 + tanh(k));
+    } else if (params.op == 8u) r = tanh(x);
+    else r = clamp(x, params.p0, params.p1);
+    o[i] = r;
+}

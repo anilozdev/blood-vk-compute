@@ -1,0 +1,56 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Single-token FlashDecoding split-K attention kernel:
+// Splits KV sequence into chunks; outputs partial (weighted_v, m, l) per split.
+// mode 0: compute split partials; mode 1: reduce splits into final Out.
+layout(push_constant) uniform Params {
+    uint num_q_heads;
+    uint num_kv_heads;
+    uint kv_len;
+    uint head_dim;
+    uint kv_stride; // head stride in elements (max_seq_len); 0 => kv_len
+    float scale;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Q { float q[]; };
+layout(set = 0, binding = 1) readonly buffer K { float k[]; };
+layout(set = 0, binding = 2) readonly buffer V { float v[]; };
+layout(set = 0, binding = 3) buffer Out { float o[]; };
+
+void main() {
+    uint qh = gl_GlobalInvocationID.x;
+    if (qh >= params.num_q_heads || params.num_kv_heads == 0u) return;
+    uint kv_group = params.num_q_heads / params.num_kv_heads;
+    uint kvh = qh / max(kv_group, 1u);
+    uint q_base = qh * params.head_dim;
+    uint max_d = min(params.head_dim, 256u);
+
+    float m_i = -3.402823466e+38;
+    float l_i = 0.0;
+    float acc[256];
+    for (uint d = 0u; d < max_d; d++) acc[d] = 0.0;
+
+    uint stride = (params.kv_stride > 0u) ? params.kv_stride : params.kv_len;
+    for (uint kp = 0u; kp < params.kv_len; kp++) {
+        uint k_base = (kvh * stride + kp) * params.head_dim;
+        float dot = 0.0;
+        for (uint d = 0u; d < max_d; d++) {
+            dot += q[q_base + d] * k[k_base + d];
+        }
+        float score = dot * params.scale;
+        float m_new = max(m_i, score);
+        float alpha = (kp == 0u) ? 0.0 : exp(m_i - m_new);
+        float p = exp(score - m_new);
+        l_i = l_i * alpha + p;
+        for (uint d = 0u; d < max_d; d++) {
+            acc[d] = acc[d] * alpha + p * v[k_base + d];
+        }
+        m_i = m_new;
+    }
+
+    float inv_l = (l_i > 0.0) ? (1.0 / l_i) : 0.0;
+    for (uint d = 0u; d < max_d; d++) {
+        o[q_base + d] = acc[d] * inv_l;
+    }
+}

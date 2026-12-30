@@ -1,0 +1,54 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Params {
+    uint cols;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float x[]; };
+layout(set = 0, binding = 1) buffer Out { float y[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+
+    // 1. Find row max (for numerical stability).
+    float local_max = -3.402823466e+38;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        local_max = max(local_max, x[base + c]);
+    }
+    sdata[tid] = local_max;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            sdata[tid] = max(sdata[tid], sdata[tid + s]);
+        }
+        barrier();
+    }
+    float row_max = sdata[0];
+    barrier();
+
+    // 2. Sum exp(x - max).
+    float local_sum = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        local_sum += exp(x[base + c] - row_max);
+    }
+    sdata[tid] = local_sum;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            sdata[tid] += sdata[tid + s];
+        }
+        barrier();
+    }
+    float inv_sum = 1.0 / sdata[0];
+    barrier();
+
+    // 3. Write normalized probabilities.
+    for (uint c = tid; c < params.cols; c += 64u) {
+        y[base + c] = exp(x[base + c] - row_max) * inv_sum;
+    }
+}

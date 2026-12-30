@@ -1,0 +1,38 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Q4_0 block layout: 32 signed 4-bit weights (range -8..+7, biased by +8 -> 0..15) packed into 4 uint32 words + separate float scale.
+layout(push_constant) uniform Params {
+    uint rows;
+    uint blocks_per_row;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Weights { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer Scales { float scales[]; };
+layout(set = 0, binding = 2) readonly buffer Input { float x[]; };
+layout(set = 0, binding = 3) buffer Output { float y[]; };
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= params.rows) {
+        return;
+    }
+    float acc = 0.0;
+    uint block_base = row * params.blocks_per_row;
+    for (uint blk = 0u; blk < params.blocks_per_row; blk++) {
+        uint bi = block_base + blk;
+        float scale = scales[bi];
+        uint w_base = bi * 4u;
+        uint x_base = blk * 32u;
+        float blk_acc = 0.0;
+        for (uint wi = 0u; wi < 4u; wi++) {
+            uint word = w_words[w_base + wi];
+            for (uint nib = 0u; nib < 8u; nib++) {
+                int q = int((word >> (nib * 4u)) & 15u) - 8;
+                blk_acc += float(q) * x[x_base + wi * 8u + nib];
+            }
+        }
+        acc += blk_acc * scale;
+    }
+    y[row] = acc;
+}

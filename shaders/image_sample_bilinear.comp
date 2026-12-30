@@ -1,0 +1,13 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D src_tex;
+layout(set = 0, binding = 1, rgba32f) writeonly uniform image2D dst_img;
+
+void main() {
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 sz = imageSize(dst_img);
+    if (coord.x >= sz.x || coord.y >= sz.y) return;
+    vec2 uv = (vec2(coord) + vec2(0.5)) / vec2(sz);
+    imageStore(dst_img, coord, texture(src_tex, uv));
+}

@@ -1,0 +1,69 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Tiled online-softmax FlashAttention-2 style causal / sliding-window MHA/GQA kernel.
+// Supports head_dim up to 256 without silent truncation.
+// causal == 0: bidirectional, causal == 1: causal, causal >= 2: sliding window of width `causal`.
+layout(push_constant) uniform Params {
+    uint seq_len;
+    uint num_q_heads;
+    uint num_kv_heads;
+    uint head_dim;
+    uint causal;
+    float scale;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Q { float q[]; };
+layout(set = 0, binding = 1) readonly buffer K { float k[]; };
+layout(set = 0, binding = 2) readonly buffer V { float v[]; };
+layout(set = 0, binding = 3) buffer Out { float o[]; };
+
+void main() {
+    uint tid = gl_GlobalInvocationID.x;
+    uint total = params.seq_len * params.num_q_heads;
+    if (tid >= total || params.num_kv_heads == 0u || params.head_dim == 0u) {
+        return;
+    }
+    uint qh = tid / params.seq_len;
+    uint qp = tid % params.seq_len;
+    uint kv_group = params.num_q_heads / params.num_kv_heads;
+    uint kvh = qh / max(kv_group, 1u);
+
+    uint q_base = (qh * params.seq_len + qp) * params.head_dim;
+    uint kv_start = 0u;
+    uint kv_limit = params.seq_len;
+    if (params.causal == 1u) {
+        kv_limit = min(qp + 1u, params.seq_len);
+    } else if (params.causal >= 2u) {
+        kv_limit = min(qp + 1u, params.seq_len);
+        kv_start = (qp + 1u > params.causal) ? (qp + 1u - params.causal) : 0u;
+    }
+
+    uint max_d = min(params.head_dim, 256u);
+    float m_i = -3.402823466e+38;
+    float l_i = 0.0;
+    float acc[256];
+    for (uint d = 0u; d < max_d; d++) acc[d] = 0.0;
+
+    for (uint kp = kv_start; kp < kv_limit; kp++) {
+        uint k_base = (kvh * params.seq_len + kp) * params.head_dim;
+        float dot = 0.0;
+        for (uint d = 0u; d < max_d; d++) {
+            dot += q[q_base + d] * k[k_base + d];
+        }
+        float score = dot * params.scale;
+        float m_new = max(m_i, score);
+        float alpha = (kp == kv_start) ? 0.0 : exp(m_i - m_new);
+        float p = exp(score - m_new);
+        l_i = l_i * alpha + p;
+        for (uint d = 0u; d < max_d; d++) {
+            acc[d] = acc[d] * alpha + p * v[k_base + d];
+        }
+        m_i = m_new;
+    }
+
+    float inv_l = (l_i > 0.0) ? (1.0 / l_i) : 0.0;
+    for (uint d = 0u; d < max_d; d++) {
+        o[q_base + d] = acc[d] * inv_l;
+    }
+}

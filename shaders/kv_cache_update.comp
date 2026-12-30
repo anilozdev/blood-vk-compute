@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Append new K/V tokens into KV cache [num_kv_heads, max_seq_len, head_dim] at position `pos_offset`.
+layout(push_constant) uniform Params {
+    uint num_kv_heads;
+    uint seq_len;
+    uint max_seq_len;
+    uint head_dim;
+    uint pos_offset;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer NewK { float new_k[]; };
+layout(set = 0, binding = 1) readonly buffer NewV { float new_v[]; };
+layout(set = 0, binding = 2) buffer CacheK { float cache_k[]; };
+layout(set = 0, binding = 3) buffer CacheV { float cache_v[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint total = params.num_kv_heads * params.seq_len * params.head_dim;
+    if (idx >= total || params.head_dim == 0u || params.seq_len == 0u) return;
+    uint d = idx % params.head_dim;
+    uint tmp = idx / params.head_dim;
+    uint t = tmp % params.seq_len;
+    uint h = tmp / params.seq_len;
+    uint dst_pos = (params.pos_offset + t) % max(params.max_seq_len, 1u);
+    uint dst_idx = (h * params.max_seq_len + dst_pos) * params.head_dim + d;
+    cache_k[dst_idx] = new_k[idx];
+    cache_v[dst_idx] = new_v[idx];
+}

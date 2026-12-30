@@ -1,0 +1,54 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// GGUF-native block_q8_0 GEMM (M >= 1 prompt prefill & decode):
+// Each block is 34 bytes: uint16 f16 scale (d) + int8 qs[32].
+// Accessed via raw byte-aligned uint32 words to match GGUF files zero-copy.
+layout(push_constant) uniform Params {
+    uint m;
+    uint n;
+    uint blocks_per_row;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Weights { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer Input { float x[]; };
+layout(set = 0, binding = 2) buffer Output { float y[]; };
+
+uint read_byte(uint byte_off) {
+    uint word = w_words[byte_off >> 2u];
+    return (word >> ((byte_off & 3u) * 8u)) & 255u;
+}
+
+float read_f16(uint byte_off) {
+    uint lo = read_byte(byte_off);
+    uint hi = read_byte(byte_off + 1u);
+    uint half_bits = lo | (hi << 8u);
+    return unpackHalf2x16(half_bits).x;
+}
+
+void main() {
+    uint gid = gl_GlobalInvocationID.x;
+    uint total = params.m * params.n;
+    if (gid >= total || params.n == 0u) return;
+
+    uint mi = gid / params.n;
+    uint row = gid % params.n;
+    uint k_dim = params.blocks_per_row * 32u;
+    uint x_row_base = mi * k_dim;
+    uint w_row_base = row * params.blocks_per_row;
+
+    float acc = 0.0;
+    for (uint blk = 0u; blk < params.blocks_per_row; blk++) {
+        uint boff = (w_row_base + blk) * 34u;
+        float d = read_f16(boff);
+        float bacc = 0.0;
+        uint x_base = x_row_base + blk * 32u;
+        for (uint i = 0u; i < 32u; i++) {
+            uint ub = read_byte(boff + 2u + i);
+            int q = (ub >= 128u) ? (int(ub) - 256) : int(ub);
+            bacc += float(q) * x[x_base + i];
+        }
+        acc += bacc * d;
+    }
+    y[gid] = acc;
+}

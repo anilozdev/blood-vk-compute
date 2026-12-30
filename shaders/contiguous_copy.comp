@@ -1,0 +1,24 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Strided 2D copy / transpose to contiguous layout:
+// dst[r * cols + c] = src[src_offset + r * stride0 + c * stride1]
+layout(push_constant) uniform Params {
+    uint rows;
+    uint cols;
+    uint stride0;
+    uint stride1;
+    uint src_offset;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Src { float src[]; };
+layout(set = 0, binding = 1) buffer Dst { float dst[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint total = params.rows * params.cols;
+    if (idx >= total || params.cols == 0u) return;
+    uint r = idx / params.cols;
+    uint c = idx % params.cols;
+    dst[idx] = src[params.src_offset + r * params.stride0 + c * params.stride1];
+}

@@ -1,0 +1,70 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// NCHW GroupNorm (1 workgroup per group): optional fused SiLU when apply_silu != 0.
+layout(push_constant) uniform Params {
+    uint channels;
+    uint spatial;
+    uint groups;
+    uint apply_silu;
+    float eps;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float x[]; };
+layout(set = 0, binding = 1) readonly buffer Gamma { float gamma[]; };
+layout(set = 0, binding = 2) readonly buffer Beta { float beta[]; };
+layout(set = 0, binding = 3) buffer Out { float y[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint g = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    if (g >= params.groups || params.groups == 0u) return;
+
+    uint c_per_g = params.channels / params.groups;
+    uint c_start = g * c_per_g;
+    uint count = c_per_g * params.spatial;
+
+    float local_sum = 0.0;
+    for (uint i = tid; i < count; i += 64u) {
+        uint c = c_start + (i / params.spatial);
+        uint s = i % params.spatial;
+        local_sum += x[c * params.spatial + s];
+    }
+    sdata[tid] = local_sum;
+    barrier();
+    for (uint k = 32u; k > 0u; k >>= 1u) {
+        if (tid < k) sdata[tid] += sdata[tid + k];
+        barrier();
+    }
+    float mean = sdata[0] / float(max(count, 1u));
+    barrier();
+
+    float local_var = 0.0;
+    for (uint i = tid; i < count; i += 64u) {
+        uint c = c_start + (i / params.spatial);
+        uint s = i % params.spatial;
+        float d = x[c * params.spatial + s] - mean;
+        local_var += d * d;
+    }
+    sdata[tid] = local_var;
+    barrier();
+    for (uint k = 32u; k > 0u; k >>= 1u) {
+        if (tid < k) sdata[tid] += sdata[tid + k];
+        barrier();
+    }
+    float inv_std = inversesqrt((sdata[0] / float(max(count, 1u))) + params.eps);
+    barrier();
+
+    for (uint i = tid; i < count; i += 64u) {
+        uint c = c_start + (i / params.spatial);
+        uint s = i % params.spatial;
+        uint idx = c * params.spatial + s;
+        float v = (x[idx] - mean) * inv_std * gamma[c] + beta[c];
+        if (params.apply_silu != 0u) {
+            v = v / (1.0 + exp(-v));
+        }
+        y[idx] = v;
+    }
+}

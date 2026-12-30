@@ -1,0 +1,58 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Row-wise Cross-Entropy Loss (forward + backward dLogits):
+// loss[row] = -log(softmax(logits)[target[row]])
+// dlogits[row, c] = softmax(logits)[c] - (c == target[row] ? 1 : 0)
+layout(push_constant) uniform Params {
+    uint cols;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Logits { float logits[]; };
+layout(set = 0, binding = 1) readonly buffer Targets { uint targets[]; };
+layout(set = 0, binding = 2) buffer Losses { float losses[]; };
+layout(set = 0, binding = 3) buffer DLogits { float dlogits[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint base = row * params.cols;
+    uint tgt = targets[row];
+
+    float lmax = -3.402823466e+38;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        lmax = max(lmax, logits[base + c]);
+    }
+    sdata[tid] = lmax;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) sdata[tid] = max(sdata[tid], sdata[tid + s]);
+        barrier();
+    }
+    float rmax = sdata[0];
+    barrier();
+
+    float lsum = 0.0;
+    for (uint c = tid; c < params.cols; c += 64u) {
+        lsum += exp(logits[base + c] - rmax);
+    }
+    sdata[tid] = lsum;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) sdata[tid] += sdata[tid + s];
+        barrier();
+    }
+    float sum_exp = sdata[0];
+    float inv_sum = 1.0 / max(sum_exp, 1e-20);
+    if (tid == 0u) {
+        losses[row] = -(logits[base + tgt] - rmax - log(max(sum_exp, 1e-20)));
+    }
+    barrier();
+
+    for (uint c = tid; c < params.cols; c += 64u) {
+        float prob = exp(logits[base + c] - rmax) * inv_sum;
+        dlogits[base + c] = prob - ((c == tgt) ? 1.0 : 0.0);
+    }
+}

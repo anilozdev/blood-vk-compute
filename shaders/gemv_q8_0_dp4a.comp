@@ -1,0 +1,34 @@
+#version 450
+#extension GL_EXT_integer_dot_product : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_int8 : enable
+layout(local_size_x = 64) in;
+
+// DP4A-accelerated Q8_0 GEMV (weights: 8 int32 words of packed 4x int8 per 32-elem block;
+// quantized activations: 8 int32 words of packed 4x int8 per 32-elem block + per-block scale).
+layout(push_constant) uniform Params {
+    uint rows;
+    uint blocks_per_row;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer WWords { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer WScales { float w_scales[]; };
+layout(set = 0, binding = 2) readonly buffer XWords { uint x_words[]; };
+layout(set = 0, binding = 3) readonly buffer XScales { float x_scales[]; };
+layout(set = 0, binding = 4) buffer OutY { float y[]; };
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= params.rows) return;
+    float acc = 0.0;
+    uint row_blk_base = row * params.blocks_per_row;
+    for (uint blk = 0u; blk < params.blocks_per_row; blk++) {
+        uint wi = (row_blk_base + blk) * 8u;
+        uint xi = blk * 8u;
+        int idot = 0;
+        for (uint k = 0u; k < 8u; k++) {
+            idot += dotPacked4x8EXT(int(w_words[wi + k]), int(x_words[xi + k]));
+        }
+        acc += float(idot) * w_scales[row_blk_base + blk] * x_scales[blk];
+    }
+    y[row] = acc;
+}

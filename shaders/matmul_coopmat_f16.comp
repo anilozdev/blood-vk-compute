@@ -1,0 +1,74 @@
+#version 450
+#extension GL_KHR_cooperative_matrix : enable
+#extension GL_KHR_memory_scope_semantics : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : enable
+layout(local_size_x = 32) in;
+
+// Predicated 16x16x16 Cooperative Matrix GEMM supporting arbitrary M, N, K (non-multiples of 16).
+layout(push_constant) uniform Params {
+    uint M;
+    uint N;
+    uint K;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer A { float16_t a[]; };
+layout(set = 0, binding = 1) readonly buffer B { float16_t b[]; };
+layout(set = 0, binding = 2) buffer C { float c[]; };
+
+shared float16_t sA[256];
+shared float16_t sB[256];
+shared float sC[256];
+
+void main() {
+    uint tileCol = gl_WorkGroupID.x * 16u;
+    uint tileRow = gl_WorkGroupID.y * 16u;
+    uint tid = gl_LocalInvocationID.x;
+    if (tileRow >= params.M || tileCol >= params.N) {
+        return;
+    }
+
+    bool fullTile = (tileRow + 16u <= params.M) && (tileCol + 16u <= params.N);
+    coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator> acc =
+        coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>(0.0);
+
+    for (uint k = 0u; k < params.K; k += 16u) {
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseA> mA;
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseB> mB;
+        if (fullTile && (k + 16u <= params.K)) {
+            coopMatLoad(mA, a, tileRow * params.K + k, params.K, gl_CooperativeMatrixLayoutRowMajor);
+            coopMatLoad(mB, b, k * params.N + tileCol, params.N, gl_CooperativeMatrixLayoutRowMajor);
+        } else {
+            for (uint i = tid; i < 256u; i += 32u) {
+                uint r = i >> 4u;
+                uint col = i & 15u;
+                uint ar = tileRow + r;
+                uint ac = k + col;
+                sA[i] = (ar < params.M && ac < params.K) ? a[ar * params.K + ac] : float16_t(0.0);
+                uint br = k + r;
+                uint bc = tileCol + col;
+                sB[i] = (br < params.K && bc < params.N) ? b[br * params.N + bc] : float16_t(0.0);
+            }
+            barrier();
+            coopMatLoad(mA, sA, 0u, 16u, gl_CooperativeMatrixLayoutRowMajor);
+            coopMatLoad(mB, sB, 0u, 16u, gl_CooperativeMatrixLayoutRowMajor);
+            barrier();
+        }
+        acc = coopMatMulAdd(mA, mB, acc);
+    }
+
+    if (fullTile) {
+        coopMatStore(acc, c, tileRow * params.N + tileCol, params.N, gl_CooperativeMatrixLayoutRowMajor);
+    } else {
+        coopMatStore(acc, sC, 0u, 16u, gl_CooperativeMatrixLayoutRowMajor);
+        barrier();
+        for (uint i = tid; i < 256u; i += 32u) {
+            uint r = i >> 4u;
+            uint col = i & 15u;
+            uint cr = tileRow + r;
+            uint cc = tileCol + col;
+            if (cr < params.M && cc < params.N) {
+                c[cr * params.N + cc] = sC[i];
+            }
+        }
+    }
+}

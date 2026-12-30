@@ -1,0 +1,24 @@
+namespace blood_vk_compute
+
+/// End-to-end Multi-GPU & benchmark JSON telemetry showcase.
+pub fn example_multigpu_main() -> () needs { VulkanFFI, std.sys.Stdio } {
+    let r: i32 = try {
+        let ctx = create_context()?
+        defer destroy_context(move ctx)
+        let mg = create_multi_gpu_context(ctx)?
+        defer destroy_multi_gpu_context(move mg)
+
+        let bres = bench_matmul_f32(mg.devices[0], 64, 4)?
+        let j = benchmark_result_to_json("matmul_f32_64", bres)
+        std.sys.Stdio.eprintln(j)
+        1
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(vk_error_message(e))
+            0
+        },
+    }
+    if r == 1 {
+        std.sys.Stdio.eprintln("example_multigpu_main: OK")
+    }
+}

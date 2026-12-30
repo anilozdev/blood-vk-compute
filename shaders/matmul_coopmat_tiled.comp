@@ -1,0 +1,89 @@
+#version 450
+#extension GL_KHR_cooperative_matrix : enable
+#extension GL_KHR_memory_scope_semantics : enable
+#extension GL_KHR_shader_subgroup_basic : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : enable
+
+// Multi-subgroup LDS-tiled Cooperative Matrix GEMM (f16 A/B, f32 C).
+// Workgroup: 128 threads (4 subgroups x 32 threads expected). Each subgroup computes a 16x16 MMA.
+// Workgroup output tile: 32x32 (2 subgroup-rows x 2 subgroup-cols), K tiled by 16 with LDS staging.
+layout(local_size_x = 128) in;
+
+layout(push_constant) uniform Params {
+    uint M;
+    uint N;
+    uint K;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer A { float16_t a[]; };
+layout(set = 0, binding = 1) readonly buffer B { float16_t b[]; };
+layout(set = 0, binding = 2) buffer C { float c[]; };
+
+shared float16_t sA[32 * 16]; // [32][16]
+shared float16_t sB[16 * 32]; // [16][32]
+shared float sOut[32 * 32];   // spill for edge-safe stores
+
+void main() {
+    uint sg = gl_SubgroupID;
+    uint sgRow = (sg / 2u) & 1u;
+    uint sgCol = sg & 1u;
+
+    uint tileRowBase = gl_WorkGroupID.y * 32u;
+    uint tileColBase = gl_WorkGroupID.x * 32u;
+    uint tileRow = tileRowBase + sgRow * 16u;
+    uint tileCol = tileColBase + sgCol * 16u;
+
+    uint tid = gl_LocalInvocationID.x;
+
+    coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator> acc =
+        coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>(0.0);
+
+    uint kPanels = (params.K + 15u) / 16u;
+    for (uint p = 0u; p < kPanels; p++) {
+        uint kBase = p * 16u;
+
+        // Cooperative load A panel: 32x16
+        for (uint idx = tid; idx < 32u * 16u; idx += 128u) {
+            uint r = idx / 16u;
+            uint col = idx % 16u;
+            uint ar = tileRowBase + r;
+            uint ac = kBase + col;
+            sA[idx] = (ar < params.M && ac < params.K) ? a[ar * params.K + ac] : float16_t(0.0);
+        }
+        // Cooperative load B panel: 16x32
+        for (uint idx = tid; idx < 16u * 32u; idx += 128u) {
+            uint r = idx / 32u;
+            uint col = idx % 32u;
+            uint br = kBase + r;
+            uint bc = tileColBase + col;
+            sB[idx] = (br < params.K && bc < params.N) ? b[br * params.N + bc] : float16_t(0.0);
+        }
+        barrier();
+
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseA> mA;
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseB> mB;
+        coopMatLoad(mA, sA, sgRow * 16u * 16u, 16u, gl_CooperativeMatrixLayoutRowMajor);
+        coopMatLoad(mB, sB, sgCol * 16u, 32u, gl_CooperativeMatrixLayoutRowMajor);
+        acc = coopMatMulAdd(mA, mB, acc);
+
+        barrier();
+    }
+
+    // Uniform branch across workgroup: full 32x32 tile in-bounds.
+    bool wgFull = (tileRowBase + 32u <= params.M) && (tileColBase + 32u <= params.N);
+    if (wgFull) {
+        coopMatStore(acc, c, tileRow * params.N + tileCol, params.N, gl_CooperativeMatrixLayoutRowMajor);
+    } else {
+        coopMatStore(acc, sOut, sgRow * 16u * 32u + sgCol * 16u, 32u, gl_CooperativeMatrixLayoutRowMajor);
+        barrier();
+        for (uint idx = tid; idx < 32u * 32u; idx += 128u) {
+            uint r = idx / 32u;
+            uint col = idx % 32u;
+            uint gr = tileRowBase + r;
+            uint gc = tileColBase + col;
+            if (gr < params.M && gc < params.N) {
+                c[gr * params.N + gc] = sOut[idx];
+            }
+        }
+    }
+}

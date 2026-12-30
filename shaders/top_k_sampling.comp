@@ -1,0 +1,66 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// GPU Temperature + Top-K sampling (greedy when temperature <= 0.0 or top_k <= 1).
+layout(push_constant) uniform Params {
+    uint n;
+    uint top_k;
+    uint seed;
+    float temperature;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Logits { float logits[]; };
+layout(set = 0, binding = 1) buffer OutToken { uint out_token[]; };
+
+shared float s_val[64];
+shared uint s_idx[64];
+
+uint hash_u32(uint x) {
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    x ^= x >> 16u;
+    return x;
+}
+
+float rand01(uint seed) {
+    return float(hash_u32(seed) & 0x00FFFFFFu) / 16777216.0;
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    float temp = params.temperature;
+    bool use_gumbel = (temp > 0.0 && params.top_k > 1u);
+
+    float best_v = -3.402823466e+38;
+    uint best_i = 0u;
+    for (uint i = tid; i < params.n; i += 64u) {
+        float v = logits[i];
+        if (use_gumbel) {
+            float u = clamp(rand01(params.seed ^ (i * 2654435761u)), 1e-6, 0.999999);
+            float gumbel = -log(-log(u));
+            v = v / temp + gumbel;
+        }
+        if (v > best_v) {
+            best_v = v;
+            best_i = i;
+        }
+    }
+    s_val[tid] = best_v;
+    s_idx[tid] = best_i;
+    barrier();
+
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            if (s_val[tid + s] > s_val[tid]) {
+                s_val[tid] = s_val[tid + s];
+                s_idx[tid] = s_idx[tid + s];
+            }
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        out_token[0] = s_idx[0];
+    }
+}

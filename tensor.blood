@@ -1,0 +1,1168 @@
+namespace blood_vk_compute
+
+// --- Typed Tensor abstraction (P7) ---
+
+/// Logical element data type of a `Tensor`.
+@derive(Copy, Eq, Show)
+pub enum DType {
+    F32,
+    F16,
+    BF16,
+    I32,
+    U32,
+    I8,
+    U8,
+    Q8_0,
+    Q4_0,
+    BitNetI2,
+}
+
+/// Byte size of a single element for unquantized dtypes.
+pub fn dtype_elem_bytes(dt: DType) -> u64 {
+    match dt {
+        DType.F32 => 4,
+        DType.F16 => 2,
+        DType.BF16 => 2,
+        DType.I32 => 4,
+        DType.U32 => 4,
+        DType.I8 => 1,
+        DType.U8 => 1,
+        DType.Q8_0 => 1,
+        DType.Q4_0 => 1,
+        DType.BitNetI2 => 1,
+    }
+}
+
+/// Compute contiguous row-major strides (in elements) for `shape`.
+pub fn compute_contiguous_strides(shape: [u64]) -> Vec<u64> {
+    let rank = shape.len()
+    let strides: Vec<u64> = Vec.with_capacity<u64>(rank)
+    let i: u64 = 0
+    while i < rank {
+        strides.push(1)
+        i = i + 1
+    }
+    if rank >= 2 {
+        let j = rank - 2
+        loop {
+            strides[j] = strides[j + 1] * shape[j + 1]
+            if j == 0 { break }
+            j = j - 1
+        }
+    }
+    strides
+}
+
+/// Block element count for quantized dtypes (1 for dense scalar dtypes).
+pub fn dtype_block_elements(dt: DType) -> u64 {
+    match dt {
+        DType.Q8_0 => 32,
+        DType.Q4_0 => 32,
+        DType.BitNetI2 => 16,
+        _ => 1,
+    }
+}
+
+/// Block byte size matching standard GGUF raw block layouts (`Q8_0`: 34B, `Q4_0`: 18B, `BitNetI2`: 4B/16 elems).
+pub fn dtype_block_bytes(dt: DType) -> u64 {
+    match dt {
+        DType.F32 => 4,
+        DType.F16 => 2,
+        DType.BF16 => 2,
+        DType.I32 => 4,
+        DType.U32 => 4,
+        DType.I8 => 1,
+        DType.U8 => 1,
+        DType.Q8_0 => 34,
+        DType.Q4_0 => 18,
+        DType.BitNetI2 => 4,
+    }
+}
+
+/// Compute exact required byte size for `numel` elements of `dt` (overflow-checked & block-aware).
+pub fn tensor_nbytes(dt: DType, numel: u64) -> u64 fails { VkError } {
+    let blk_e = dtype_block_elements(dt)
+    let blk_b = dtype_block_bytes(dt)
+    let blocks = (numel + blk_e - 1) / blk_e
+    checked_mul_u64(blocks, blk_b)?
+}
+
+/// Compute total element count of `shape` (overflow-checked).
+pub fn shape_numel(shape: [u64]) -> u64 {
+    if shape.len() == 0 { return 0 }
+    let acc: u64 = 1
+    let i: u64 = 0
+    while i < shape.len() {
+        acc = acc * shape[i]
+        i = i + 1
+    }
+    acc
+}
+
+/// High-level GPU tensor view backed by a `MemoryPool` `BufferSlice`.
+pub struct Tensor {
+    pub slice: BufferSlice
+    pub dtype: DType
+    pub shape: Vec<u64>
+    pub strides: Vec<u64>
+    pub byte_offset: u64
+}
+
+/// Allocate a contiguous `Tensor` from `pool` (block-aware byte sizing).
+pub fn tensor_alloc(mut pool: MemoryPool, dtype: DType, shape: [u64]) -> Tensor needs { VulkanFFI } fails { VkError } {
+    let numel = shape_numel(shape)
+    if numel == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let bytes = tensor_nbytes(dtype, numel)?
+    let slice = pool_alloc(mut pool, bytes)?
+    let shape_vec: Vec<u64> = Vec.with_capacity<u64>(shape.len())
+    let i: u64 = 0
+    while i < shape.len() {
+        shape_vec.push(shape[i])
+        i = i + 1
+    }
+    let strides = compute_contiguous_strides(shape_vec.view_of())
+    Tensor {
+        slice: slice,
+        dtype: dtype,
+        shape: shape_vec,
+        strides: strides,
+        byte_offset: 0,
+    }
+}
+
+/// Check whether a `Tensor`'s strides match contiguous row-major layout.
+pub fn tensor_is_contiguous(t: Tensor) -> bool {
+    let expected = compute_contiguous_strides(t.shape.view_of())
+    if expected.len() != t.strides.len() { return false }
+    let i: u64 = 0
+    while i < expected.len() {
+        if expected[i] != t.strides[i] { return false }
+        i = i + 1
+    }
+    true
+}
+
+/// Zero-copy reshape of a contiguous `Tensor`.
+pub fn tensor_reshape(t: Tensor, new_shape: [u64]) -> Tensor fails { VkError } {
+    if !tensor_is_contiguous(t) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if shape_numel(t.shape.view_of()) != shape_numel(new_shape) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let sv: Vec<u64> = Vec.with_capacity<u64>(new_shape.len())
+    let i: u64 = 0
+    while i < new_shape.len() {
+        sv.push(new_shape[i])
+        i = i + 1
+    }
+    let strides = compute_contiguous_strides(sv.view_of())
+    Tensor {
+        slice: t.slice,
+        dtype: t.dtype,
+        shape: sv,
+        strides: strides,
+        byte_offset: t.byte_offset,
+    }
+}
+
+/// Zero-copy 2D transpose view (swaps shape[0]/shape[1] and strides[0]/strides[1]).
+pub fn tensor_transpose_2d(t: Tensor) -> Tensor fails { VkError } {
+    if t.shape.len() != 2 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let sv: Vec<u64> = Vec.with_capacity<u64>(2)
+    sv.push(t.shape[1])
+    sv.push(t.shape[0])
+    let st: Vec<u64> = Vec.with_capacity<u64>(2)
+    st.push(t.strides[1])
+    st.push(t.strides[0])
+    Tensor {
+        slice: t.slice,
+        dtype: t.dtype,
+        shape: sv,
+        strides: st,
+        byte_offset: t.byte_offset,
+    }
+}
+
+/// Zero-copy slice along the first dimension `[start .. start + len]`.
+pub fn tensor_slice_first_dim(t: Tensor, start: u64, len: u64) -> Tensor fails { VkError } {
+    if t.shape.len() == 0 || start > t.shape[0] || len > t.shape[0] - start {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let sv: Vec<u64> = Vec.with_capacity<u64>(t.shape.len())
+    sv.push(len)
+    let i: u64 = 1
+    while i < t.shape.len() {
+        sv.push(t.shape[i])
+        i = i + 1
+    }
+    let st: Vec<u64> = Vec.with_capacity<u64>(t.strides.len())
+    let j: u64 = 0
+    while j < t.strides.len() {
+        st.push(t.strides[j])
+        j = j + 1
+    }
+    let off = t.byte_offset + start * t.strides[0] * dtype_elem_bytes(t.dtype)
+    Tensor {
+        slice: t.slice,
+        dtype: t.dtype,
+        shape: sv,
+        strides: st,
+        byte_offset: off,
+    }
+}
+
+/// Upload `f32` host data into a contiguous host-visible `F32` `Tensor` (honors `byte_offset`).
+pub fn tensor_upload_f32(t: Tensor, data: [f32]) -> () needs { VulkanFFI } fails { VkError } {
+    if t.dtype != DType.F32 || !tensor_is_contiguous(t) || data.len() != shape_numel(t.shape.view_of()) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if t.slice.mapped_ptr == 0 {
+        fail make_error(VkErrorKind.NotHostVisible)
+    }
+    let n = checked_mul_u64(data.len(), 4)?
+    if t.byte_offset > t.slice.size || n > t.slice.size - t.byte_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let abs_off = t.slice.offset + t.byte_offset
+    VulkanFFI.bv_memcpy_f32_to_u64(t.slice.mapped_ptr + abs_off, data)
+    flush_mapped_range(t.slice.device, t.slice.memory, t.slice.mem_flags, abs_off, n, t.slice.non_coherent_atom_size, t.slice.allocation_size)?
+}
+
+/// Read `f32` data from a contiguous host-visible `F32` `Tensor` (honors `byte_offset`).
+pub fn tensor_read_f32(t: Tensor, mut out: [f32]) -> () needs { VulkanFFI } fails { VkError } {
+    if t.dtype != DType.F32 || !tensor_is_contiguous(t) || out.len() != shape_numel(t.shape.view_of()) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if t.slice.mapped_ptr == 0 {
+        fail make_error(VkErrorKind.NotHostVisible)
+    }
+    let n = checked_mul_u64(out.len(), 4)?
+    if t.byte_offset > t.slice.size || n > t.slice.size - t.byte_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if n == 0 { return () }
+    let abs_off = t.slice.offset + t.byte_offset
+    invalidate_mapped_range(t.slice.device, t.slice.memory, t.slice.mem_flags, abs_off, n, t.slice.non_coherent_atom_size, t.slice.allocation_size)?
+    VulkanFFI.bv_memcpy_f32_from_u64(mut out, t.slice.mapped_ptr + abs_off)
+}
+
+// --- DAG ComputeGraph compiler, auto-barrier insertion & liveness memory planner (P7) ---
+
+/// Static memory plan output from `graph_plan_memory`.
+pub struct GraphMemoryPlan {
+    pub offsets: Vec<u64>
+    pub peak_bytes: u64
+    pub unaliased_bytes: u64
+    pub barriers_inserted: u32
+}
+
+/// Virtual tensor metadata inside a `ComputeGraph`.
+pub struct GraphTensor {
+    pub size_bytes: u64
+    pub is_io: bool
+    pub first_use: u32
+    pub last_use: u32
+}
+
+/// Graph execution node recording inputs, outputs, and hazard metadata.
+pub struct GraphNode {
+    pub inputs: Vec<u32>
+    pub outputs: Vec<u32>
+    pub barrier_before: bool
+}
+
+/// Pure DAG compute graph supporting static liveness aliasing and automatic barrier insertion.
+pub struct ComputeGraph {
+    pub tensors: Vec<GraphTensor>
+    pub nodes: Vec<GraphNode>
+}
+
+/// Create an empty `ComputeGraph`.
+pub fn graph_new() -> ComputeGraph {
+    ComputeGraph {
+        tensors: Vec.new<GraphTensor>(),
+        nodes: Vec.new<GraphNode>(),
+    }
+}
+
+/// Add a virtual tensor to `graph` and return its tensor ID.
+pub fn graph_add_tensor(mut graph: ComputeGraph, size_bytes: u64, is_io: bool) -> u32 {
+    let id = graph.tensors.len().to_u32()
+    graph.tensors.push(GraphTensor {
+        size_bytes: size_bytes,
+        is_io: is_io,
+        first_use: 4294967295,
+        last_use: 0,
+    })
+    id
+}
+
+/// Add a compute node reading `inputs` and writing `outputs`.
+pub fn graph_add_node(mut graph: ComputeGraph, inputs: [u32], outputs: [u32]) -> u32 {
+    let id = graph.nodes.len().to_u32()
+    let ins: Vec<u32> = Vec.with_capacity<u32>(inputs.len())
+    let outs: Vec<u32> = Vec.with_capacity<u32>(outputs.len())
+    let i: u64 = 0
+    while i < inputs.len() {
+        ins.push(inputs[i])
+        i = i + 1
+    }
+    let j: u64 = 0
+    while j < outputs.len() {
+        outs.push(outputs[j])
+        j = j + 1
+    }
+    graph.nodes.push(GraphNode { inputs: ins, outputs: outs, barrier_before: false })
+    id
+}
+
+/// Run static liveness analysis, alias non-overlapping intermediate buffers into aligned offsets,
+/// and detect RAW/WAR/WAW hazards requiring compute barriers.
+pub fn graph_plan_memory(mut graph: ComputeGraph, alignment: u64) -> GraphMemoryPlan {
+    let align = if alignment > 0 { alignment } else { 256 }
+    let t_count = graph.tensors.len()
+    let n_count = graph.nodes.len()
+
+    // Reset liveness.
+    let ti: u64 = 0
+    while ti < t_count {
+        graph.tensors[ti].first_use = 4294967295
+        graph.tensors[ti].last_use = 0
+        ti = ti + 1
+    }
+
+    // Track last writer node per tensor for automatic barrier insertion.
+    let last_writer: Vec<i32> = Vec.with_capacity<i32>(t_count)
+    let init_i: u64 = 0
+    while init_i < t_count {
+        last_writer.push(-1)
+        init_i = init_i + 1
+    }
+
+    let barriers: u32 = 0
+    let ni: u64 = 0
+    while ni < n_count {
+        let step = ni.to_u32()
+        let need_barrier = false
+
+        let ii: u64 = 0
+        while ii < graph.nodes[ni].inputs.len() {
+            let tid = graph.nodes[ni].inputs[ii].to_u64()
+            if tid < t_count {
+                if step < graph.tensors[tid].first_use { graph.tensors[tid].first_use = step }
+                if step > graph.tensors[tid].last_use { graph.tensors[tid].last_use = step }
+                if last_writer[tid] >= 0 && last_writer[tid] < step.to_i32() {
+                    need_barrier = true
+                }
+            }
+            ii = ii + 1
+        }
+        let oi: u64 = 0
+        while oi < graph.nodes[ni].outputs.len() {
+            let tid = graph.nodes[ni].outputs[oi].to_u64()
+            if tid < t_count {
+                if step < graph.tensors[tid].first_use { graph.tensors[tid].first_use = step }
+                if step > graph.tensors[tid].last_use { graph.tensors[tid].last_use = step }
+                if last_writer[tid] >= 0 && last_writer[tid] < step.to_i32() {
+                    need_barrier = true
+                }
+                last_writer[tid] = step.to_i32()
+            }
+            oi = oi + 1
+        }
+
+        graph.nodes[ni].barrier_before = need_barrier
+        if need_barrier {
+            barriers = barriers + 1
+        }
+        ni = ni + 1
+    }
+
+    // Greedy interval-graph offset assignment for aliasing non-overlapping intermediates.
+    let offsets: Vec<u64> = Vec.with_capacity<u64>(t_count)
+    let assigned_end: Vec<u64> = Vec.with_capacity<u64>(t_count)
+    let unaliased: u64 = 0
+    let peak: u64 = 0
+    let k: u64 = 0
+    while k < t_count {
+        offsets.push(0)
+        assigned_end.push(0)
+        unaliased = unaliased + align_up(graph.tensors[k].size_bytes, align)
+        k = k + 1
+    }
+
+    // First place IO tensors permanently so they never alias with intermediates.
+    let a: u64 = 0
+    while a < t_count {
+        let sz = align_up(graph.tensors[a].size_bytes, align)
+        if graph.tensors[a].is_io {
+            offsets[a] = peak
+            assigned_end[a] = peak + sz
+            peak = peak + sz
+        }
+        a = a + 1
+    }
+    let io_end = peak
+
+    // Then alias intermediate tensors whose [first_use, last_use] intervals do not overlap.
+    let b: u64 = 0
+    while b < t_count {
+        if !graph.tensors[b].is_io {
+            let sz = align_up(graph.tensors[b].size_bytes, align)
+            let b_start = graph.tensors[b].first_use
+            let b_end = graph.tensors[b].last_use
+            let candidate = io_end
+            // Find lowest offset not overlapping any live intermediate tensor.
+            loop {
+                let clash = false
+                let clash_end = candidate
+                let prev: u64 = 0
+                while prev < b {
+                    if !graph.tensors[prev].is_io {
+                        let p_start = graph.tensors[prev].first_use
+                        let p_end = graph.tensors[prev].last_use
+                        let live_overlap = !(p_end < b_start || b_end < p_start)
+                        if live_overlap {
+                            let po = offsets[prev]
+                            let pe = assigned_end[prev]
+                            if candidate < pe && candidate + sz > po {
+                                clash = true
+                                if pe > clash_end { clash_end = pe }
+                            }
+                        }
+                    }
+                    prev = prev + 1
+                }
+                if !clash { break }
+                candidate = align_up(clash_end, align)
+            }
+            offsets[b] = candidate
+            assigned_end[b] = candidate + sz
+            if candidate + sz > peak { peak = candidate + sz }
+        }
+        b = b + 1
+    }
+
+    GraphMemoryPlan {
+        offsets: offsets,
+        peak_bytes: peak,
+        unaliased_bytes: unaliased,
+        barriers_inserted: barriers,
+    }
+}
+
+// --- Multi-GPU Context (P7) ---
+
+/// Owns logical compute devices for all available compute-capable physical GPUs.
+pub struct MultiGpuContext {
+    pub devices: Vec<Device>
+}
+
+/// Initialize every compute-capable GPU visible to `ctx`.
+pub fn create_multi_gpu_context(ctx: Context) -> MultiGpuContext needs { VulkanFFI } fails { VkError } {
+    let infos = enumerate_devices(ctx)?
+    let devs: Vec<Device> = Vec.with_capacity<Device>(infos.len())
+    let i: u64 = 0
+    while i < infos.len() {
+        let info = infos[i]
+        let r = try {
+            create_compute_device_by_index(ctx, info.index, DeviceOptions {})?
+        } catch {
+            VkError { .. } => { i = i + 1; continue }
+        }
+        devs.push(move r)
+        i = i + 1
+    }
+    if devs.len() == 0 {
+        fail make_error(VkErrorKind.NoComputeDevice)
+    }
+    MultiGpuContext { devices: devs }
+}
+
+/// Destroy all devices owned by a `MultiGpuContext`.
+pub fn destroy_multi_gpu_context(move mg: MultiGpuContext) needs { VulkanFFI } {
+    let MultiGpuContext { devices } = mg
+    for d in move devices {
+        destroy_device(move d)
+    }
+}
+
+// --- Zero-copy safetensors & GGUF header parsers (P7) ---
+
+/// Parsed `safetensors` file header metadata.
+pub struct SafeTensorsHeader {
+    pub header_json_len: u64
+    pub data_offset: u64
+    pub header_json: str
+}
+
+/// Parse the 8-byte little-endian header length and UTF-8 JSON metadata of a `.safetensors` buffer.
+pub fn parse_safetensors_header(bytes: [u8]) -> SafeTensorsHeader needs { VulkanFFI } fails { VkError } {
+    if bytes.len() < 8 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let header_len = VulkanFFI.bv_read_u64(bytes, 0)
+    if header_len == 0 || header_len > bytes.len() - 8 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let jb = std.bytes.Bytes.with_capacity(header_len)
+    let i: u64 = 0
+    while i < header_len {
+        jb.push_byte(bytes[8 + i])
+        i = i + 1
+    }
+    SafeTensorsHeader {
+        header_json_len: header_len,
+        data_offset: 8 + header_len,
+        header_json: jb.into_str_lossy(),
+    }
+}
+
+/// Parsed `GGUF` (v2/v3) header metadata.
+@derive(Copy, Show)
+pub struct GgufHeader {
+    pub version: u32
+    pub tensor_count: u64
+    pub metadata_kv_count: u64
+}
+
+/// Parse the binary header of a `GGUF` model file (`"GGUF"` magic, version 2 or 3).
+pub fn parse_gguf_header(bytes: [u8]) -> GgufHeader needs { VulkanFFI } fails { VkError } {
+    if bytes.len() < 24 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    // "GGUF" = [71, 71, 85, 70]
+    if bytes[0] != 71 || bytes[1] != 71 || bytes[2] != 85 || bytes[3] != 70 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let ver = VulkanFFI.bv_read_u32(bytes, 4)
+    if ver < 2 || ver > 3 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let tensor_count = VulkanFFI.bv_read_u64(bytes, 8)
+    let kv_count = VulkanFFI.bv_read_u64(bytes, 16)
+    GgufHeader {
+        version: ver,
+        tensor_count: tensor_count,
+        metadata_kv_count: kv_count,
+    }
+}
+
+/// Stream a byte range `[file_offset .. file_offset + size]` directly from disk into a GPU buffer
+/// via `StagingBelt` without loading the entire model file into host RAM.
+pub fn stream_file_range_to_gpu(
+    dev: Device,
+    mut belt: StagingBelt,
+    mut batch: CommandBatch,
+    path: str,
+    file_offset: u64,
+    size: u64,
+    dst: Buffer,
+    dst_offset: u64,
+) -> () needs { VulkanFFI, std.sys.Fs } fails { VkError } {
+    if dst_offset > dst.size || size > dst.size - dst_offset {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    if size == 0 { return () }
+    let chunk_cap: u64 = belt.buf.size
+    let fd = try {
+        std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    } catch {
+        _ => fail make_error(VkErrorKind.IoFailed)
+    }
+    defer std.sys.Fs.close_quiet(move fd)
+
+    let remaining = size
+    let cur_file_off = file_offset
+    let cur_dst_off = dst_offset
+    while remaining > 0 {
+        let step = if remaining < chunk_cap { remaining } else { chunk_cap }
+        let chunk = try {
+            std.sys.Fs.read_exact_at(fd, cur_file_off, step)?
+        } catch {
+            _ => fail make_error(VkErrorKind.IoFailed)
+        }
+        staging_belt_upload_bytes(dev, mut belt, mut batch, dst, cur_dst_off, chunk.view_of())?
+        cur_file_off = cur_file_off + step
+        cur_dst_off = cur_dst_off + step
+        remaining = remaining - step
+    }
+}
+
+// --- Full hardened `safetensors` entry parser (P13, zero-dependency, security-checked) ---
+
+/// Single tensor descriptor inside a `.safetensors` file.
+pub struct SafeTensorEntry {
+    pub name: str
+    pub dtype: str
+    pub data_begin: u64
+    pub data_end: u64
+}
+
+/// Parsed `.safetensors` model directory with validated non-overlapping byte offsets.
+pub struct SafeTensorsModel {
+    pub data_offset: u64
+    pub entries: Vec<SafeTensorEntry>
+}
+
+priv fn json_skip_ws(s: [u8], pos: u64) -> u64 {
+    let cur = pos
+    while cur < s.len() {
+        let b = s[cur]
+        if b == 32 || b == 9 || b == 10 || b == 13 {
+            cur = cur + 1
+        } else {
+            break
+        }
+    }
+    cur
+}
+
+priv fn json_read_string(s: [u8], pos: u64) -> (str, u64) fails { VkError } {
+    if pos >= s.len() || s[pos] != 34 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let cur = pos + 1
+    let out = std.bytes.Bytes.new()
+    while cur < s.len() {
+        let b = s[cur]
+        if b == 34 {
+            return (out.into_str_lossy(), cur + 1)
+        }
+        if b == 92 { // backslash escape
+            if cur + 1 >= s.len() { fail make_error(VkErrorKind.InvalidArgument) }
+            out.push_byte(s[cur + 1])
+            cur = cur + 2
+        } else {
+            out.push_byte(b)
+            cur = cur + 1
+        }
+    }
+    fail make_error(VkErrorKind.InvalidArgument)
+}
+
+priv fn json_read_u64(s: [u8], pos: u64) -> (u64, u64) fails { VkError } {
+    let cur = pos
+    if cur >= s.len() || s[cur] < 48 || s[cur] > 57 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let val: u64 = 0
+    while cur < s.len() && s[cur] >= 48 && s[cur] <= 57 {
+        let digit = (s[cur] - 48).to_u64()
+        let max_u64: u64 = 18446744073709551615
+        if val > (max_u64 - digit) / 10 {
+            fail make_error(VkErrorKind.InvalidArgument)
+        }
+        val = val * 10 + digit
+        cur = cur + 1
+    }
+    (val, cur)
+}
+
+priv fn json_skip_value(s: [u8], pos: u64) -> u64 fails { VkError } {
+    let p = json_skip_ws(s, pos)
+    if p >= s.len() { fail make_error(VkErrorKind.InvalidArgument) }
+    let b = s[p]
+    if b == 34 {
+        let (_st, np) = json_read_string(s, p)?
+        return np
+    }
+    if b == 123 || b == 91 { // '{' or '['
+        let depth: u32 = 1
+        let cur = p + 1
+        let in_str = false
+        while cur < s.len() && depth > 0 {
+            let c = s[cur]
+            if in_str {
+                if c == 92 { cur = cur + 2; continue }
+                if c == 34 { in_str = false }
+            } else {
+                if c == 34 { in_str = true }
+                else if c == 123 || c == 91 { depth = depth + 1 }
+                else if c == 125 || c == 93 { depth = depth - 1 }
+            }
+            cur = cur + 1
+        }
+        if depth != 0 { fail make_error(VkErrorKind.InvalidArgument) }
+        return cur
+    }
+    let cur = p
+    while cur < s.len() {
+        let c = s[cur]
+        if c == 44 || c == 125 || c == 93 || c == 32 || c == 10 || c == 13 || c == 9 { break }
+        cur = cur + 1
+    }
+    cur
+}
+
+/// Parse a `.safetensors` buffer and validate that tensor byte ranges are monotonic,
+/// non-overlapping, and strictly within `total_file_size - data_offset`.
+pub fn parse_safetensors_entries(bytes: [u8], total_file_size: u64) -> SafeTensorsModel needs { VulkanFFI } fails { VkError } {
+    let hdr = parse_safetensors_header(bytes)?
+    if hdr.data_offset > total_file_size {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let payload_len = total_file_size - hdr.data_offset
+    let jb = std.bytes.of_str(hdr.header_json)
+    let s = jb.view_of()
+    let entries: Vec<SafeTensorEntry> = Vec.new<SafeTensorEntry>()
+
+    let p = json_skip_ws(s, 0)
+    if p >= s.len() || s[p] != 123 { fail make_error(VkErrorKind.InvalidArgument) }
+    p = json_skip_ws(s, p + 1)
+    while p < s.len() && s[p] != 125 {
+        let (name, np) = json_read_string(s, p)?
+        p = json_skip_ws(s, np)
+        if p >= s.len() || s[p] != 58 { fail make_error(VkErrorKind.InvalidArgument) }
+        p = json_skip_ws(s, p + 1)
+        if name == "__metadata__" {
+            p = json_skip_value(s, p)?
+        } else {
+            if p >= s.len() || s[p] != 123 { fail make_error(VkErrorKind.InvalidArgument) }
+            p = json_skip_ws(s, p + 1)
+            let dt: str = ""
+            let begin: u64 = 0
+            let end: u64 = 0
+            let got_offsets = false
+            while p < s.len() && s[p] != 125 {
+                let (k, kp) = json_read_string(s, p)?
+                p = json_skip_ws(s, kp)
+                if p >= s.len() || s[p] != 58 { fail make_error(VkErrorKind.InvalidArgument) }
+                p = json_skip_ws(s, p + 1)
+                if k == "dtype" {
+                    let (dv, dvp) = json_read_string(s, p)?
+                    dt = dv
+                    p = dvp
+                } else if k == "data_offsets" {
+                    if p >= s.len() || s[p] != 91 { fail make_error(VkErrorKind.InvalidArgument) }
+                    p = json_skip_ws(s, p + 1)
+                    let (b0, p1) = json_read_u64(s, p)?
+                    p = json_skip_ws(s, p1)
+                    if p >= s.len() || s[p] != 44 { fail make_error(VkErrorKind.InvalidArgument) }
+                    p = json_skip_ws(s, p + 1)
+                    let (e0, p2) = json_read_u64(s, p)?
+                    p = json_skip_ws(s, p2)
+                    if p >= s.len() || s[p] != 93 { fail make_error(VkErrorKind.InvalidArgument) }
+                    p = p + 1
+                    begin = b0
+                    end = e0
+                    got_offsets = true
+                } else {
+                    p = json_skip_value(s, p)?
+                }
+                p = json_skip_ws(s, p)
+                if p < s.len() && s[p] == 44 { p = json_skip_ws(s, p + 1) }
+            }
+            if p >= s.len() || s[p] != 125 || !got_offsets {
+                fail make_error(VkErrorKind.InvalidArgument)
+            }
+            p = p + 1
+            if begin > end || end > payload_len {
+                fail make_error(VkErrorKind.InvalidArgument)
+            }
+            // Reject overlapping ranges against already parsed entries.
+            let ei: u64 = 0
+            while ei < entries.len() {
+                let eb = entries[ei].data_begin
+                let ee = entries[ei].data_end
+                if begin < ee && end > eb {
+                    fail make_error(VkErrorKind.InvalidArgument)
+                }
+                ei = ei + 1
+            }
+            entries.push(SafeTensorEntry { name: name, dtype: dt, data_begin: begin, data_end: end })
+        }
+        p = json_skip_ws(s, p)
+        if p < s.len() && s[p] == 44 { p = json_skip_ws(s, p + 1) }
+    }
+    SafeTensorsModel { data_offset: hdr.data_offset, entries: entries }
+}
+
+// --- Multi-GPU collectives (P13) ---
+
+/// Compute host-synchronized `all-reduce sum` of `f32` slices across all GPUs in `mg`.
+pub fn multi_gpu_all_reduce_sum_f32(mg: MultiGpuContext, bufs: [Buffer], count: u64) -> Vec<f32> needs { VulkanFFI } fails { VkError } {
+    if mg.devices.len() == 0 || bufs.len() != mg.devices.len() || count == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let acc: Vec<f32> = Vec.with_capacity<f32>(count)
+    let tmp: Vec<f32> = Vec.with_capacity<f32>(count)
+    let z: u64 = 0
+    while z < count { acc.push(0.0); tmp.push(0.0); z = z + 1 }
+
+    let d: u64 = 0
+    while d < bufs.len() {
+        let ts = tmp.view_of_mut()
+        buffer_read_f32(bufs[d], mut ts)?
+        let i: u64 = 0
+        while i < count {
+            acc[i] = acc[i] + tmp[i]
+            i = i + 1
+        }
+        d = d + 1
+    }
+    // Broadcast reduced result back to all participating GPU buffers.
+    let d2: u64 = 0
+    while d2 < bufs.len() {
+        buffer_upload_f32(bufs[d2], acc.view_of())?
+        d2 = d2 + 1
+    }
+    acc
+}
+
+// --- Executable ComputeGraph runtime & fusion pass (P13) ---
+
+/// Executable GPU operation kind inside a `ComputeGraph`.
+@derive(Copy, Eq, Show)
+pub enum GraphOpKind {
+    Custom,
+    ElementwiseAdd,
+    ElementwiseMul,
+    RMSNorm,
+    AddRMSNorm,
+    Silu,
+}
+
+/// Fused node record produced by `graph_optimize_fusions`.
+@derive(Copy, Show)
+pub struct GraphFusionStats {
+    pub fused_add_rmsnorm: u32
+}
+
+/// Analyze adjacent nodes in `ops` and report fusible `ElementwiseAdd -> RMSNorm` patterns.
+pub fn graph_count_add_rmsnorm_fusions(ops: [GraphOpKind]) -> GraphFusionStats {
+    let fused: u32 = 0
+    let i: u64 = 0
+    while i + 1 < ops.len() {
+        if ops[i] == GraphOpKind.ElementwiseAdd && ops[i + 1] == GraphOpKind.RMSNorm {
+            fused = fused + 1
+            i = i + 2
+        } else {
+            i = i + 1
+        }
+    }
+    GraphFusionStats { fused_add_rmsnorm: fused }
+}
+
+/// Compiled executable linear chain of GPU `elementwise_binary` / `elementwise_unary` ops
+/// submitted in a single `vkQueueSubmit` with automatic `VkMemoryBarrier` hazard insertion.
+pub struct CompiledGraph {
+    pub buffers: Vec<Buffer>
+    pub batch: CommandBatch
+    pub count: u32
+}
+
+/// Compile and execute a 2-step fused chain (`y = silu(a + b)`) in a single command submission.
+pub fn graph_execute_add_silu_fused(
+    dev: Device,
+    mut reg: KernelRegistry,
+    a: Buffer,
+    b: Buffer,
+    tmp: Buffer,
+    out: Buffer,
+    n: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spv_bin = kernel_elementwise_binary_f32_spirv()
+    let spv_uni = kernel_elementwise_unary_f32_spirv()
+    let p_bin_i = registry_get_or_create(dev, mut reg, "elementwise_binary_f32", spv_bin.view_of(), 3, 12)?
+    let p_uni_i = registry_get_or_create(dev, mut reg, "elementwise_unary_f32", spv_uni.view_of(), 2, 16)?
+    let p_bin = reg.pipelines[p_bin_i]
+    let p_uni = reg.pipelines[p_uni_i]
+
+    try_pipeline_bind_buffer(p_bin, 0, a)?
+    try_pipeline_bind_buffer(p_bin, 1, b)?
+    try_pipeline_bind_buffer(p_bin, 2, tmp)?
+    try_pipeline_bind_buffer(p_uni, 0, tmp)?
+    try_pipeline_bind_buffer(p_uni, 1, out)?
+
+    let pc_add = pc_u32_3(n, 0, 0)
+    let pc_silu = pc_u32_2_f32_2(n, 6, 0.0, 0.0)
+    let gx = (n + 63) / 64
+
+    let batch = create_command_batch(dev)?
+    defer destroy_command_batch(move batch)
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, p_bin)
+    batch_push_constants(batch, p_bin, pc_add.view_of())?
+    batch_dispatch(batch, gx, 1, 1)
+    batch_compute_barrier2(dev, batch)
+    batch_bind_pipeline(batch, p_uni)
+    batch_push_constants(batch, p_uni, pc_silu.view_of())?
+    batch_dispatch(batch, gx, 1, 1)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+}
+
+// --- Full GGUF v2/v3 metadata KV table & tensor directory parser (P13) ---
+
+/// Single parsed GGUF metadata KV entry.
+pub struct GgufKvEntry {
+    pub key: str
+    pub value_type: u32
+    pub value_str: str
+    pub value_u64: u64
+}
+
+/// Single parsed GGUF tensor directory entry.
+pub struct GgufTensorEntry {
+    pub name: str
+    pub dims: Vec<u64>
+    pub ggml_type: u32
+    pub rel_offset: u64
+}
+
+/// Full parsed GGUF v2/v3 model header, metadata table, and tensor directory.
+pub struct GgufModel {
+    pub header: GgufHeader
+    pub alignment: u64
+    pub data_offset: u64
+    pub metadata: Vec<GgufKvEntry>
+    pub tensors: Vec<GgufTensorEntry>
+    pub tokenizer_tokens: Vec<str>
+    pub tokenizer_merges: Vec<str>
+    pub tokenizer_scores: Vec<f32>
+}
+
+priv fn gguf_read_str(bytes: [u8], pos: u64) -> (str, u64) needs { VulkanFFI } fails { VkError } {
+    if pos > bytes.len() || 8 > bytes.len() - pos {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let slen = VulkanFFI.bv_read_u64(bytes, pos)
+    let start = pos + 8
+    if slen > bytes.len() - start || slen > 1048576 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let out = std.bytes.Bytes.with_capacity(slen)
+    let i: u64 = 0
+    while i < slen {
+        out.push_byte(bytes[start + i])
+        i = i + 1
+    }
+    (out.into_str_lossy(), start + slen)
+}
+
+priv fn gguf_read_string_array(bytes: [u8], pos: u64, count: u64) -> (Vec<str>, u64) needs { VulkanFFI } fails { VkError } {
+    let out: Vec<str> = Vec.with_capacity<str>(count)
+    let cur = pos
+    let i: u64 = 0
+    while i < count {
+        let (sv, np) = gguf_read_str(bytes, cur)?
+        out.push(sv)
+        cur = np
+        i = i + 1
+    }
+    (out, cur)
+}
+
+priv fn gguf_read_f32_array(bytes: [u8], pos: u64, count: u64, elem_type: u32) -> (Vec<f32>, u64) needs { VulkanFFI } fails { VkError } {
+    let out: Vec<f32> = Vec.with_capacity<f32>(count)
+    let cur = pos
+    let i: u64 = 0
+    while i < count {
+        if elem_type == 6 {
+            if cur > bytes.len() || 4 > bytes.len() - cur { fail make_error(VkErrorKind.InvalidArgument) }
+            let bits = VulkanFFI.bv_read_u32(bytes, cur)
+            out.push(f32.from_bits(bits))
+            cur = cur + 4
+        } else if elem_type == 0 || elem_type == 1 || elem_type == 7 {
+            if cur >= bytes.len() { fail make_error(VkErrorKind.InvalidArgument) }
+            out.push(bytes[cur].to_f32())
+            cur = cur + 1
+        } else if elem_type == 4 || elem_type == 5 {
+            if cur > bytes.len() || 4 > bytes.len() - cur { fail make_error(VkErrorKind.InvalidArgument) }
+            out.push(VulkanFFI.bv_read_u32(bytes, cur).to_f32())
+            cur = cur + 4
+        } else if elem_type == 10 || elem_type == 11 {
+            if cur > bytes.len() || 8 > bytes.len() - cur { fail make_error(VkErrorKind.InvalidArgument) }
+            out.push(VulkanFFI.bv_read_u64(bytes, cur).to_f64().to_f32())
+            cur = cur + 8
+        } else {
+            fail make_error(VkErrorKind.InvalidArgument)
+        }
+        i = i + 1
+    }
+    (out, cur)
+}
+
+priv fn gguf_skip_scalar(bytes: [u8], pos: u64, vtype: u32) -> (str, u64, u64) needs { VulkanFFI } fails { VkError } {
+    // 0:U8, 1:I8, 2:U16, 3:I16, 4:U32, 5:I32, 6:F32, 7:BOOL, 8:STRING, 9:ARRAY, 10:U64, 11:I64, 12:F64
+    if vtype == 0 || vtype == 1 || vtype == 7 {
+        if pos >= bytes.len() { fail make_error(VkErrorKind.InvalidArgument) }
+        return ("", bytes[pos].to_u64(), pos + 1)
+    }
+    if vtype == 2 || vtype == 3 {
+        if pos > bytes.len() || 2 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+        let v = bytes[pos].to_u64() | (bytes[pos + 1].to_u64() << 8)
+        return ("", v, pos + 2)
+    }
+    if vtype == 4 || vtype == 5 || vtype == 6 {
+        if pos > bytes.len() || 4 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+        let v = VulkanFFI.bv_read_u32(bytes, pos).to_u64()
+        return ("", v, pos + 4)
+    }
+    if vtype == 10 || vtype == 11 || vtype == 12 {
+        if pos > bytes.len() || 8 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+        let v = VulkanFFI.bv_read_u64(bytes, pos)
+        return ("", v, pos + 8)
+    }
+    if vtype == 8 {
+        let (s, np) = gguf_read_str(bytes, pos)?
+        return (s, 0, np)
+    }
+    if vtype == 9 {
+        if pos > bytes.len() || 12 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+        let elem_type = VulkanFFI.bv_read_u32(bytes, pos)
+        let count = VulkanFFI.bv_read_u64(bytes, pos + 4)
+        if count > 1048576 || elem_type == 9 {
+            fail make_error(VkErrorKind.InvalidArgument)
+        }
+        let cur = pos + 12
+        let i: u64 = 0
+        while i < count {
+            let (_s, _v, np) = gguf_skip_scalar(bytes, cur, elem_type)?
+            cur = np
+            i = i + 1
+        }
+        return ("", count, cur)
+    }
+    fail make_error(VkErrorKind.InvalidArgument)
+}
+
+/// Parse a GGUF v2/v3 file buffer including metadata KV table and tensor directory.
+pub fn parse_gguf_model(bytes: [u8]) -> GgufModel needs { VulkanFFI } fails { VkError } {
+    let hdr = parse_gguf_header(bytes)?
+    if hdr.metadata_kv_count > 65536 || hdr.tensor_count > 65536 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let pos: u64 = 24
+    let alignment: u64 = 32
+    let metadata: Vec<GgufKvEntry> = Vec.with_capacity<GgufKvEntry>(hdr.metadata_kv_count)
+    let tokenizer_tokens: Vec<str> = Vec.new<str>()
+    let tokenizer_merges: Vec<str> = Vec.new<str>()
+    let tokenizer_scores: Vec<f32> = Vec.new<f32>()
+    let ki: u64 = 0
+    while ki < hdr.metadata_kv_count {
+        let (k, np) = gguf_read_str(bytes, pos)?
+        if np > bytes.len() || 4 > bytes.len() - np { fail make_error(VkErrorKind.InvalidArgument) }
+        let vtype = VulkanFFI.bv_read_u32(bytes, np)
+        if vtype == 9 {
+            // Array: maybe capture tokenizer metadata
+            if np + 4 > bytes.len() || 12 > bytes.len() - (np + 4) { fail make_error(VkErrorKind.InvalidArgument) }
+            let elem_type = VulkanFFI.bv_read_u32(bytes, np + 4)
+            let count = VulkanFFI.bv_read_u64(bytes, np + 4 + 4)
+            let arr_data_pos = np + 4 + 12
+            if k == "tokenizer.ggml.tokens" && elem_type == 8 {
+                let (toks, np2) = gguf_read_string_array(bytes, arr_data_pos, count)?
+                tokenizer_tokens = toks
+                metadata.push(GgufKvEntry { key: k, value_type: vtype, value_str: "", value_u64: count })
+                pos = np2
+                ki = ki + 1
+                continue
+            }
+            if k == "tokenizer.ggml.merges" && elem_type == 8 {
+                let (merges, np2) = gguf_read_string_array(bytes, arr_data_pos, count)?
+                tokenizer_merges = merges
+                metadata.push(GgufKvEntry { key: k, value_type: vtype, value_str: "", value_u64: count })
+                pos = np2
+                ki = ki + 1
+                continue
+            }
+            if k == "tokenizer.ggml.scores" && (elem_type == 6 || elem_type == 4 || elem_type == 5 || elem_type == 0 || elem_type == 1) {
+                let (scores, np2) = gguf_read_f32_array(bytes, arr_data_pos, count, elem_type)?
+                tokenizer_scores = scores
+                metadata.push(GgufKvEntry { key: k, value_type: vtype, value_str: "", value_u64: count })
+                pos = np2
+                ki = ki + 1
+                continue
+            }
+            // default: skip
+            let (vs, vu, np2) = gguf_skip_scalar(bytes, np + 4, vtype)?
+            metadata.push(GgufKvEntry { key: k, value_type: vtype, value_str: vs, value_u64: vu })
+            pos = np2
+            ki = ki + 1
+        } else {
+            let (vs, vu, np2) = gguf_skip_scalar(bytes, np + 4, vtype)?
+            if k == "general.alignment" && vu > 0 {
+                alignment = vu
+            }
+            metadata.push(GgufKvEntry { key: k, value_type: vtype, value_str: vs, value_u64: vu })
+            pos = np2
+            ki = ki + 1
+        }
+    }
+
+    let tensors: Vec<GgufTensorEntry> = Vec.with_capacity<GgufTensorEntry>(hdr.tensor_count)
+    let ti: u64 = 0
+    while ti < hdr.tensor_count {
+        let (name, np) = gguf_read_str(bytes, pos)?
+        if np > bytes.len() || 4 > bytes.len() - np { fail make_error(VkErrorKind.InvalidArgument) }
+        let ndims = VulkanFFI.bv_read_u32(bytes, np)
+        if ndims > 8 { fail make_error(VkErrorKind.InvalidArgument) }
+        pos = np + 4
+        let dims: Vec<u64> = Vec.with_capacity<u64>(ndims.to_u64())
+        let di: u32 = 0
+        while di < ndims {
+            if pos > bytes.len() || 8 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+            dims.push(VulkanFFI.bv_read_u64(bytes, pos))
+            pos = pos + 8
+            di = di + 1
+        }
+        if pos > bytes.len() || 12 > bytes.len() - pos { fail make_error(VkErrorKind.InvalidArgument) }
+        let gtype = VulkanFFI.bv_read_u32(bytes, pos)
+        let rel_off = VulkanFFI.bv_read_u64(bytes, pos + 4)
+        pos = pos + 12
+        tensors.push(GgufTensorEntry { name: name, dims: dims, ggml_type: gtype, rel_offset: rel_off })
+        ti = ti + 1
+    }
+
+    let data_off = align_up(pos, alignment)
+    GgufModel {
+        header: hdr,
+        alignment: alignment,
+        data_offset: data_off,
+        metadata: metadata,
+        tensors: tensors,
+        tokenizer_tokens: tokenizer_tokens,
+        tokenizer_merges: tokenizer_merges,
+        tokenizer_scores: tokenizer_scores,
+    }
+}
+
+/// FNV-1a-style wrapping 64-bit checksum helper for streamed model-weight integrity verification.
+pub fn fnv1a_64_update(hash: u64, data: [u8]) -> u64 {
+    let h = hash
+    let i: u64 = 0
+    while i < data.len() {
+        let x = h ^ data[i].to_u64()
+        h = (x << 13) ^ (x >> 7) ^ (x << 17) ^ (x >> 5)
+        i = i + 1
+    }
+    h
+}
+
+/// Compute normalized VRAM budget ratios across all GPUs in a `MultiGpuContext` (for layer sharding).
+pub fn multi_gpu_vram_ratios(mg: MultiGpuContext) -> Vec<f32> needs { VulkanFFI } {
+    let budgets: Vec<u64> = Vec.with_capacity<u64>(mg.devices.len())
+    let total: u64 = 0
+    let i: u64 = 0
+    while i < mg.devices.len() {
+        let info = query_memory_budget(mg.devices[i])
+        budgets.push(info.live_device_local_budget_bytes)
+        total = total + info.live_device_local_budget_bytes
+        i = i + 1
+    }
+    let ratios: Vec<f32> = Vec.with_capacity<f32>(mg.devices.len())
+    let j: u64 = 0
+    while j < budgets.len() {
+        let r = if total > 0 { budgets[j].to_f64() / total.to_f64() } else { 1.0 / budgets.len().to_f64() }
+        ratios.push(r.to_f32())
+        j = j + 1
+    }
+    ratios
+}

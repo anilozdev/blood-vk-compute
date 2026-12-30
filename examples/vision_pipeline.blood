@@ -1,0 +1,51 @@
+namespace blood_vk_compute
+
+/// End-to-end vision compute showcase: `Image2D` + `Sampler` bilinear resampling.
+pub fn example_vision_main() -> () needs { VulkanFFI, std.sys.Stdio } {
+    let r: i32 = try {
+        let ctx = create_context()?
+        defer destroy_context(move ctx)
+        let dev = create_compute_device(ctx)?
+        defer destroy_device(move dev)
+        let batch = create_command_batch(dev)?
+        defer destroy_command_batch(move batch)
+
+        let src = create_storage_image_2d(dev, 8, 8, ImageFormat.RGBA32Float)?
+        let dst = create_storage_image_2d(dev, 16, 16, ImageFormat.RGBA32Float)?
+        let sampler = create_linear_sampler(dev)?
+        defer destroy_sampler(move sampler)
+        defer destroy_image_2d(move dst)
+        defer destroy_image_2d(move src)
+
+        let spv = kernel_image_sample_bilinear_rgba32f_spirv()
+        let bindings: Vec<DescriptorBinding> = Vec.new<DescriptorBinding>()
+        bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.CombinedImageSampler })
+        bindings.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageImage })
+        let specs: Vec<SpecConstantU32> = Vec.new<SpecConstantU32>()
+        let pipe = create_compute_pipeline_ex(dev, 0, spv.view_of(), bindings.view_of(), 0, specs.view_of())?
+        let bg = create_bind_group(dev, pipe)?
+        defer destroy_bind_group(move bg)
+        defer destroy_pipeline(move pipe)
+
+        bind_group_set_sampled_image(bg, 0, src, sampler)?
+        bind_group_set_storage_image(bg, 1, dst)?
+
+        batch_begin(mut batch)?
+        batch_transition_image_layout(batch, src, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, VK_ACCESS_SHADER_READ_BIT)
+        batch_transition_image_layout(batch, dst, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, VK_ACCESS_SHADER_WRITE_BIT)
+        batch_bind_pipeline(batch, pipe)
+        batch_bind_group(batch, pipe, bg)
+        batch_dispatch(batch, 2, 2, 1)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        1
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(vk_error_message(e))
+            0
+        },
+    }
+    if r == 1 {
+        std.sys.Stdio.eprintln("example_vision_main: OK")
+    }
+}

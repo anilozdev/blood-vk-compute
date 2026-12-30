@@ -1,7 +1,7 @@
 namespace blood_vk_compute
 
 /// Standalone apples-to-apples benchmark comparing `blood-vk-compute` against raw C Vulkan.
-pub fn vs_raw_vulkan_bench_main() -> () {
+pub fn vs_raw_vulkan_bench_main() -> () needs { VulkanFFI, std.sys.Stdio } {
     provide { std.sys.SystemStdio } {
         provide { VulkanFFI } {
             let ok: i32 = try {

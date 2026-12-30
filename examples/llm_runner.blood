@@ -1,0 +1,1178 @@
+namespace blood_vk_compute
+
+// --- Minimal GGUF LLaMA-model runner (end-to-end: load weights -> forward -> decode text) ---
+// Supports LLaMA-like GGUF models (F32/F16/Q8_0/Q4_0 weights, dequantized to F32 for compute).
+// This is a reference-quality runner built on the library's async record_op_* / op_* APIs.
+
+/// LLaMA-like model configuration extracted from GGUF metadata.
+pub struct LlmConfig {
+    pub arch: str
+    pub vocab_size: u32
+    pub n_embd: u32
+    pub n_intermediate: u32
+    pub n_head: u32
+    pub n_kv_head: u32
+    pub n_layer: u32
+    pub n_ctx: u32
+    pub head_dim: u32
+    pub rope_theta: f32
+    pub rms_norm_eps: f32
+    pub bos_token: u32
+    pub eos_token: u32
+}
+
+priv fn gguf_meta_u64(model: GgufModel, key: str, def: u64) -> u64 {
+    let i: u64 = 0
+    while i < model.metadata.len() {
+        if model.metadata[i].key == key {
+            return model.metadata[i].value_u64
+        }
+        i = i + 1
+    }
+    def
+}
+
+priv fn gguf_meta_f32(model: GgufModel, key: str, def: f32) -> f32 {
+    let i: u64 = 0
+    while i < model.metadata.len() {
+        if model.metadata[i].key == key {
+            let e = model.metadata[i]
+            // vtype 6 = F32, 12 = F64 (stored as bits in value_u64)
+            if e.value_type == 6 {
+                return f32.from_bits(e.value_u64.to_u32())
+            }
+            if e.value_type == 12 {
+                return f64.from_bits(e.value_u64).to_f32()
+            }
+            if e.value_type == 4 || e.value_type == 5 || e.value_type == 10 || e.value_type == 11 {
+                return e.value_u64.to_f32()
+            }
+        }
+        i = i + 1
+    }
+    def
+}
+
+priv fn gguf_meta_bool(model: GgufModel, key: str, def: bool) -> bool {
+    let i: u64 = 0
+    while i < model.metadata.len() {
+        if model.metadata[i].key == key {
+            return model.metadata[i].value_u64 != 0
+        }
+        i = i + 1
+    }
+    def
+}
+
+priv fn gguf_meta_str(model: GgufModel, key: str, move def: str) -> str {
+    let i: u64 = 0
+    while i < model.metadata.len() {
+        if model.metadata[i].key == key {
+            let v = model.metadata[i].value_str.clone()
+            if v.len() > 0 { return v }
+        }
+        i = i + 1
+    }
+    def
+}
+
+priv fn gguf_find_tensor(model: GgufModel, name: str) -> i64 {
+    let i: u64 = 0
+    while i < model.tensors.len() {
+        if model.tensors[i].name == name {
+            return i.to_i64()
+        }
+        i = i + 1
+    }
+    -1
+}
+
+priv fn ggml_type_name(t: u32) -> str {
+    if t == 0 { "F32" }
+    else if t == 1 { "F16" }
+    else if t == 2 { "Q4_0" }
+    else if t == 8 { "Q8_0" }
+    else { "UNK" }
+}
+
+priv fn ggml_elem_bytes(t: u32) -> u64 {
+    if t == 0 { 4 }
+    else if t == 1 { 2 }
+    else { 1 } // block types handled separately
+}
+
+priv fn ggml_nbytes(t: u32, dims: [u64]) -> u64 fails { VkError } {
+    let ne: u64 = 1
+    let i: u64 = 0
+    while i < dims.len() {
+        ne = checked_mul_u64(ne, dims[i])?
+        i = i + 1
+    }
+    if t == 0 { return checked_mul_u64(ne, 4)? }
+    if t == 1 { return checked_mul_u64(ne, 2)? }
+    if t == 2 {
+        // Q4_0: 18 bytes per 32 elements
+        let blocks = (ne + 31) / 32
+        return checked_mul_u64(blocks, 18)?
+    }
+    if t == 8 {
+        // Q8_0: 34 bytes per 32 elements
+        let blocks = (ne + 31) / 32
+        return checked_mul_u64(blocks, 34)?
+    }
+    fail make_error(VkErrorKind.InvalidArgument)
+}
+
+/// Build `LlmConfig` from a parsed GGUF model.
+pub fn llm_config_from_gguf(model: GgufModel) -> LlmConfig fails { VkError } {
+    let arch = gguf_meta_str(model, "general.architecture", "llama")
+    let pfx = arch
+    let n_embd = gguf_meta_u64(model, "llama.embedding_length", 0).to_u32()
+    let n_head = gguf_meta_u64(model, "llama.attention.head_count", 0).to_u32()
+    let n_kv_head = gguf_meta_u64(model, "llama.attention.head_count_kv", n_head.to_u64()).to_u32()
+    let n_layer = gguf_meta_u64(model, "llama.block_count", 0).to_u32()
+    let n_ctx = gguf_meta_u64(model, "llama.context_length", 2048).to_u32()
+    let n_intermediate = gguf_meta_u64(model, "llama.feed_forward_length", 0).to_u32()
+    let vocab_size = gguf_meta_u64(model, "llama.vocab_size", 0).to_u32()
+    let rope_theta = gguf_meta_f32(model, "llama.rope.freq_base", 10000.0)
+    let eps = gguf_meta_f32(model, "llama.attention.layer_norm_rms_epsilon", 0.00001)
+    let head_dim = if n_head > 0 { n_embd / n_head } else { 0 }
+    if n_embd == 0 || n_head == 0 || n_layer == 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    LlmConfig {
+        arch: arch,
+        vocab_size: vocab_size,
+        n_embd: n_embd,
+        n_intermediate: n_intermediate,
+        n_head: n_head,
+        n_kv_head: n_kv_head,
+        n_layer: n_layer,
+        n_ctx: n_ctx,
+        head_dim: head_dim,
+        rope_theta: rope_theta,
+        rms_norm_eps: eps,
+        bos_token: gguf_meta_u64(model, "tokenizer.ggml.bos_token_id", 1).to_u32(),
+        eos_token: gguf_meta_u64(model, "tokenizer.ggml.eos_token_id", 2).to_u32(),
+    }
+}
+
+priv fn read_file_all(path: str) -> std.bytes.Bytes needs { std.sys.Fs } fails { VkError } {
+    let fd = try { std.sys.Fs.open(path, std.sys.OpenHow.Read)? } catch { _ => fail make_error(VkErrorKind.IoFailed) }
+    defer std.sys.Fs.close_quiet(move fd)
+    let out = std.bytes.Bytes.new()
+    let off: u64 = 0
+    loop {
+        let chunk = try { std.sys.Fs.read_exact_at(fd, off, 1048576)? } catch { _ => break }
+        if chunk.len() == 0 { break }
+        let i: u64 = 0
+        while i < chunk.len() { out.push_byte(chunk[i]); i = i + 1 }
+        off = off + chunk.len()
+        if chunk.len() < 1048576 { break }
+    }
+    // Read tail when remaining < 1MB (read_exact_at may fail on short final chunk).
+    loop {
+        let b = try { std.sys.Fs.read_exact_at(fd, off, 1)? } catch { _ => break }
+        if b.len() == 0 { break }
+        out.push_byte(b[0])
+        off = off + 1
+    }
+    out
+}
+
+priv fn dequantize_f16_to_f32(src: [u8], n_elems: u64) -> Vec<f32> {
+    let out: Vec<f32> = Vec.with_capacity<f32>(n_elems)
+    let i: u64 = 0
+    while i < n_elems {
+        let off = i * 2
+        let h = src[off].to_u16() | (src[off + 1].to_u16() << 8)
+        out.push(f16_bits_to_f32(h))
+        i = i + 1
+    }
+    out
+}
+
+/// Dequantize GGUF tensor raw bytes to f32 (supports F32, F16, Q8_0, Q4_0).
+pub fn dequantize_gguf_tensor_to_f32(raw: [u8], ggml_type: u32, n_elems: u64) -> Vec<f32> fails { VkError } {
+    if ggml_type == 0 {
+        let out: Vec<f32> = Vec.with_capacity<f32>(n_elems)
+        let i: u64 = 0
+        while i < n_elems {
+            let off = i * 4
+            let bits = raw[off].to_u32() | (raw[off + 1].to_u32() << 8) | (raw[off + 2].to_u32() << 16) | (raw[off + 3].to_u32() << 24)
+            out.push(f32.from_bits(bits))
+            i = i + 1
+        }
+        return out
+    }
+    if ggml_type == 1 {
+        return dequantize_f16_to_f32(raw, n_elems)
+    }
+    if ggml_type == 8 {
+        let blocks = (n_elems + 31) / 32
+        return dequantize_gguf_q8_0(raw, blocks)?
+    }
+    if ggml_type == 2 {
+        let blocks = (n_elems + 31) / 32
+        return dequantize_gguf_q4_0(raw, blocks)?
+    }
+    fail make_error(VkErrorKind.InvalidArgument)
+}
+
+/// A loaded GPU tensor weight (F32 dequantized, or raw GGUF quantized blocks for Q8_0/Q4_0).
+pub struct GpuWeight {
+    pub name: str
+    pub slice: BufferSlice
+    pub n_elems: u64
+    pub ggml_type: u32
+    pub rows: u32
+    pub cols: u32
+}
+
+/// Loaded LLM runtime state (weights + KV caches + scratch buffers).
+pub struct GgufLlmRunner {
+    pub pool: MemoryPool
+    pub cfg: LlmConfig
+    pub weights: Vec<GpuWeight>
+    pub k_caches: Vec<Tensor>
+    pub v_caches: Vec<Tensor>
+    pub x: Tensor
+    pub xb: Tensor
+    pub xb2: Tensor
+    pub q: Tensor
+    pub k: Tensor
+    pub v: Tensor
+    pub attn_out: Tensor
+    pub logits: Tensor
+    pub gate_buf: Tensor
+    pub up_buf: Tensor
+    pub token_id_buf: Tensor
+}
+
+priv fn runner_find_weight(r: GgufLlmRunner, name: str) -> i64 {
+    let i: u64 = 0
+    while i < r.weights.len() {
+        if r.weights[i].name == name { return i.to_i64() }
+        i = i + 1
+    }
+    -1
+}
+
+priv fn tensor_view_1d_f32(slice: BufferSlice, n: u64) -> Tensor {
+    let shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    shape.push(n)
+    let strides: Vec<u64> = Vec.with_capacity<u64>(1)
+    strides.push(1)
+    Tensor { slice: slice, dtype: DType.F32, shape: shape, strides: strides, byte_offset: 0 }
+}
+
+priv fn tensor_view_raw(slice: BufferSlice, nbytes: u64) -> Tensor {
+    let shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    shape.push(nbytes)
+    let strides: Vec<u64> = Vec.with_capacity<u64>(1)
+    strides.push(1)
+    Tensor { slice: slice, dtype: DType.U8, shape: shape, strides: strides, byte_offset: 0 }
+}
+
+/// Record a linear projection y = W*x. Uses quantized GEMM for Q8_0/Q4_0 weights, else F32 matmul.
+priv fn record_op_linear(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    w: GpuWeight,
+    x: Tensor,
+    y: Tensor,
+    out_rows: u32,
+    in_cols: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    if w.ggml_type == 8 {
+        let wt = tensor_view_raw(w.slice, w.slice.size)
+        // m=batch(1), n=out_dim, blocks_per_row=K/32
+        record_op_gemm_gguf_q8_0(dev, mut reg, mut batch, wt, x, y, 1, out_rows, in_cols / 32)?
+        return ()
+    }
+    if w.ggml_type == 2 {
+        let wt = tensor_view_raw(w.slice, w.slice.size)
+        record_op_gemm_gguf_q4_0(dev, mut reg, mut batch, wt, x, y, 1, out_rows, in_cols / 32)?
+        return ()
+    }
+    let wt = tensor_view_1d_f32(w.slice, w.n_elems)
+    record_op_matmul_f32(dev, mut reg, mut batch, wt, x, y, out_rows, 1, in_cols)?
+}
+
+priv fn u32_to_dec(v: u32) -> str {
+    if v == 0 { return "0" }
+    let n = v
+    let buf = std.bytes.Bytes.new()
+    let tmp: Vec<u8> = Vec.new<u8>()
+    while n > 0 {
+        let d = (n % 10).to_u8() + 48
+        tmp.push(d)
+        n = n / 10
+    }
+    let i = tmp.len()
+    while i > 0 {
+        i = i - 1
+        buf.push_byte(tmp[i])
+    }
+    buf.into_str_lossy()
+}
+
+priv fn runner_weight_index(weights: [GpuWeight], name: str) -> u64 fails { VkError } {
+    let i: u64 = 0
+    while i < weights.len() {
+        if weights[i].name == name { return i }
+        i = i + 1
+    }
+    fail make_error(VkErrorKind.InvalidArgument)
+}
+
+
+priv fn tensor_slice_1d_f32(t: Tensor, start_elem: u64, len_elem: u64) -> Tensor fails { VkError } {
+    // 1D contiguous f32 view at element offset.
+    let shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    shape.push(len_elem)
+    let strides: Vec<u64> = Vec.with_capacity<u64>(1)
+    strides.push(1)
+    let byte_off = t.byte_offset + start_elem * 4
+    if byte_off > t.slice.size || len_elem * 4 > t.slice.size - byte_off {
+        fail make_error(VkErrorKind.BufferTooSmall)
+    }
+    Tensor { slice: t.slice, dtype: DType.F32, shape: shape, strides: strides, byte_offset: byte_off }
+}
+
+
+/// Load a named tensor from a GGUF model into a GPU F32 tensor (dequantizing if needed).
+pub fn gguf_load_tensor_f32(
+    dev: Device,
+    mut pool: MemoryPool,
+    model: GgufModel,
+    file_bytes: [u8],
+    move name: str,
+) -> GpuWeight needs { VulkanFFI } fails { VkError } {
+    let idx = gguf_find_tensor(model, name)
+    if idx < 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let te = model.tensors[idx.to_u64()]
+    let n_elems: u64 = 1
+    let i: u64 = 0
+    while i < te.dims.len() {
+        n_elems = checked_mul_u64(n_elems, te.dims[i])?
+        i = i + 1
+    }
+    let nbytes = ggml_nbytes(te.ggml_type, te.dims.view_of())?
+    let abs_off = model.data_offset + te.rel_offset
+    if abs_off > file_bytes.len() || nbytes > file_bytes.len() - abs_off {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    // Slice raw bytes
+    let raw = std.bytes.Bytes.with_capacity(nbytes)
+    let j: u64 = 0
+    while j < nbytes {
+        raw.push_byte(file_bytes[abs_off + j])
+        j = j + 1
+    }
+    let rows: u32 = if te.dims.len() >= 2 { te.dims[1].to_u32() } else { 1 }
+    let cols: u32 = if te.dims.len() >= 1 { te.dims[0].to_u32() } else { n_elems.to_u32() }
+
+    // Direct quantized path for Q8_0/Q4_0 projection weights (keeps GGUF raw blocks for GEMM kernels).
+    // token_embd.weight must be dequantized to F32 for the embedding lookup kernel.
+    let keep_quantized = (te.ggml_type == 8 || te.ggml_type == 2) && name != "token_embd.weight"
+    if keep_quantized {
+        let raw_shape: Vec<u64> = Vec.with_capacity<u64>(1)
+        raw_shape.push(raw.len())
+        let t = tensor_alloc(mut pool, DType.U8, raw_shape.view_of())?
+        if t.slice.mapped_ptr == 0 { fail make_error(VkErrorKind.NotHostVisible) }
+        VulkanFFI.bv_memcpy_to_u64(t.slice.mapped_ptr + t.slice.offset, raw.view_of())
+        flush_mapped_range(t.slice.device, t.slice.memory, t.slice.mem_flags, t.slice.offset, raw.len(), t.slice.non_coherent_atom_size, t.slice.allocation_size)?
+        return GpuWeight { name: name, slice: t.slice, n_elems: n_elems, ggml_type: te.ggml_type, rows: rows, cols: cols }
+    }
+
+    let f32_data = dequantize_gguf_tensor_to_f32(raw.view_of(), te.ggml_type, n_elems)?
+    let shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    shape.push(n_elems)
+    let t = tensor_alloc(mut pool, DType.F32, shape.view_of())?
+    tensor_upload_f32(t, f32_data.view_of())?
+    GpuWeight { name: name, slice: t.slice, n_elems: n_elems, ggml_type: te.ggml_type, rows: rows, cols: cols }
+}
+
+/// Create a zeroed F32 GPU tensor.
+priv fn alloc_f32_tensor(mut pool: MemoryPool, n: u64) -> Tensor needs { VulkanFFI } fails { VkError } {
+    let shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    shape.push(n)
+    tensor_alloc(mut pool, DType.F32, shape.view_of())?
+}
+
+/// Load a LLaMA-like GGUF model into GPU memory and prepare runner state.
+pub fn create_gguf_llm_runner(dev: Device, gguf_path: str, max_seq: u32) -> GgufLlmRunner needs { VulkanFFI, std.sys.Fs } fails { VkError } {
+    let file = read_file_all(gguf_path)?
+    let model = parse_gguf_model(file.view_of())?
+    let cfg = llm_config_from_gguf(model)?
+
+    // Size pool generously (dequantized F32 weights + KV cache + scratch).
+    let pool = create_memory_pool(dev, 512 * 1024 * 1024, BufferKind.HostVisible)?
+
+    let weights: Vec<GpuWeight> = Vec.new<GpuWeight>()
+
+    weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "token_embd.weight")?)
+    weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "output_norm.weight")?)
+    // output weight (lm_head) - some models tie with token_embd
+    let out_idx = gguf_find_tensor(model, "output.weight")
+    if out_idx >= 0 {
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "output.weight")?)
+    } else {
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "token_embd.weight")?)
+    }
+
+    let l: u32 = 0
+    while l < cfg.n_layer {
+        let pfx = "blk.${u32_to_dec(l)}."
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}attn_norm.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}ffn_norm.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}attn_q.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}attn_k.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}attn_v.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}attn_output.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}ffn_gate.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}ffn_up.weight")?)
+        weights.push(gguf_load_tensor_f32(dev, mut pool, model, file.view_of(), "${pfx}ffn_down.weight")?)
+        l = l + 1
+    }
+
+    // KV caches: [n_kv_head * max_seq * head_dim]
+    let k_caches: Vec<Tensor> = Vec.new<Tensor>()
+    let v_caches: Vec<Tensor> = Vec.new<Tensor>()
+    let cache_elems = (cfg.n_kv_head * max_seq * cfg.head_dim).to_u64()
+    let li: u32 = 0
+    while li < cfg.n_layer {
+        k_caches.push(alloc_f32_tensor(mut pool, cache_elems)?)
+        v_caches.push(alloc_f32_tensor(mut pool, cache_elems)?)
+        li = li + 1
+    }
+
+    let x = alloc_f32_tensor(mut pool, cfg.n_embd.to_u64())?
+    let xb = alloc_f32_tensor(mut pool, cfg.n_embd.to_u64())?
+    let xb2 = alloc_f32_tensor(mut pool, cfg.n_embd.to_u64())?
+    let q = alloc_f32_tensor(mut pool, (cfg.n_head * cfg.head_dim).to_u64())?
+    let k = alloc_f32_tensor(mut pool, (cfg.n_kv_head * cfg.head_dim).to_u64())?
+    let v = alloc_f32_tensor(mut pool, (cfg.n_kv_head * cfg.head_dim).to_u64())?
+    let attn_out = alloc_f32_tensor(mut pool, (cfg.n_head * cfg.head_dim).to_u64())?
+    let logits = alloc_f32_tensor(mut pool, cfg.vocab_size.to_u64())?
+    let gate_buf = alloc_f32_tensor(mut pool, cfg.n_intermediate.to_u64())?
+    let up_buf = alloc_f32_tensor(mut pool, cfg.n_intermediate.to_u64())?
+    let token_id_shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    token_id_shape.push(1)
+    let token_id_buf = tensor_alloc(mut pool, DType.U32, token_id_shape.view_of())?
+
+    GgufLlmRunner {
+        pool: pool,
+        cfg: cfg,
+        weights: weights,
+        k_caches: k_caches,
+        v_caches: v_caches,
+        x: x,
+        xb: xb,
+        xb2: xb2,
+        q: q,
+        k: k,
+        v: v,
+        attn_out: attn_out,
+        logits: logits,
+        gate_buf: gate_buf,
+        up_buf: up_buf,
+        token_id_buf: token_id_buf,
+    }
+}
+
+/// Run one transformer decode step for `token_id` at position `pos`. Returns logits in `runner.logits`.
+pub fn llm_runner_forward_token(dev: Device, mut reg: KernelRegistry, mut runner: GgufLlmRunner, token_id: u32, pos: u32) -> () needs { VulkanFFI } fails { VkError } {
+    let cfg = runner.cfg
+
+    // Upload token id (U32) into token_id_buf
+    let tptr = runner.token_id_buf.slice.mapped_ptr + runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset
+    let tbytes = std.bytes.Bytes.with_capacity(4)
+    tbytes.push_byte((token_id & 255).to_u8())
+    tbytes.push_byte(((token_id >> 8) & 255).to_u8())
+    tbytes.push_byte(((token_id >> 16) & 255).to_u8())
+    tbytes.push_byte(((token_id >> 24) & 255).to_u8())
+    VulkanFFI.bv_memcpy_to_u64(tptr, tbytes.view_of())
+    flush_mapped_range(runner.token_id_buf.slice.device, runner.token_id_buf.slice.memory, runner.token_id_buf.slice.mem_flags, runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset, 4, runner.token_id_buf.slice.non_coherent_atom_size, runner.token_id_buf.slice.allocation_size)?
+
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+
+    let emb_i = runner_weight_index(runner.weights.view_of(), "token_embd.weight")?
+    let emb = tensor_view_1d_f32(runner.weights[emb_i].slice, runner.weights[emb_i].n_elems)
+    record_op_embedding_f32(dev, mut reg, mut batch, runner.token_id_buf, emb, runner.x, 1, cfg.n_embd)?
+    batch_compute_barrier(batch)
+
+    let layer: u32 = 0
+    while layer < cfg.n_layer {
+        let pfx = "blk.${u32_to_dec(layer)}."
+        let attn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_norm.weight")?
+        let attn_norm = tensor_view_1d_f32(runner.weights[attn_norm_i].slice, runner.weights[attn_norm_i].n_elems)
+        let ffn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_norm.weight")?
+        let ffn_norm = tensor_view_1d_f32(runner.weights[ffn_norm_i].slice, runner.weights[ffn_norm_i].n_elems)
+        let wq_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_q.weight")?
+        let wq = tensor_view_1d_f32(runner.weights[wq_i].slice, runner.weights[wq_i].n_elems)
+        let wk_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_k.weight")?
+        let wk = tensor_view_1d_f32(runner.weights[wk_i].slice, runner.weights[wk_i].n_elems)
+        let wv_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_v.weight")?
+        let wv = tensor_view_1d_f32(runner.weights[wv_i].slice, runner.weights[wv_i].n_elems)
+        let wo_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_output.weight")?
+        let wo = tensor_view_1d_f32(runner.weights[wo_i].slice, runner.weights[wo_i].n_elems)
+        let wgate_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_gate.weight")?
+        let wgate = tensor_view_1d_f32(runner.weights[wgate_i].slice, runner.weights[wgate_i].n_elems)
+        let wup_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_up.weight")?
+        let wup = tensor_view_1d_f32(runner.weights[wup_i].slice, runner.weights[wup_i].n_elems)
+        let wdown_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_down.weight")?
+        let wdown = tensor_view_1d_f32(runner.weights[wdown_i].slice, runner.weights[wdown_i].n_elems)
+
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, attn_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wq_i], runner.xb, runner.q, cfg.n_head * cfg.head_dim, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wk_i], runner.xb, runner.k, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wv_i], runner.xb, runner.v, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        let q_pairs = (cfg.n_head * cfg.head_dim) / 2
+        let k_pairs = (cfg.n_kv_head * cfg.head_dim) / 2
+        record_op_rope_f32(dev, mut reg, mut batch, runner.q, q_pairs, cfg.head_dim / 2, q_pairs, pos, 0, cfg.rope_theta, 1.0)?
+        record_op_rope_f32(dev, mut reg, mut batch, runner.k, k_pairs, cfg.head_dim / 2, k_pairs, pos, 0, cfg.rope_theta, 1.0)?
+        batch_compute_barrier(batch)
+
+        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, pos)?
+        batch_compute_barrier(batch)
+
+        let scale = 1.0 / (cfg.head_dim.to_f32().sqrt())
+        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, cfg.n_ctx, scale)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wo_i], runner.attn_out, runner.xb2, cfg.n_embd, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        record_op_elementwise_binary_f32(dev, mut reg, mut batch, runner.x, runner.xb2, runner.x, cfg.n_embd, 0, 0)?
+        batch_compute_barrier(batch)
+
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, ffn_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wgate_i], runner.xb, runner.gate_buf, cfg.n_intermediate, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wup_i], runner.xb, runner.up_buf, cfg.n_intermediate, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        record_op_swiglu_f32(dev, mut reg, mut batch, runner.gate_buf, runner.up_buf, runner.gate_buf, cfg.n_intermediate, 0)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wdown_i], runner.gate_buf, runner.xb2, cfg.n_embd, cfg.n_intermediate)?
+        batch_compute_barrier(batch)
+
+        record_op_elementwise_binary_f32(dev, mut reg, mut batch, runner.x, runner.xb2, runner.x, cfg.n_embd, 0, 0)?
+        batch_compute_barrier(batch)
+
+        layer = layer + 1
+    }
+
+    let out_norm_i = runner_weight_index(runner.weights.view_of(), "output_norm.weight")?
+    let out_norm = tensor_view_1d_f32(runner.weights[out_norm_i].slice, runner.weights[out_norm_i].n_elems)
+    record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, out_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+    batch_compute_barrier(batch)
+
+    let lm_head_i = runner_weight_index(runner.weights.view_of(), "output.weight")?
+    let lm_head = tensor_view_1d_f32(runner.weights[lm_head_i].slice, runner.weights[lm_head_i].n_elems)
+    record_op_linear(dev, mut reg, mut batch, runner.weights[lm_head_i], runner.xb, runner.logits, cfg.vocab_size, cfg.n_embd)?
+
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    destroy_command_batch(move batch)
+}
+
+/// Record one transformer decode step into an already-begun batch (no submit/wait). Caller manages barriers/batch lifecycle.
+pub fn llm_runner_forward_token_record(dev: Device, mut reg: KernelRegistry, mut runner: GgufLlmRunner, mut batch: CommandBatch, token_id: u32, pos: u32) -> () needs { VulkanFFI } fails { VkError } {
+    let cfg = runner.cfg
+
+    // Upload token id (U32) into token_id_buf
+    let tptr = runner.token_id_buf.slice.mapped_ptr + runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset
+    let tbytes = std.bytes.Bytes.with_capacity(4)
+    tbytes.push_byte((token_id & 255).to_u8())
+    tbytes.push_byte(((token_id >> 8) & 255).to_u8())
+    tbytes.push_byte(((token_id >> 16) & 255).to_u8())
+    tbytes.push_byte(((token_id >> 24) & 255).to_u8())
+    VulkanFFI.bv_memcpy_to_u64(tptr, tbytes.view_of())
+    flush_mapped_range(runner.token_id_buf.slice.device, runner.token_id_buf.slice.memory, runner.token_id_buf.slice.mem_flags, runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset, 4, runner.token_id_buf.slice.non_coherent_atom_size, runner.token_id_buf.slice.allocation_size)?
+
+
+    let emb_i = runner_weight_index(runner.weights.view_of(), "token_embd.weight")?
+    let emb = tensor_view_1d_f32(runner.weights[emb_i].slice, runner.weights[emb_i].n_elems)
+    record_op_embedding_f32(dev, mut reg, mut batch, runner.token_id_buf, emb, runner.x, 1, cfg.n_embd)?
+    batch_compute_barrier(batch)
+
+    let layer: u32 = 0
+    while layer < cfg.n_layer {
+        let pfx = "blk.${u32_to_dec(layer)}."
+        let attn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_norm.weight")?
+        let attn_norm = tensor_view_1d_f32(runner.weights[attn_norm_i].slice, runner.weights[attn_norm_i].n_elems)
+        let ffn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_norm.weight")?
+        let ffn_norm = tensor_view_1d_f32(runner.weights[ffn_norm_i].slice, runner.weights[ffn_norm_i].n_elems)
+        let wq_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_q.weight")?
+        let wq = tensor_view_1d_f32(runner.weights[wq_i].slice, runner.weights[wq_i].n_elems)
+        let wk_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_k.weight")?
+        let wk = tensor_view_1d_f32(runner.weights[wk_i].slice, runner.weights[wk_i].n_elems)
+        let wv_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_v.weight")?
+        let wv = tensor_view_1d_f32(runner.weights[wv_i].slice, runner.weights[wv_i].n_elems)
+        let wo_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_output.weight")?
+        let wo = tensor_view_1d_f32(runner.weights[wo_i].slice, runner.weights[wo_i].n_elems)
+        let wgate_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_gate.weight")?
+        let wgate = tensor_view_1d_f32(runner.weights[wgate_i].slice, runner.weights[wgate_i].n_elems)
+        let wup_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_up.weight")?
+        let wup = tensor_view_1d_f32(runner.weights[wup_i].slice, runner.weights[wup_i].n_elems)
+        let wdown_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_down.weight")?
+        let wdown = tensor_view_1d_f32(runner.weights[wdown_i].slice, runner.weights[wdown_i].n_elems)
+
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, attn_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wq_i], runner.xb, runner.q, cfg.n_head * cfg.head_dim, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wk_i], runner.xb, runner.k, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wv_i], runner.xb, runner.v, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        let q_pairs = (cfg.n_head * cfg.head_dim) / 2
+        let k_pairs = (cfg.n_kv_head * cfg.head_dim) / 2
+        record_op_rope_f32(dev, mut reg, mut batch, runner.q, q_pairs, cfg.head_dim / 2, q_pairs, pos, 0, cfg.rope_theta, 1.0)?
+        record_op_rope_f32(dev, mut reg, mut batch, runner.k, k_pairs, cfg.head_dim / 2, k_pairs, pos, 0, cfg.rope_theta, 1.0)?
+        batch_compute_barrier(batch)
+
+        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, pos)?
+        batch_compute_barrier(batch)
+
+        let scale = 1.0 / (cfg.head_dim.to_f32().sqrt())
+        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, cfg.n_ctx, scale)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wo_i], runner.attn_out, runner.xb2, cfg.n_embd, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        record_op_elementwise_binary_f32(dev, mut reg, mut batch, runner.x, runner.xb2, runner.x, cfg.n_embd, 0, 0)?
+        batch_compute_barrier(batch)
+
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, ffn_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wgate_i], runner.xb, runner.gate_buf, cfg.n_intermediate, cfg.n_embd)?
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wup_i], runner.xb, runner.up_buf, cfg.n_intermediate, cfg.n_embd)?
+        batch_compute_barrier(batch)
+
+        record_op_swiglu_f32(dev, mut reg, mut batch, runner.gate_buf, runner.up_buf, runner.gate_buf, cfg.n_intermediate, 0)?
+        batch_compute_barrier(batch)
+
+        record_op_linear(dev, mut reg, mut batch, runner.weights[wdown_i], runner.gate_buf, runner.xb2, cfg.n_embd, cfg.n_intermediate)?
+        batch_compute_barrier(batch)
+
+        record_op_elementwise_binary_f32(dev, mut reg, mut batch, runner.x, runner.xb2, runner.x, cfg.n_embd, 0, 0)?
+        batch_compute_barrier(batch)
+
+        layer = layer + 1
+    }
+
+    let out_norm_i = runner_weight_index(runner.weights.view_of(), "output_norm.weight")?
+    let out_norm = tensor_view_1d_f32(runner.weights[out_norm_i].slice, runner.weights[out_norm_i].n_elems)
+    record_op_rmsnorm_f32(dev, mut reg, mut batch, runner.x, out_norm, runner.xb, 1, cfg.n_embd, cfg.rms_norm_eps)?
+    batch_compute_barrier(batch)
+
+    let lm_head_i = runner_weight_index(runner.weights.view_of(), "output.weight")?
+    let lm_head = tensor_view_1d_f32(runner.weights[lm_head_i].slice, runner.weights[lm_head_i].n_elems)
+    record_op_linear(dev, mut reg, mut batch, runner.weights[lm_head_i], runner.xb, runner.logits, cfg.vocab_size, cfg.n_embd)?
+}
+
+
+/// Greedy sample: return argmax token id from logits.
+pub fn llm_runner_greedy_sample(dev: Device, mut reg: KernelRegistry, mut runner: GgufLlmRunner) -> u32 needs { VulkanFFI } fails { VkError } {
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    record_op_argmax_f32(dev, mut reg, mut batch, runner.logits, runner.token_id_buf, runner.cfg.vocab_size)?
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    destroy_command_batch(move batch)
+
+    invalidate_mapped_range(runner.token_id_buf.slice.device, runner.token_id_buf.slice.memory, runner.token_id_buf.slice.mem_flags, runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset, 4, runner.token_id_buf.slice.non_coherent_atom_size, runner.token_id_buf.slice.allocation_size)?
+    let ptr = runner.token_id_buf.slice.mapped_ptr + runner.token_id_buf.slice.offset + runner.token_id_buf.byte_offset
+    let out: Vec<u32> = Vec.with_capacity<u32>(1)
+    out.push(0)
+    let ov = out.view_of_mut()
+    VulkanFFI.bv_memcpy_u32_from_u64(mut ov, ptr)
+    out[0]
+}
+
+/// GGUF-backed tokenizer (BPE merge-rank when merges exist, else greedy longest-match; byte fallback).
+pub struct LlmTokenizer {
+    pub tokens: Vec<str>
+    pub merges: Vec<str>
+    pub scores: Vec<f32>
+    pub bos: u32
+    pub eos: u32
+    pub add_bos: bool
+    pub add_eos: bool
+}
+
+pub fn llm_tokenizer_from_gguf(move model: GgufModel) -> LlmTokenizer {
+    let bos = gguf_meta_u64(model, "tokenizer.ggml.bos_token_id", 1).to_u32()
+    let eos = gguf_meta_u64(model, "tokenizer.ggml.eos_token_id", 2).to_u32()
+    let add_bos = gguf_meta_bool(model, "tokenizer.ggml.add_bos_token", true)
+    let add_eos = gguf_meta_bool(model, "tokenizer.ggml.add_eos_token", false)
+    LlmTokenizer {
+        tokens: model.tokenizer_tokens,
+        merges: model.tokenizer_merges,
+        scores: model.tokenizer_scores,
+        bos: bos,
+        eos: eos,
+        add_bos: add_bos,
+        add_eos: add_eos,
+    }
+}
+
+priv fn tok_find_token_id(tok: LlmTokenizer, s: str) -> i64 {
+    let i: u64 = 0
+    while i < tok.tokens.len() {
+        if tok.tokens[i] == s { return i.to_i64() }
+        i = i + 1
+    }
+    -1
+}
+
+priv fn tok_find_merge_rank(tok: LlmTokenizer, pair: str) -> i64 {
+    let i: u64 = 0
+    while i < tok.merges.len() {
+        if tok.merges[i] == pair { return i.to_i64() }
+        i = i + 1
+    }
+    -1
+}
+
+priv fn str_concat(a: str, b: str) -> str {
+    let ab = std.bytes.of_str(a)
+    let bb = std.bytes.of_str(b)
+    let out = std.bytes.Bytes.with_capacity(ab.len() + bb.len())
+    let i: u64 = 0
+    while i < ab.len() { out.push_byte(ab[i]); i = i + 1 }
+    let j: u64 = 0
+    while j < bb.len() { out.push_byte(bb[j]); j = j + 1 }
+    out.into_str_lossy()
+}
+
+priv fn str_from_bytes(bytes: [u8], start: u64, len: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(len)
+    let i: u64 = 0
+    while i < len {
+        out.push_byte(bytes[start + i])
+        i = i + 1
+    }
+    out.into_str_lossy()
+}
+
+priv fn is_sentencepiece_vocab(tok: LlmTokenizer) -> bool {
+    // Heuristic: vocab contains ▁ prefix tokens or scores are present (SPM unigram).
+    if tok.scores.len() > 0 && tok.scores.len() == tok.tokens.len() { return true }
+    let i: u64 = 0
+    while i < tok.tokens.len() && i < 200 {
+        let t = tok.tokens[i].clone()
+        let tb = std.bytes.of_str(t)
+        if tb.len() >= 3 && tb[0] == 226 && tb[1] == 150 && tb[2] == 129 { return true } // '▁'
+        i = i + 1
+    }
+    false
+}
+
+priv fn sp_normalize(prompt: str, sp: bool) -> std.bytes.Bytes {
+    let src = std.bytes.of_str(prompt)
+    let out = std.bytes.Bytes.with_capacity(src.len() + 4)
+    if sp {
+        // prepend ▁
+        out.push_byte(226); out.push_byte(150); out.push_byte(129)
+        let i: u64 = 0
+        while i < src.len() {
+            let b = src[i]
+            if b == 32 {
+                out.push_byte(226); out.push_byte(150); out.push_byte(129)
+            } else {
+                out.push_byte(b)
+            }
+            i = i + 1
+        }
+    } else {
+        let i: u64 = 0
+        while i < src.len() { out.push_byte(src[i]); i = i + 1 }
+    }
+    out
+}
+
+priv fn hex_val(b: u8) -> i32 {
+    if b >= 48 && b <= 57 { return (b - 48).to_i32() }
+    if b >= 65 && b <= 70 { return (b - 55).to_i32() }
+    if b >= 97 && b <= 102 { return (b - 87).to_i32() }
+    -1
+}
+
+priv fn token_to_bytes(piece: str) -> std.bytes.Bytes {
+    let pb = std.bytes.of_str(piece)
+    let out = std.bytes.Bytes.with_capacity(pb.len())
+    // Handle <0xNN> byte tokens.
+    if pb.len() == 6 && pb[0] == 60 && pb[1] == 48 && pb[2] == 120 && pb[5] == 62 {
+        let h1 = hex_val(pb[3])
+        let h2 = hex_val(pb[4])
+        if h1 >= 0 && h2 >= 0 {
+            out.push_byte(((h1 * 16 + h2) & 255).to_u8())
+            return out
+        }
+    }
+    // Replace ▁ (E2 96 81) with space.
+    let i: u64 = 0
+    while i < pb.len() {
+        if i + 2 < pb.len() && pb[i] == 226 && pb[i + 1] == 150 && pb[i + 2] == 129 {
+            out.push_byte(32)
+            i = i + 3
+        } else {
+            out.push_byte(pb[i])
+            i = i + 1
+        }
+    }
+    out
+}
+
+/// Encode prompt to token IDs using GGUF BPE merges when available.
+/// Falls back to greedy longest-match, then byte tokens. Applies add_bos/add_eos when configured.
+pub fn llm_tokenize(tok: LlmTokenizer, prompt: str) -> Vec<u32> {
+    let out: Vec<u32> = Vec.new<u32>()
+    if tok.tokens.len() == 0 {
+        let b = std.bytes.of_str(prompt)
+        let i: u64 = 0
+        while i < b.len() { out.push(b[i].to_u32()); i = i + 1 }
+        return out
+    }
+
+    let sp = is_sentencepiece_vocab(tok)
+    let b = sp_normalize(prompt, sp)
+    let symbols: Vec<str> = Vec.new<str>()
+
+    if tok.merges.len() > 0 {
+        // BPE (GPT2-style): initial split by bytes
+        let i: u64 = 0
+        while i < b.len() { symbols.push(str_from_bytes(b.view_of(), i, 1)); i = i + 1 }
+        if symbols.len() == 0 { return out }
+        loop {
+            let best_rank: i64 = -1
+            let best_pos: i64 = -1
+            let si: u64 = 0
+            while si + 1 < symbols.len() {
+                let pair = str_concat(str_concat(symbols[si], " "), symbols[si + 1])
+                let rank = tok_find_merge_rank(tok, pair)
+                if rank >= 0 {
+                    if best_rank < 0 || rank < best_rank {
+                        best_rank = rank
+                        best_pos = si.to_i64()
+                    }
+                }
+                si = si + 1
+            }
+            if best_pos < 0 { break }
+            let p = best_pos.to_u64()
+            let merged = str_concat(symbols[p], symbols[p + 1])
+            let new_syms: Vec<str> = Vec.new<str>()
+            let k: u64 = 0
+            while k < symbols.len() {
+                if k == p { new_syms.push(merged.clone()); k = k + 2 }
+                else { new_syms.push(symbols[k].clone()); k = k + 1 }
+            }
+            symbols = new_syms
+            if symbols.len() <= 1 { break }
+        }
+    } else {
+        // Greedy longest-match (works for SPM-style vocabs after ▁ normalization).
+        let pos: u64 = 0
+        while pos < b.len() {
+            let best_len: u64 = 0
+            let best_id: i64 = -1
+            // try lengths from long to short (cap at 32 bytes)
+            let try_len: u64 = 32
+            while try_len > 0 {
+                if pos + try_len <= b.len() {
+                    let cand = str_from_bytes(b.view_of(), pos, try_len)
+                    let id = tok_find_token_id(tok, cand)
+                    if id >= 0 {
+                        best_len = try_len
+                        best_id = id
+                        break
+                    }
+                }
+                try_len = try_len - 1
+            }
+            if best_id >= 0 {
+                out.push(best_id.to_u32())
+                pos = pos + best_len
+            } else {
+                // byte fallback: try <0xNN> token
+                let bv = b.view_of()
+                let byte_val = bv[pos]
+                let hx = "0123456789ABCDEF"
+                let hxb = std.bytes.of_str(hx)
+                let hxbv = hxb.view_of()
+                let tokname = std.bytes.Bytes.with_capacity(6)
+                tokname.push_byte(60); tokname.push_byte(48); tokname.push_byte(120)
+                tokname.push_byte(hxb[((byte_val >> 4) & 15).to_u64()])
+                tokname.push_byte(hxb[(byte_val & 15).to_u64()])
+                tokname.push_byte(62)
+                let id2 = tok_find_token_id(tok, tokname.into_str_lossy())
+                if id2 >= 0 { out.push(id2.to_u32()) }
+                else { out.push(byte_val.to_u32()) }
+                pos = pos + 1
+            }
+        }
+        // symbols path not used in this branch; out already filled
+        let final_out: Vec<u32> = Vec.new<u32>()
+        if tok.add_bos { final_out.push(tok.bos) }
+        let oi: u64 = 0
+        while oi < out.len() { final_out.push(out[oi]); oi = oi + 1 }
+        if tok.add_eos { final_out.push(tok.eos) }
+        return final_out
+    }
+
+    // Map symbols to ids (BPE branch)
+    let si2: u64 = 0
+    while si2 < symbols.len() {
+        let id = tok_find_token_id(tok, symbols[si2].clone())
+        if id >= 0 {
+            out.push(id.to_u32())
+        } else {
+            let sb = std.bytes.of_str(symbols[si2].clone())
+            let bi: u64 = 0
+            while bi < sb.len() { out.push(sb[bi].to_u32()); bi = bi + 1 }
+        }
+        si2 = si2 + 1
+    }
+    let final_out: Vec<u32> = Vec.new<u32>()
+    if tok.add_bos { final_out.push(tok.bos) }
+    let oi: u64 = 0
+    while oi < out.len() { final_out.push(out[oi]); oi = oi + 1 }
+    if tok.add_eos { final_out.push(tok.eos) }
+    final_out
+}
+
+/// Decode token IDs to text using GGUF vocab when available.
+pub fn llm_detokenize(tok: LlmTokenizer, tokens: [u32]) -> str {
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < tokens.len() {
+        let id = tokens[i].to_u64()
+        if id < tok.tokens.len() {
+            let piece = tok.tokens[id].clone()
+            let tb = token_to_bytes(piece)
+            let j: u64 = 0
+            let tbv = tb.view_of()
+            while j < tbv.len() { out.push_byte(tbv[j]); j = j + 1 }
+        } else if tokens[i] < 256 {
+            out.push_byte(tokens[i].to_u8())
+        }
+        i = i + 1
+    }
+    out.into_str_lossy()
+}
+
+/// Backward-compatible byte tokenizer.
+pub fn llm_tokenize_bytes(prompt: str) -> Vec<u32> {
+    let b = std.bytes.of_str(prompt)
+    let out: Vec<u32> = Vec.with_capacity<u32>(b.len())
+    let i: u64 = 0
+    while i < b.len() { out.push(b[i].to_u32()); i = i + 1 }
+    out
+}
+
+/// Backward-compatible byte detokenizer.
+pub fn llm_detokenize_bytes(tokens: [u32]) -> str {
+    let out = std.bytes.Bytes.with_capacity(tokens.len())
+    let i: u64 = 0
+    while i < tokens.len() {
+        let v = tokens[i]
+        if v < 256 { out.push_byte(v.to_u8()) }
+        i = i + 1
+    }
+    out.into_str_lossy()
+}
+
+/// Real N-token sequence prefill: full-sequence causal attention, per-token projections/FFN,
+/// all recorded into one command batch (single submit). Returns next position.
+pub fn llm_runner_prefill_sequence(dev: Device, mut reg: KernelRegistry, mut runner: GgufLlmRunner, tokens: [u32], start_pos: u32) -> u32 needs { VulkanFFI } fails { VkError } {
+    let n = tokens.len()
+    if n == 0 { return start_pos }
+    let seq = n.to_u32()
+    let cfg = runner.cfg
+
+    let x_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_embd).to_u64())?
+    let xb_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_embd).to_u64())?
+    let xb2_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_embd).to_u64())?
+    let q_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_head * cfg.head_dim).to_u64())?
+    let k_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_kv_head * cfg.head_dim).to_u64())?
+    let v_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_kv_head * cfg.head_dim).to_u64())?
+    let attn_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_head * cfg.head_dim).to_u64())?
+    let gate_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_intermediate).to_u64())?
+    let up_seq = alloc_f32_tensor(mut runner.pool, (seq * cfg.n_intermediate).to_u64())?
+
+    // Upload token ids.
+    let tbytes = std.bytes.Bytes.with_capacity(n * 4)
+    let ti: u64 = 0
+    while ti < n {
+        let tok = tokens[ti]
+        tbytes.push_byte((tok & 255).to_u8())
+        tbytes.push_byte(((tok >> 8) & 255).to_u8())
+        tbytes.push_byte(((tok >> 16) & 255).to_u8())
+        tbytes.push_byte(((tok >> 24) & 255).to_u8())
+        ti = ti + 1
+    }
+    let tok_shape: Vec<u64> = Vec.with_capacity<u64>(1)
+    tok_shape.push(n)
+    let tok_tensor = tensor_alloc(mut runner.pool, DType.U32, tok_shape.view_of())?
+    VulkanFFI.bv_memcpy_to_u64(tok_tensor.slice.mapped_ptr + tok_tensor.slice.offset, tbytes.view_of())
+    flush_mapped_range(tok_tensor.slice.device, tok_tensor.slice.memory, tok_tensor.slice.mem_flags, tok_tensor.slice.offset, n * 4, tok_tensor.slice.non_coherent_atom_size, tok_tensor.slice.allocation_size)?
+
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    let emb_i = runner_weight_index(runner.weights.view_of(), "token_embd.weight")?
+    let emb = tensor_view_1d_f32(runner.weights[emb_i].slice, runner.weights[emb_i].n_elems)
+    record_op_embedding_f32(dev, mut reg, mut batch, tok_tensor, emb, x_seq, seq, cfg.n_embd)?
+    batch_compute_barrier(batch)
+
+    let layer: u32 = 0
+    while layer < cfg.n_layer {
+        let pfx = "blk.${u32_to_dec(layer)}."
+        let attn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_norm.weight")?
+        let ffn_norm_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_norm.weight")?
+        let wq_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_q.weight")?
+        let wk_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_k.weight")?
+        let wv_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_v.weight")?
+        let wo_i = runner_weight_index(runner.weights.view_of(), "${pfx}attn_output.weight")?
+        let wgate_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_gate.weight")?
+        let wup_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_up.weight")?
+        let wdown_i = runner_weight_index(runner.weights.view_of(), "${pfx}ffn_down.weight")?
+
+        let attn_norm = tensor_view_1d_f32(runner.weights[attn_norm_i].slice, runner.weights[attn_norm_i].n_elems)
+        let ffn_norm = tensor_view_1d_f32(runner.weights[ffn_norm_i].slice, runner.weights[ffn_norm_i].n_elems)
+
+        record_op_rmsnorm_f32(dev, mut reg, mut batch, x_seq, attn_norm, xb_seq, seq, cfg.n_embd, cfg.rms_norm_eps)?
+        batch_compute_barrier(batch)
+
+        let t: u32 = 0
+        while t < seq {
+            let xb_t = tensor_slice_1d_f32(xb_seq, (t * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+            let q_t = tensor_slice_1d_f32(q_seq, (t * cfg.n_head * cfg.head_dim).to_u64(), (cfg.n_head * cfg.head_dim).to_u64())?
+            let k_t = tensor_slice_1d_f32(k_seq, (t * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
+            let v_t = tensor_slice_1d_f32(v_seq, (t * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wq_i], xb_t, q_t, cfg.n_head * cfg.head_dim, cfg.n_embd)?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wk_i], xb_t, k_t, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wv_i], xb_t, v_t, cfg.n_kv_head * cfg.head_dim, cfg.n_embd)?
+            t = t + 1
+        }
+        batch_compute_barrier(batch)
+
+        let q_pairs = (seq * cfg.n_head * cfg.head_dim) / 2
+        let k_pairs = (seq * cfg.n_kv_head * cfg.head_dim) / 2
+        record_op_rope_f32(dev, mut reg, mut batch, q_seq, q_pairs, cfg.head_dim / 2, cfg.head_dim / 2, start_pos, 0, cfg.rope_theta, 1.0)?
+        record_op_rope_f32(dev, mut reg, mut batch, k_seq, k_pairs, cfg.head_dim / 2, cfg.head_dim / 2, start_pos, 0, cfg.rope_theta, 1.0)?
+        batch_compute_barrier(batch)
+
+        let t2: u32 = 0
+        while t2 < seq {
+            let k_t = tensor_slice_1d_f32(k_seq, (t2 * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
+            let v_t = tensor_slice_1d_f32(v_seq, (t2 * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
+            record_op_kv_cache_update_f32(dev, mut reg, mut batch, k_t, v_t, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, start_pos + t2)?
+            t2 = t2 + 1
+        }
+        batch_compute_barrier(batch)
+
+        let scale = 1.0 / (cfg.head_dim.to_f32().sqrt())
+        record_op_attention_f32(dev, mut reg, mut batch, q_seq, k_seq, v_seq, attn_seq, seq, cfg.n_head, cfg.n_kv_head, cfg.head_dim, 1, scale)?
+        batch_compute_barrier(batch)
+
+        let t3: u32 = 0
+        while t3 < seq {
+            let attn_t = tensor_slice_1d_f32(attn_seq, (t3 * cfg.n_head * cfg.head_dim).to_u64(), (cfg.n_head * cfg.head_dim).to_u64())?
+            let xb2_t = tensor_slice_1d_f32(xb2_seq, (t3 * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+            let x_t = tensor_slice_1d_f32(x_seq, (t3 * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wo_i], attn_t, xb2_t, cfg.n_embd, cfg.n_embd)?
+            batch_compute_barrier(batch)
+            record_op_elementwise_binary_f32(dev, mut reg, mut batch, x_t, xb2_t, x_t, cfg.n_embd, 0, 0)?
+            batch_compute_barrier(batch)
+
+            let xb_t = tensor_slice_1d_f32(xb_seq, (t3 * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+            record_op_rmsnorm_f32(dev, mut reg, mut batch, x_t, ffn_norm, xb_t, 1, cfg.n_embd, cfg.rms_norm_eps)?
+            batch_compute_barrier(batch)
+            let gate_t = tensor_slice_1d_f32(gate_seq, (t3 * cfg.n_intermediate).to_u64(), cfg.n_intermediate.to_u64())?
+            let up_t = tensor_slice_1d_f32(up_seq, (t3 * cfg.n_intermediate).to_u64(), cfg.n_intermediate.to_u64())?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wgate_i], xb_t, gate_t, cfg.n_intermediate, cfg.n_embd)?
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wup_i], xb_t, up_t, cfg.n_intermediate, cfg.n_embd)?
+            batch_compute_barrier(batch)
+            record_op_swiglu_f32(dev, mut reg, mut batch, gate_t, up_t, gate_t, cfg.n_intermediate, 0)?
+            batch_compute_barrier(batch)
+            record_op_linear(dev, mut reg, mut batch, runner.weights[wdown_i], gate_t, xb2_t, cfg.n_embd, cfg.n_intermediate)?
+            batch_compute_barrier(batch)
+            record_op_elementwise_binary_f32(dev, mut reg, mut batch, x_t, xb2_t, x_t, cfg.n_embd, 0, 0)?
+            batch_compute_barrier(batch)
+            t3 = t3 + 1
+        }
+        layer = layer + 1
+    }
+
+    let last = seq - 1
+    let x_last = tensor_slice_1d_f32(x_seq, (last * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+    let xb_last = tensor_slice_1d_f32(xb_seq, (last * cfg.n_embd).to_u64(), cfg.n_embd.to_u64())?
+    let out_norm_i = runner_weight_index(runner.weights.view_of(), "output_norm.weight")?
+    let out_norm = tensor_view_1d_f32(runner.weights[out_norm_i].slice, runner.weights[out_norm_i].n_elems)
+    record_op_rmsnorm_f32(dev, mut reg, mut batch, x_last, out_norm, xb_last, 1, cfg.n_embd, cfg.rms_norm_eps)?
+    batch_compute_barrier(batch)
+    let lm_head_i = runner_weight_index(runner.weights.view_of(), "output.weight")?
+    record_op_linear(dev, mut reg, mut batch, runner.weights[lm_head_i], xb_last, runner.logits, cfg.vocab_size, cfg.n_embd)?
+
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    destroy_command_batch(move batch)
+    start_pos + seq
+}
+
+/// Prefill prompt tokens (one submission per token for correctness with shared token buffer).
+pub fn llm_runner_prefill_batched(dev: Device, mut reg: KernelRegistry, mut runner: GgufLlmRunner, tokens: [u32], start_pos: u32) -> u32 needs { VulkanFFI } fails { VkError } {
+    let pos = start_pos
+    let i: u64 = 0
+    while i < tokens.len() {
+        llm_runner_forward_token(dev, mut reg, mut runner, tokens[i], pos)?
+        pos = pos + 1
+        i = i + 1
+    }
+    pos
+}
+
+/// End-to-end GGUF model runner: load model, run prompt tokens, greedy-decode `max_new_tokens`, return generated text.
+pub fn run_gguf_text_generation(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> str needs { VulkanFFI, std.sys.Fs } fails { VkError } {
+    let runner = create_gguf_llm_runner(dev, gguf_path, 2048)?
+    let reg = create_kernel_registry(dev)?
+    defer destroy_kernel_registry(move reg)
+
+    let file = read_file_all(gguf_path)?
+    let model = parse_gguf_model(file.view_of())?
+    let tok = llm_tokenizer_from_gguf(model)
+
+    let prompt_tokens = llm_tokenize(tok, prompt)
+    let pos: u32 = 0
+    pos = llm_runner_prefill_batched(dev, mut reg, mut runner, prompt_tokens.view_of(), pos)?
+
+    let generated: Vec<u32> = Vec.new<u32>()
+    let step: u32 = 0
+    while step < max_new_tokens {
+        let next = llm_runner_greedy_sample(dev, mut reg, mut runner)?
+        if next == runner.cfg.eos_token { break }
+        generated.push(next)
+        llm_runner_forward_token(dev, mut reg, mut runner, next, pos)?
+        pos = pos + 1
+        step = step + 1
+    }
+    llm_detokenize(tok, generated.view_of())
+}

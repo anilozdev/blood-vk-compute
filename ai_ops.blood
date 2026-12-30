@@ -1,0 +1,2003 @@
+namespace blood_vk_compute
+
+priv fn ai_push_u32(mut b: std.bytes.Bytes, v: u32) {
+    b.push_byte((v & 255).to_u8())
+    b.push_byte(((v >> 8) & 255).to_u8())
+    b.push_byte(((v >> 16) & 255).to_u8())
+    b.push_byte(((v >> 24) & 255).to_u8())
+}
+
+priv fn ai_push_f32(mut b: std.bytes.Bytes, v: f32) {
+    ai_push_u32(mut b, v.to_bits())
+}
+
+/// Build 4-byte push constant buffer containing one `u32`.
+pub fn pc_u32_1(a: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(4)
+    ai_push_u32(mut b, a)
+    b
+}
+
+/// Build 8-byte push constant buffer containing two `u32` values.
+pub fn pc_u32_2(a: u32, c: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(8)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    b
+}
+
+/// Build 12-byte push constant buffer containing three `u32` values.
+pub fn pc_u32_3(a: u32, c: u32, d: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(12)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    ai_push_u32(mut b, d)
+    b
+}
+
+/// Build 16-byte push constant buffer containing four `u32` values.
+pub fn pc_u32_4(a: u32, c: u32, d: u32, e: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(16)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    ai_push_u32(mut b, d)
+    ai_push_u32(mut b, e)
+    b
+}
+
+/// Build 8-byte push constant buffer containing `(u32, f32)`.
+pub fn pc_u32_f32(a: u32, x: f32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(8)
+    ai_push_u32(mut b, a)
+    ai_push_f32(mut b, x)
+    b
+}
+
+/// Build 20-byte push constant buffer containing five `u32` values.
+pub fn pc_u32_5(a: u32, c: u32, d: u32, e: u32, f: u32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(20)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    ai_push_u32(mut b, d)
+    ai_push_u32(mut b, e)
+    ai_push_u32(mut b, f)
+    b
+}
+
+/// Build 12-byte push constant buffer containing `(u32, u32, f32)`.
+pub fn pc_u32_2_f32(a: u32, c: u32, x: f32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(12)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    ai_push_f32(mut b, x)
+    b
+}
+
+/// Build 16-byte push constant buffer containing `(u32, u32, f32, f32)`.
+pub fn pc_u32_2_f32_2(a: u32, c: u32, x: f32, y: f32) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(16)
+    ai_push_u32(mut b, a)
+    ai_push_u32(mut b, c)
+    ai_push_f32(mut b, x)
+    ai_push_f32(mut b, y)
+    b
+}
+
+priv fn abs_f32(x: f32) -> f32 {
+    if x < 0.0 { 0.0 - x } else { x }
+}
+
+priv fn round_to_i32(x: f32) -> i32 {
+    if x >= 0.0 { (x + 0.5).to_i32() } else { (x - 0.5).to_i32() }
+}
+
+// --- Pure quantization packers (VM-testable) ---
+
+/// Packed `Q8_0` weights (32 `int8` values per 8 `u32` words + 1 `f32` scale per block).
+pub struct QuantizedQ8_0 {
+    pub words: Vec<u32>
+    pub scales: Vec<f32>
+    pub rows: u32
+    pub blocks_per_row: u32
+}
+
+/// Quantize a row-major `[rows, cols]` `f32` matrix into `Q8_0` blocks (`cols` must be a multiple of 32).
+pub fn quantize_q8_0(weights: [f32], rows: u32, cols: u32) -> QuantizedQ8_0 fails { VkError } {
+    if rows == 0 || cols == 0 || (cols % 32) != 0 || weights.len() != (rows * cols).to_u64() {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let bpr = cols / 32
+    let total_blocks = (rows * bpr).to_u64()
+    let words: Vec<u32> = Vec.with_capacity<u32>(total_blocks * 8)
+    let scales: Vec<f32> = Vec.with_capacity<f32>(total_blocks)
+
+    let bi: u64 = 0
+    while bi < total_blocks {
+        let base = bi * 32
+        let amax: f32 = 0.0
+        let k: u64 = 0
+        while k < 32 {
+            let av = abs_f32(weights[base + k])
+            if av > amax { amax = av }
+            k = k + 1
+        }
+        let scale: f32 = if amax > 0.0 { amax / 127.0 } else { 0.0 }
+        let inv_scale: f32 = if amax > 0.0 { 127.0 / amax } else { 0.0 }
+        scales.push(scale)
+
+        let wi: u64 = 0
+        while wi < 8 {
+            let w: u32 = 0
+            let byte_i: u64 = 0
+            while byte_i < 4 {
+                let q = round_to_i32(weights[base + wi * 4 + byte_i] * inv_scale)
+                let qc = if q < -127 { -127 } else if q > 127 { 127 } else { q }
+                let qb = (qc & 255).to_u32()
+                w = w | (qb << (byte_i * 8).to_u32())
+                byte_i = byte_i + 1
+            }
+            words.push(w)
+            wi = wi + 1
+        }
+        bi = bi + 1
+    }
+    QuantizedQ8_0 { words: words, scales: scales, rows: rows, blocks_per_row: bpr }
+}
+
+/// Packed `Q4_0` weights (32 signed 4-bit weights per 4 `u32` words + 1 `f32` scale per block).
+pub struct QuantizedQ4_0 {
+    pub words: Vec<u32>
+    pub scales: Vec<f32>
+    pub rows: u32
+    pub blocks_per_row: u32
+}
+
+/// Quantize a row-major `[rows, cols]` `f32` matrix into `Q4_0` blocks (`cols` must be a multiple of 32).
+pub fn quantize_q4_0(weights: [f32], rows: u32, cols: u32) -> QuantizedQ4_0 fails { VkError } {
+    if rows == 0 || cols == 0 || (cols % 32) != 0 || weights.len() != (rows * cols).to_u64() {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let bpr = cols / 32
+    let total_blocks = (rows * bpr).to_u64()
+    let words: Vec<u32> = Vec.with_capacity<u32>(total_blocks * 4)
+    let scales: Vec<f32> = Vec.with_capacity<f32>(total_blocks)
+
+    let bi: u64 = 0
+    while bi < total_blocks {
+        let base = bi * 32
+        let amax: f32 = 0.0
+        let k: u64 = 0
+        while k < 32 {
+            let av = abs_f32(weights[base + k])
+            if av > amax { amax = av }
+            k = k + 1
+        }
+        let scale: f32 = if amax > 0.0 { amax / 7.0 } else { 0.0 }
+        let inv_scale: f32 = if amax > 0.0 { 7.0 / amax } else { 0.0 }
+        scales.push(scale)
+
+        let wi: u64 = 0
+        while wi < 4 {
+            let w: u32 = 0
+            let nib: u64 = 0
+            while nib < 8 {
+                let q = round_to_i32(weights[base + wi * 8 + nib] * inv_scale)
+                let qc = if q < -8 { -8 } else if q > 7 { 7 } else { q }
+                let qu = (qc + 8).to_u32() & 15
+                w = w | (qu << (nib * 4).to_u32())
+                nib = nib + 1
+            }
+            words.push(w)
+            wi = wi + 1
+        }
+        bi = bi + 1
+    }
+    QuantizedQ4_0 { words: words, scales: scales, rows: rows, blocks_per_row: bpr }
+}
+
+/// Packed ternary `BitNet b1.58` weights (16 `{-1,0,+1}` weights per `u32` word, 1 `f32` scale per row).
+pub struct QuantizedBitNetI2 {
+    pub words: Vec<u32>
+    pub row_scales: Vec<f32>
+    pub rows: u32
+    pub cols: u32
+    pub words_per_row: u32
+}
+
+/// Quantize a row-major `[rows, cols]` `f32` matrix into ternary `BitNet b1.58` 2-bit encoding
+/// (`0 -> 0`, `1 -> +1`, `2 -> -1`).
+pub fn quantize_bitnet_b158(weights: [f32], rows: u32, cols: u32) -> QuantizedBitNetI2 fails { VkError } {
+    if rows == 0 || cols == 0 || weights.len() != (rows * cols).to_u64() {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let wpr = (cols + 15) / 16
+    let words: Vec<u32> = Vec.with_capacity<u32>((rows * wpr).to_u64())
+    let row_scales: Vec<f32> = Vec.with_capacity<f32>(rows.to_u64())
+
+    let r: u32 = 0
+    while r < rows {
+        let base = (r * cols).to_u64()
+        let abs_sum: f32 = 0.0
+        let c: u32 = 0
+        while c < cols {
+            abs_sum = abs_sum + abs_f32(weights[base + c.to_u64()])
+            c = c + 1
+        }
+        let gamma = abs_sum / cols.to_f32()
+        row_scales.push(gamma)
+
+        let wi: u32 = 0
+        while wi < wpr {
+            let w: u32 = 0
+            let k: u32 = 0
+            while k < 16 {
+                let col = wi * 16 + k
+                if col < cols {
+                    let v = weights[base + col.to_u64()]
+                    let code: u32 = if gamma > 0.0 {
+                        let norm = v / gamma
+                        if norm >= 0.5 { 1 } else if norm <= -0.5 { 2 } else { 0 }
+                    } else { 0 }
+                    w = w | (code << (k * 2))
+                }
+                k = k + 1
+            }
+            words.push(w)
+            wi = wi + 1
+        }
+        r = r + 1
+    }
+    QuantizedBitNetI2 {
+        words: words,
+        row_scales: row_scales,
+        rows: rows,
+        cols: cols,
+        words_per_row: wpr,
+    }
+}
+
+/// Dispatch `f16 * f16 -> f32` GEMM using `VK_KHR_cooperative_matrix` when supported on `dev`
+/// and dimensions are multiples of 16, falling back automatically to the portable `f16` kernel.
+pub fn op_matmul_f16_f32(
+    ctx: Context,
+    dev: Device,
+    mut batch: CommandBatch,
+    a_f16: Buffer,
+    b_f16: Buffer,
+    c_f32: Buffer,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> bool needs { VulkanFFI } fails { VkError } {
+    let shapes = enumerate_cooperative_matrix_shapes(ctx, dev.info.index)?
+    let use_coop = dev.coop_mat_enabled
+        && supports_coopmat_f16_f32_16x16x16(shapes.view_of())
+        && (m % 16) == 0
+        && (n % 16) == 0
+        && (k % 16) == 0
+
+    let spirv = if use_coop {
+        kernel_matmul_coopmat_f16_f32_spirv()
+    } else {
+        kernel_matmul_f16_f32_fallback_spirv()
+    }
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 12)?
+    defer destroy_pipeline(move pipe)
+    try_pipeline_bind_buffer(pipe, 0, a_f16)?
+    try_pipeline_bind_buffer(pipe, 1, b_f16)?
+    try_pipeline_bind_buffer(pipe, 2, c_f32)?
+    let push = pc_u32_3(m, n, k)
+    let gx = (n + 15) / 16
+    let gy = (m + 15) / 16
+    dispatch_with_push_constants(dev, pipe, batch, gx, gy, 1, push.view_of())?
+    use_coop
+}
+
+// --- GGUF-native raw block packers & dequantizers (exact ggml byte layout) (P12) ---
+
+priv fn ai_push_u16_le(mut b: std.bytes.Bytes, v: u16) {
+    b.push_byte((v & 255).to_u8())
+    b.push_byte(((v >> 8) & 255).to_u8())
+}
+
+/// Pack `[rows, cols]` `f32` into GGUF-exact `block_q8_0` bytes (34 bytes per 32 elems: `f16 d + int8 qs[32]`).
+pub fn quantize_gguf_q8_0(weights: [f32], rows: u32, cols: u32) -> std.bytes.Bytes fails { VkError } {
+    if rows == 0 || cols == 0 || (cols % 32) != 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let total = checked_mul_u64(rows.to_u64(), cols.to_u64())?
+    if weights.len() != total {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let blocks = total / 32
+    let out = std.bytes.Bytes.with_capacity(align_up(blocks * 34, 4))
+    let bi: u64 = 0
+    while bi < blocks {
+        let base = bi * 32
+        let amax: f32 = 0.0
+        let k: u64 = 0
+        while k < 32 {
+            let av = abs_f32(weights[base + k])
+            if av > amax { amax = av }
+            k = k + 1
+        }
+        let d: f32 = if amax > 0.0 { amax / 127.0 } else { 0.0 }
+        let inv: f32 = if amax > 0.0 { 127.0 / amax } else { 0.0 }
+        ai_push_u16_le(mut out, f32_to_f16_bits(d))
+        let j: u64 = 0
+        while j < 32 {
+            let q = round_to_i32(weights[base + j] * inv)
+            let qc = if q < -127 { -127 } else if q > 127 { 127 } else { q }
+            out.push_byte((qc & 255).to_u8())
+            j = j + 1
+        }
+        bi = bi + 1
+    }
+    // Pad to 4-byte multiple for uint32 SSBO access.
+    while (out.len() % 4) != 0 { out.push_byte(0) }
+    out
+}
+
+/// Dequantize GGUF-exact `block_q8_0` bytes back to `f32`.
+pub fn dequantize_gguf_q8_0(raw: [u8], num_blocks: u64) -> Vec<f32> fails { VkError } {
+    if raw.len() < num_blocks * 34 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let out: Vec<f32> = Vec.with_capacity<f32>(num_blocks * 32)
+    let bi: u64 = 0
+    while bi < num_blocks {
+        let off = bi * 34
+        let h = raw[off].to_u16() | (raw[off + 1].to_u16() << 8)
+        let d = f16_bits_to_f32(h)
+        let j: u64 = 0
+        while j < 32 {
+            let ub = raw[off + 2 + j].to_i32()
+            let q = if ub >= 128 { ub - 256 } else { ub }
+            out.push(q.to_f32() * d)
+            j = j + 1
+        }
+        bi = bi + 1
+    }
+    out
+}
+
+/// Pack `[rows, cols]` `f32` into GGUF-exact `block_q4_0` bytes (18 bytes per 32 elems: `f16 d + 16B nibbles`).
+pub fn quantize_gguf_q4_0(weights: [f32], rows: u32, cols: u32) -> std.bytes.Bytes fails { VkError } {
+    if rows == 0 || cols == 0 || (cols % 32) != 0 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let total = checked_mul_u64(rows.to_u64(), cols.to_u64())?
+    if weights.len() != total {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let blocks = total / 32
+    let out = std.bytes.Bytes.with_capacity(align_up(blocks * 18, 4))
+    let bi: u64 = 0
+    while bi < blocks {
+        let base = bi * 32
+        let amax: f32 = 0.0
+        let k: u64 = 0
+        while k < 32 {
+            let av = abs_f32(weights[base + k])
+            if av > amax { amax = av }
+            k = k + 1
+        }
+        let d: f32 = if amax > 0.0 { amax / 7.0 } else { 0.0 }
+        let inv: f32 = if amax > 0.0 { 7.0 / amax } else { 0.0 }
+        ai_push_u16_le(mut out, f32_to_f16_bits(d))
+        let j: u64 = 0
+        while j < 16 {
+            let q0 = round_to_i32(weights[base + j] * inv)
+            let q1 = round_to_i32(weights[base + j + 16] * inv)
+            let c0 = (if q0 < -8 { -8 } else if q0 > 7 { 7 } else { q0 }) + 8
+            let c1 = (if q1 < -8 { -8 } else if q1 > 7 { 7 } else { q1 }) + 8
+            let packed = ((c0 & 15) | ((c1 & 15) << 4)).to_u8()
+            out.push_byte(packed)
+            j = j + 1
+        }
+        bi = bi + 1
+    }
+    while (out.len() % 4) != 0 { out.push_byte(0) }
+    out
+}
+
+/// Dequantize GGUF-exact `block_q4_0` bytes back to `f32`.
+pub fn dequantize_gguf_q4_0(raw: [u8], num_blocks: u64) -> Vec<f32> fails { VkError } {
+    if raw.len() < num_blocks * 18 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let out: Vec<f32> = Vec.with_capacity<f32>(num_blocks * 32)
+    let bi: u64 = 0
+    while bi < num_blocks {
+        let off = bi * 18
+        let h = raw[off].to_u16() | (raw[off + 1].to_u16() << 8)
+        let d = f16_bits_to_f32(h)
+        let j: u64 = 0
+        while j < 16 {
+            let p = raw[off + 2 + j].to_i32()
+            out.push(((p & 15) - 8).to_f32() * d)
+            j = j + 1
+        }
+        let j2: u64 = 0
+        while j2 < 16 {
+            let p = raw[off + 2 + j2].to_i32()
+            out.push((((p >> 4) & 15) - 8).to_f32() * d)
+            j2 = j2 + 1
+        }
+        bi = bi + 1
+    }
+    out
+}
+
+// --- High-level KernelRegistry-backed op_* dispatchers (P14) ---
+
+/// Cached `f16 * f16 -> f32` GEMM using `KernelRegistry` (zero per-call pipeline compilation).
+pub fn op_matmul_f16_f32_cached(
+    ctx: Context,
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a_f16: Buffer,
+    b_f16: Buffer,
+    c_f32: Buffer,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> bool needs { VulkanFFI } fails { VkError } {
+    let shapes = enumerate_cooperative_matrix_shapes(ctx, dev.info.index)?
+    let use_coop = dev.coop_mat_enabled
+        && supports_coopmat_f16_f32_16x16x16(shapes.view_of())
+        && (m % 16) == 0
+        && (n % 16) == 0
+        && (k % 16) == 0
+    let key = if use_coop { "matmul_coopmat_f16_f32" } else { "matmul_f16_f32_fallback" }
+    let spirv = if use_coop { kernel_matmul_coopmat_f16_f32_spirv() } else { kernel_matmul_f16_f32_fallback_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a_f16)?
+    try_pipeline_bind_buffer(pipe, 1, b_f16)?
+    try_pipeline_bind_buffer(pipe, 2, c_f32)?
+    let push = pc_u32_3(m, n, k)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 15) / 16, (m + 15) / 16, 1, push.view_of())?
+    use_coop
+}
+
+/// Dispatch elementwise binary op (`0:add, 1:sub, 2:mul, 3:div, 4:max, 5:min`).
+pub fn op_elementwise_binary_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Buffer,
+    b: Buffer,
+    out: Buffer,
+    n: u32,
+    op_code: u32,
+    b_mod: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    if n == 0 { return () }
+    let spirv = kernel_elementwise_binary_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "elementwise_binary_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a)?
+    try_pipeline_bind_buffer(pipe, 1, b)?
+    try_pipeline_bind_buffer(pipe, 2, out)?
+    let push = pc_u32_3(n, op_code, b_mod)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch elementwise unary op (`0:exp..9:clamp`).
+pub fn op_elementwise_unary_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Buffer,
+    out: Buffer,
+    n: u32,
+    op_code: u32,
+    p0: f32,
+    p1: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    if n == 0 { return () }
+    let spirv = kernel_elementwise_unary_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "elementwise_unary_f32", spirv.view_of(), 2, 16)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a)?
+    try_pipeline_bind_buffer(pipe, 1, out)?
+    let push = pc_u32_2_f32_2(n, op_code, p0, p1)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch bank-conflict-free tiled `f32` `MatMul` using `KernelRegistry`.
+pub fn op_matmul_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Buffer,
+    b: Buffer,
+    c: Buffer,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_matmul_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "matmul_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a)?
+    try_pipeline_bind_buffer(pipe, 1, b)?
+    try_pipeline_bind_buffer(pipe, 2, c)?
+    let push = pc_u32_3(m, n, k)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 15) / 16, (m + 15) / 16, 1, push.view_of())?
+}
+
+/// Dispatch fused `ResidualAdd + RMSNorm` using `KernelRegistry`.
+pub fn op_add_rmsnorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    residual: Buffer,
+    weight: Buffer,
+    hidden_out: Buffer,
+    norm_out: Buffer,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_add_rmsnorm_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "add_rmsnorm_f32", spirv.view_of(), 5, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, residual)?
+    try_pipeline_bind_buffer(pipe, 2, weight)?
+    try_pipeline_bind_buffer(pipe, 3, hidden_out)?
+    try_pipeline_bind_buffer(pipe, 4, norm_out)?
+    let push = pc_u32_f32(cols, eps)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch multi-token `RoPE` (`mode 0`: interleaved LLaMA, `mode 1`: half-split NeoX).
+pub fn op_rope_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    qk: Buffer,
+    num_pairs: u32,
+    half_dim: u32,
+    pairs_per_token: u32,
+    pos_offset: u32,
+    mode: u32,
+    theta_base: f32,
+    freq_scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_rope_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "rope_f32", spirv.view_of(), 1, 28)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, qk)?
+    let push = std.bytes.Bytes.with_capacity(28)
+    ai_push_u32(mut push, num_pairs)
+    ai_push_u32(mut push, half_dim)
+    ai_push_u32(mut push, pairs_per_token)
+    ai_push_u32(mut push, pos_offset)
+    ai_push_u32(mut push, mode)
+    ai_push_f32(mut push, theta_base)
+    ai_push_f32(mut push, freq_scale)
+    dispatch_with_push_constants(dev, pipe, batch, (num_pairs + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch online-softmax FlashAttention-2 style MHA/GQA (`head_dim <= 256`).
+pub fn op_attention_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    q: Buffer,
+    k: Buffer,
+    v: Buffer,
+    out: Buffer,
+    seq_len: u32,
+    num_q_heads: u32,
+    num_kv_heads: u32,
+    head_dim: u32,
+    causal: u32,
+    scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_attention_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "attention_f32", spirv.view_of(), 4, 24)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, q)?
+    try_pipeline_bind_buffer(pipe, 1, k)?
+    try_pipeline_bind_buffer(pipe, 2, v)?
+    try_pipeline_bind_buffer(pipe, 3, out)?
+    let push = std.bytes.Bytes.with_capacity(24)
+    ai_push_u32(mut push, seq_len)
+    ai_push_u32(mut push, num_q_heads)
+    ai_push_u32(mut push, num_kv_heads)
+    ai_push_u32(mut push, head_dim)
+    ai_push_u32(mut push, causal)
+    ai_push_f32(mut push, scale)
+    let total = seq_len * num_q_heads
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch `AdamW` fused optimizer step using `KernelRegistry`.
+pub fn op_adamw_step_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    param: Buffer,
+    grad: Buffer,
+    m: Buffer,
+    v: Buffer,
+    n: u32,
+    lr: f32,
+    beta1: f32,
+    beta2: f32,
+    eps: f32,
+    weight_decay: f32,
+    bc1_inv: f32,
+    bc2_inv: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_adamw_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "adamw_f32", spirv.view_of(), 4, 32)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, param)?
+    try_pipeline_bind_buffer(pipe, 1, grad)?
+    try_pipeline_bind_buffer(pipe, 2, m)?
+    try_pipeline_bind_buffer(pipe, 3, v)?
+    let push = std.bytes.Bytes.with_capacity(32)
+    ai_push_u32(mut push, n)
+    ai_push_f32(mut push, lr)
+    ai_push_f32(mut push, beta1)
+    ai_push_f32(mut push, beta2)
+    ai_push_f32(mut push, eps)
+    ai_push_f32(mut push, weight_decay)
+    ai_push_f32(mut push, bc1_inv)
+    ai_push_f32(mut push, bc2_inv)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch row-wise `RMSNorm` (auto-selects subgroup kernel when supported).
+pub fn op_rmsnorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    w: Buffer,
+    out: Buffer,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let use_sg = dev.info.subgroup_size > 0
+    let key = if use_sg { "rmsnorm_subgroup_f32" } else { "rmsnorm_f32" }
+    let spirv = if use_sg { kernel_rmsnorm_subgroup_f32_spirv() } else { kernel_rmsnorm_f32_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, w)?
+    try_pipeline_bind_buffer(pipe, 2, out)?
+    let push = pc_u32_f32(cols, eps)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch row-wise `Softmax` (auto-selects subgroup kernel when supported).
+pub fn op_softmax_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    out: Buffer,
+    rows: u32,
+    cols: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let use_sg = dev.info.subgroup_size > 0
+    let key = if use_sg { "softmax_subgroup_f32" } else { "softmax_f32" }
+    let spirv = if use_sg { kernel_softmax_subgroup_f32_spirv() } else { kernel_softmax_f32_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 2, 4)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, out)?
+    let push = pc_u32_1(cols)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch `LayerNorm` with gamma and beta.
+pub fn op_layernorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    gamma: Buffer,
+    beta: Buffer,
+    out: Buffer,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_layernorm_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "layernorm_f32", spirv.view_of(), 4, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, gamma)?
+    try_pipeline_bind_buffer(pipe, 2, beta)?
+    try_pipeline_bind_buffer(pipe, 3, out)?
+    let push = pc_u32_f32(cols, eps)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch fused `SwiGLU / SiLU / GeLU` (`mode 0: SwiGLU, 1: SiLU, 2: GeLU`).
+pub fn op_swiglu_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    gate: Buffer,
+    up: Buffer,
+    out: Buffer,
+    n: u32,
+    mode: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_swiglu_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "swiglu_f32", spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, gate)?
+    try_pipeline_bind_buffer(pipe, 1, up)?
+    try_pipeline_bind_buffer(pipe, 2, out)?
+    let push = pc_u32_2(n, mode)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch token embedding table lookup.
+pub fn op_embedding_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    tokens: Buffer,
+    table: Buffer,
+    out: Buffer,
+    seq_len: u32,
+    dim: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_embedding_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "embedding_f32", spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, tokens)?
+    try_pipeline_bind_buffer(pipe, 1, table)?
+    try_pipeline_bind_buffer(pipe, 2, out)?
+    let push = pc_u32_2(seq_len, dim)
+    let total = seq_len * dim
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch tiled 3D batched `MatMul` (`C[B,M,N] = A[B,M,K] * B[B,K,N]`).
+pub fn op_batched_matmul_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Buffer,
+    b: Buffer,
+    c: Buffer,
+    batch_size: u32,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_batched_matmul_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "batched_matmul_f32", spirv.view_of(), 3, 16)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a)?
+    try_pipeline_bind_buffer(pipe, 1, b)?
+    try_pipeline_bind_buffer(pipe, 2, c)?
+    let push = pc_u32_4(batch_size, m, n, k)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 15) / 16, (m + 15) / 16, batch_size, push.view_of())?
+}
+
+/// Dispatch `ArgMax` greedy token selection.
+pub fn op_argmax_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    logits: Buffer,
+    out_idx: Buffer,
+    n: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_argmax_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "argmax_f32", spirv.view_of(), 2, 4)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, logits)?
+    try_pipeline_bind_buffer(pipe, 1, out_idx)?
+    let push = pc_u32_1(n)
+    dispatch_with_push_constants(dev, pipe, batch, 1, 1, 1, push.view_of())?
+}
+
+/// Dispatch GGUF-native `block_q8_0` batched GEMM (`M >= 1`).
+pub fn op_gemm_gguf_q8_0(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    weights: Buffer,
+    x: Buffer,
+    y: Buffer,
+    m: u32,
+    n: u32,
+    blocks_per_row: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_gemm_q8_0_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "gemm_q8_0", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, weights)?
+    try_pipeline_bind_buffer(pipe, 1, x)?
+    try_pipeline_bind_buffer(pipe, 2, y)?
+    let push = pc_u32_3(m, n, blocks_per_row)
+    let total = m * n
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch GGUF-native `block_q4_0` batched GEMM (`M >= 1`).
+pub fn op_gemm_gguf_q4_0(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    weights: Buffer,
+    x: Buffer,
+    y: Buffer,
+    m: u32,
+    n: u32,
+    blocks_per_row: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_gemm_q4_0_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "gemm_q4_0", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, weights)?
+    try_pipeline_bind_buffer(pipe, 1, x)?
+    try_pipeline_bind_buffer(pipe, 2, y)?
+    let push = pc_u32_3(m, n, blocks_per_row)
+    let total = m * n
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+// --- Remaining high-level op_* dispatchers (P12/P14) ---
+
+/// Dispatch multi-stage global `reduce_sum` across arbitrary `n` elements (returns exact scalar sum).
+pub fn op_reduce_sum_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    src: Buffer,
+    n: u32,
+) -> f32 needs { VulkanFFI } fails { VkError } {
+    if n == 0 { return 0.0 }
+    let use_sg = dev.info.subgroup_size > 0
+    let key = if use_sg { "reduce_sum_subgroup_f32" } else { "reduce_sum_f32" }
+    let spirv = if use_sg { kernel_reduce_sum_subgroup_f32_spirv() } else { kernel_reduce_sum_f32_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 2, 4)?
+    let pipe = reg.pipelines[pidx]
+
+    let groups = (n + 63) / 64
+    let scratch = create_storage_buffer(dev, groups.to_u64() * 4, BufferKind.HostVisible)?
+    defer destroy_buffer(move scratch)
+    try_pipeline_bind_buffer(pipe, 0, src)?
+    try_pipeline_bind_buffer(pipe, 1, scratch)?
+    let push = pc_u32_1(n)
+    dispatch_with_push_constants(dev, pipe, batch, groups, 1, 1, push.view_of())?
+
+    let partials: Vec<f32> = Vec.with_capacity<f32>(groups.to_u64())
+    let z: u32 = 0
+    while z < groups { partials.push(0.0); z = z + 1 }
+    let ps = partials.view_of_mut()
+    buffer_read_f32(scratch, mut ps)?
+    let acc: f32 = 0.0
+    let i: u64 = 0
+    while i < partials.len() {
+        acc = acc + partials[i]
+        i = i + 1
+    }
+    acc
+}
+
+/// Dispatch multi-stage global `ArgMax` supporting arbitrary vocabulary sizes (`n > 64`).
+pub fn op_argmax_global_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    logits: Buffer,
+    n: u32,
+) -> u32 needs { VulkanFFI } fails { VkError } {
+    if n <= 64 {
+        let out_b = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+        defer destroy_buffer(move out_b)
+        op_argmax_f32(dev, mut reg, mut batch, logits, out_b, n)?
+        let res: Vec<u32> = Vec.new<u32>(); res.push(0)
+        let rs = res.view_of_mut()
+        buffer_read_u32(out_b, mut rs)?
+        return res[0]
+    }
+    let spirv = kernel_argmax_partials_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "argmax_partials_f32", spirv.view_of(), 4, 8)?
+    let pipe = reg.pipelines[pidx]
+
+    let groups = (n + 63) / 64
+    let pv = create_storage_buffer(dev, groups.to_u64() * 4, BufferKind.HostVisible)?
+    let pi = create_storage_buffer(dev, groups.to_u64() * 4, BufferKind.HostVisible)?
+    let dummy_i = create_storage_buffer(dev, 4, BufferKind.HostVisible)?
+    defer destroy_buffer(move dummy_i)
+    defer destroy_buffer(move pi)
+    defer destroy_buffer(move pv)
+
+    try_pipeline_bind_buffer(pipe, 0, logits)?
+    try_pipeline_bind_buffer(pipe, 1, dummy_i)?
+    try_pipeline_bind_buffer(pipe, 2, pv)?
+    try_pipeline_bind_buffer(pipe, 3, pi)?
+    let push = pc_u32_2(n, 0)
+    dispatch_with_push_constants(dev, pipe, batch, groups, 1, 1, push.view_of())?
+
+    let vals: Vec<f32> = Vec.with_capacity<f32>(groups.to_u64())
+    let idxs: Vec<u32> = Vec.with_capacity<u32>(groups.to_u64())
+    let z: u32 = 0
+    while z < groups { vals.push(0.0); idxs.push(0); z = z + 1 }
+    let vs = vals.view_of_mut()
+    let is = idxs.view_of_mut()
+    buffer_read_f32(pv, mut vs)?
+    buffer_read_u32(pi, mut is)?
+    let best_v = vals[0]
+    let best_i = idxs[0]
+    let k: u64 = 1
+    while k < vals.len() {
+        if vals[k] > best_v {
+            best_v = vals[k]
+            best_i = idxs[k]
+        }
+        k = k + 1
+    }
+    best_i
+}
+
+/// Dispatch `kv_cache_update` appending new K/V tokens into the KV cache.
+pub fn op_kv_cache_update_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    new_k: Buffer,
+    new_v: Buffer,
+    cache_k: Buffer,
+    cache_v: Buffer,
+    num_kv_heads: u32,
+    seq_len: u32,
+    max_seq_len: u32,
+    head_dim: u32,
+    pos_offset: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_kv_cache_update_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "kv_cache_update_f32", spirv.view_of(), 4, 20)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, new_k)?
+    try_pipeline_bind_buffer(pipe, 1, new_v)?
+    try_pipeline_bind_buffer(pipe, 2, cache_k)?
+    try_pipeline_bind_buffer(pipe, 3, cache_v)?
+    let push = pc_u32_5(num_kv_heads, seq_len, max_seq_len, head_dim, pos_offset)
+    let total = num_kv_heads * seq_len * head_dim
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch GPU temperature + Top-K Gumbel sampling.
+pub fn op_top_k_sample_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    logits: Buffer,
+    out_token: Buffer,
+    n: u32,
+    top_k: u32,
+    seed: u32,
+    temperature: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_top_k_sampling_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "top_k_sampling_f32", spirv.view_of(), 2, 16)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, logits)?
+    try_pipeline_bind_buffer(pipe, 1, out_token)?
+    let push = std.bytes.Bytes.with_capacity(16)
+    ai_push_u32(mut push, n)
+    ai_push_u32(mut push, top_k)
+    ai_push_u32(mut push, seed)
+    ai_push_f32(mut push, temperature)
+    dispatch_with_push_constants(dev, pipe, batch, 1, 1, 1, push.view_of())?
+}
+
+/// Dispatch `cast` (`0:f32->f16, 1:f16->f32, 2:f32->bf16, 3:bf16->f32, 4:f32->i32, 5:i32->f32`).
+pub fn op_cast(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    src: Buffer,
+    dst: Buffer,
+    n: u32,
+    mode: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_cast_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "cast", spirv.view_of(), 2, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, src)?
+    try_pipeline_bind_buffer(pipe, 1, dst)?
+    let push = pc_u32_2(n, mode)
+    let items = if mode <= 3 { (n + 1) / 2 } else { n }
+    dispatch_with_push_constants(dev, pipe, batch, (items + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch strided 2D copy / transpose to contiguous layout.
+pub fn op_contiguous_2d_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    src: Buffer,
+    dst: Buffer,
+    rows: u32,
+    cols: u32,
+    stride0: u32,
+    stride1: u32,
+    src_offset: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_contiguous_copy_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "contiguous_copy_f32", spirv.view_of(), 2, 20)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, src)?
+    try_pipeline_bind_buffer(pipe, 1, dst)?
+    let push = pc_u32_5(rows, cols, stride0, stride1, src_offset)
+    let total = rows * cols
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch workgroup prefix scan (`mode 0`: exclusive, `mode 1`: inclusive).
+pub fn op_prefix_sum_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    src: Buffer,
+    dst: Buffer,
+    n: u32,
+    mode: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_prefix_sum_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "prefix_sum_f32", spirv.view_of(), 2, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, src)?
+    try_pipeline_bind_buffer(pipe, 1, dst)?
+    let push = pc_u32_2(n, mode)
+    dispatch_with_push_constants(dev, pipe, batch, (n + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Run full ascending parallel bitonic key-value sort on GPU (power-of-two `n`).
+pub fn op_radix_sort_u32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    keys: Buffer,
+    vals: Buffer,
+    n: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_radix_sort_u32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "radix_sort_u32", spirv.view_of(), 2, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, keys)?
+    try_pipeline_bind_buffer(pipe, 1, vals)?
+    let gx = (n + 63) / 64
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, pipe)
+    let k: u32 = 2
+    while k <= n {
+        let j = k / 2
+        while j > 0 {
+            let push = pc_u32_3(n, j, k)
+            batch_push_constants(batch, pipe, push.view_of())?
+            batch_dispatch(batch, gx, 1, 1)
+            batch_compute_barrier(batch)
+            j = j / 2
+        }
+        k = k * 2
+    }
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+}
+
+/// Dispatch NCHW 2D convolution (also supports depthwise & Conv1D when `in_h == 1`).
+pub fn op_conv2d_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    w: Buffer,
+    y: Buffer,
+    in_c: u32,
+    in_h: u32,
+    in_w: u32,
+    out_c: u32,
+    out_h: u32,
+    out_w: u32,
+    kh: u32,
+    kw: u32,
+    stride_h: u32,
+    stride_w: u32,
+    pad_h: u32,
+    pad_w: u32,
+    groups: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_conv2d_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "conv2d_f32", spirv.view_of(), 3, 52)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, w)?
+    try_pipeline_bind_buffer(pipe, 2, y)?
+    let push = std.bytes.Bytes.with_capacity(52)
+    ai_push_u32(mut push, in_c); ai_push_u32(mut push, in_h); ai_push_u32(mut push, in_w)
+    ai_push_u32(mut push, out_c); ai_push_u32(mut push, out_h); ai_push_u32(mut push, out_w)
+    ai_push_u32(mut push, kh); ai_push_u32(mut push, kw)
+    ai_push_u32(mut push, stride_h); ai_push_u32(mut push, stride_w)
+    ai_push_u32(mut push, pad_h); ai_push_u32(mut push, pad_w)
+    ai_push_u32(mut push, groups)
+    let total = out_c * out_h * out_w
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch NCHW `GroupNorm` with optional fused `SiLU`.
+pub fn op_groupnorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    gamma: Buffer,
+    beta: Buffer,
+    y: Buffer,
+    channels: u32,
+    spatial: u32,
+    groups: u32,
+    apply_silu: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_groupnorm_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "groupnorm_f32", spirv.view_of(), 4, 20)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, gamma)?
+    try_pipeline_bind_buffer(pipe, 2, beta)?
+    try_pipeline_bind_buffer(pipe, 3, y)?
+    let push = std.bytes.Bytes.with_capacity(20)
+    ai_push_u32(mut push, channels)
+    ai_push_u32(mut push, spatial)
+    ai_push_u32(mut push, groups)
+    ai_push_u32(mut push, apply_silu)
+    ai_push_f32(mut push, eps)
+    dispatch_with_push_constants(dev, pipe, batch, groups, 1, 1, push.view_of())?
+}
+
+/// Dispatch NCHW `MaxPool2D` (`mode 0`), `AvgPool2D` (`mode 1`), or bilinear resize (`mode 2`).
+pub fn op_pool2d_resize_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    y: Buffer,
+    channels: u32,
+    in_h: u32,
+    in_w: u32,
+    out_h: u32,
+    out_w: u32,
+    kh: u32,
+    kw: u32,
+    stride: u32,
+    mode: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_pool2d_resize_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "pool2d_resize_f32", spirv.view_of(), 2, 36)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, y)?
+    let push = std.bytes.Bytes.with_capacity(36)
+    ai_push_u32(mut push, channels)
+    ai_push_u32(mut push, in_h); ai_push_u32(mut push, in_w)
+    ai_push_u32(mut push, out_h); ai_push_u32(mut push, out_w)
+    ai_push_u32(mut push, kh); ai_push_u32(mut push, kw)
+    ai_push_u32(mut push, stride); ai_push_u32(mut push, mode)
+    let total = channels * out_h * out_w
+    dispatch_with_push_constants(dev, pipe, batch, (total + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch a single Cooley-Tukey radix-2 1D complex FFT/IFFT butterfly stage.
+pub fn op_fft_1d_stage_c64(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    data: Buffer,
+    n: u32,
+    half_size: u32,
+    inverse: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_fft_1d_c64_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "fft_1d_c64", spirv.view_of(), 1, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, data)?
+    let push = pc_u32_3(n, half_size, inverse)
+    let butterflies = n / 2
+    dispatch_with_push_constants(dev, pipe, batch, (butterflies + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Dispatch row-wise Cross-Entropy Loss (forward + backward `dlogits`).
+pub fn op_cross_entropy_loss_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    logits: Buffer,
+    targets: Buffer,
+    losses: Buffer,
+    dlogits: Buffer,
+    rows: u32,
+    cols: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_cross_entropy_loss_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "cross_entropy_loss_f32", spirv.view_of(), 4, 4)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, logits)?
+    try_pipeline_bind_buffer(pipe, 1, targets)?
+    try_pipeline_bind_buffer(pipe, 2, losses)?
+    try_pipeline_bind_buffer(pipe, 3, dlogits)?
+    let push = pc_u32_1(cols)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch `RMSNorm` backward pass w.r.t. input `X`.
+pub fn op_rmsnorm_backward_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Buffer,
+    w: Buffer,
+    dy: Buffer,
+    dx: Buffer,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_rmsnorm_backward_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "rmsnorm_backward_f32", spirv.view_of(), 4, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, w)?
+    try_pipeline_bind_buffer(pipe, 2, dy)?
+    try_pipeline_bind_buffer(pipe, 3, dx)?
+    let push = pc_u32_f32(cols, eps)
+    dispatch_with_push_constants(dev, pipe, batch, rows, 1, 1, push.view_of())?
+}
+
+/// Dispatch single-token `FlashDecoding` attention kernel.
+pub fn op_flash_decoding_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    q: Buffer,
+    k: Buffer,
+    v: Buffer,
+    out: Buffer,
+    num_q_heads: u32,
+    num_kv_heads: u32,
+    kv_len: u32,
+    head_dim: u32,
+    num_splits: u32,
+    scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    let spirv = kernel_flash_decoding_splitk_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "flash_decoding_splitk_f32", spirv.view_of(), 4, 24)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, q)?
+    try_pipeline_bind_buffer(pipe, 1, k)?
+    try_pipeline_bind_buffer(pipe, 2, v)?
+    try_pipeline_bind_buffer(pipe, 3, out)?
+    let push = std.bytes.Bytes.with_capacity(24)
+    ai_push_u32(mut push, num_q_heads)
+    ai_push_u32(mut push, num_kv_heads)
+    ai_push_u32(mut push, kv_len)
+    ai_push_u32(mut push, head_dim)
+    ai_push_u32(mut push, num_splits)
+    ai_push_f32(mut push, scale)
+    dispatch_with_push_constants(dev, pipe, batch, (num_q_heads + 63) / 64, 1, 1, push.view_of())?
+}
+
+/// Convert `f32` to 8-bit `FP8 E4M3` (1 sign, 4 exponent bias 7, 3 mantissa).
+pub fn f32_to_fp8_e4m3(x: f32) -> u8 {
+    let bits = x.to_bits()
+    let sign = ((bits >> 24) & 128).to_u8()
+    let exp = ((bits >> 23) & 255).to_i32() - 127 + 7
+    let mant = (bits >> 20) & 7
+    if exp >= 15 { return sign | 126 } // max finite 448.0
+    if exp <= 0 { return sign }
+    sign | (exp.to_u8() << 3) | mant.to_u8()
+}
+
+/// Convert 8-bit `FP8 E4M3` back to `f32`.
+pub fn fp8_e4m3_to_f32(v: u8) -> f32 {
+    let sign = ((v & 128).to_u32()) << 24
+    let exp = ((v >> 3) & 15).to_u32()
+    let mant = (v & 7).to_u32()
+    if exp == 0 { return f32.from_bits(sign) }
+    let f_exp = (exp + 120) << 23 // 127 - 7 = 120
+    f32.from_bits(sign | f_exp | (mant << 20))
+}
+
+// --- Tensor-based asynchronous record_op_* API (single-batch, records into CommandBatch) ---
+// These functions validate Tensor dtype/shape/contiguity, bind tensor slices (respecting byte_offset),
+// and record dispatch commands into an already-begun `batch`. No submit/wait is performed.
+
+priv fn tensor_check_f32_contig(t: Tensor) -> () fails { VkError } {
+    if t.dtype != DType.F32 || !tensor_is_contiguous(t) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+}
+
+priv fn tensor_check_contig(t: Tensor) -> () fails { VkError } {
+    if !tensor_is_contiguous(t) {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+}
+
+/// Record a tiled `f32` MatMul (`C[M,N] = A[M,K] * B[K,N]`) into `batch`.
+pub fn record_op_matmul_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Tensor,
+    b: Tensor,
+    out: Tensor,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(a)?
+    tensor_check_f32_contig(b)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_matmul_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "matmul_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, a)?
+    bind_group_set_tensor(bg, 1, b)?
+    bind_group_set_tensor(bg, 2, out)?
+    let push = pc_u32_3(m, n, k)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (n + 15) / 16, (m + 15) / 16, 1)
+}
+
+/// Record row-wise `RMSNorm` into `batch` (auto-selects subgroup kernel when supported).
+pub fn record_op_rmsnorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Tensor,
+    w: Tensor,
+    out: Tensor,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(w)?
+    tensor_check_f32_contig(out)?
+    let use_sg = dev.info.subgroup_size > 0
+    let key = if use_sg { "rmsnorm_subgroup_f32" } else { "rmsnorm_f32" }
+    let spirv = if use_sg { kernel_rmsnorm_subgroup_f32_spirv() } else { kernel_rmsnorm_f32_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, x)?
+    bind_group_set_tensor(bg, 1, w)?
+    bind_group_set_tensor(bg, 2, out)?
+    let push = pc_u32_f32(cols, eps)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, rows, 1, 1)
+}
+
+/// Record fused `ResidualAdd + RMSNorm` into `batch`.
+pub fn record_op_add_rmsnorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Tensor,
+    residual: Tensor,
+    weight: Tensor,
+    hidden_out: Tensor,
+    norm_out: Tensor,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(residual)?
+    tensor_check_f32_contig(weight)?
+    tensor_check_f32_contig(hidden_out)?
+    tensor_check_f32_contig(norm_out)?
+    let spirv = kernel_add_rmsnorm_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "add_rmsnorm_f32", spirv.view_of(), 5, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, x)?
+    try_pipeline_bind_tensor(pipe, 1, residual)?
+    try_pipeline_bind_tensor(pipe, 2, weight)?
+    try_pipeline_bind_tensor(pipe, 3, hidden_out)?
+    try_pipeline_bind_tensor(pipe, 4, norm_out)?
+    let push = pc_u32_f32(cols, eps)
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, rows, 1, 1)
+}
+
+/// Record multi-token `RoPE` into `batch` (`mode 0`: interleaved LLaMA, `mode 1`: half-split NeoX).
+pub fn record_op_rope_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    qk: Tensor,
+    num_pairs: u32,
+    half_dim: u32,
+    pairs_per_token: u32,
+    pos_offset: u32,
+    mode: u32,
+    theta_base: f32,
+    freq_scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(qk)?
+    let spirv = kernel_rope_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "rope_f32", spirv.view_of(), 1, 28)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, qk)?
+    let push = std.bytes.Bytes.with_capacity(28)
+    ai_push_u32(mut push, num_pairs)
+    ai_push_u32(mut push, half_dim)
+    ai_push_u32(mut push, pairs_per_token)
+    ai_push_u32(mut push, pos_offset)
+    ai_push_u32(mut push, mode)
+    ai_push_f32(mut push, theta_base)
+    ai_push_f32(mut push, freq_scale)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (num_pairs + 63) / 64, 1, 1)
+}
+
+/// Record online-softmax MHA/GQA attention into `batch`.
+pub fn record_op_attention_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    q: Tensor,
+    k: Tensor,
+    v: Tensor,
+    out: Tensor,
+    seq_len: u32,
+    num_q_heads: u32,
+    num_kv_heads: u32,
+    head_dim: u32,
+    causal: u32,
+    scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(q)?
+    tensor_check_f32_contig(k)?
+    tensor_check_f32_contig(v)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_attention_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "attention_f32", spirv.view_of(), 4, 24)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, q)?
+    try_pipeline_bind_tensor(pipe, 1, k)?
+    try_pipeline_bind_tensor(pipe, 2, v)?
+    try_pipeline_bind_tensor(pipe, 3, out)?
+    let push = std.bytes.Bytes.with_capacity(24)
+    ai_push_u32(mut push, seq_len)
+    ai_push_u32(mut push, num_q_heads)
+    ai_push_u32(mut push, num_kv_heads)
+    ai_push_u32(mut push, head_dim)
+    ai_push_u32(mut push, causal)
+    ai_push_f32(mut push, scale)
+    let total = seq_len * num_q_heads
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (total + 63) / 64, 1, 1)
+}
+
+/// Record tiled FlashAttention-2 (LDS KV tiling + online softmax) into `batch`.
+pub fn record_op_flash_attention2_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    q: Tensor,
+    k: Tensor,
+    v: Tensor,
+    out: Tensor,
+    seq_len: u32,
+    num_q_heads: u32,
+    num_kv_heads: u32,
+    head_dim: u32,
+    causal: u32,
+    scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(q)?
+    tensor_check_f32_contig(k)?
+    tensor_check_f32_contig(v)?
+    tensor_check_f32_contig(out)?
+    if head_dim == 0 || head_dim > 128 {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let spirv = kernel_flash_attention2_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "flash_attention2_f32", spirv.view_of(), 4, 24)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, q)?
+    try_pipeline_bind_tensor(pipe, 1, k)?
+    try_pipeline_bind_tensor(pipe, 2, v)?
+    try_pipeline_bind_tensor(pipe, 3, out)?
+    let push = std.bytes.Bytes.with_capacity(24)
+    ai_push_u32(mut push, seq_len)
+    ai_push_u32(mut push, num_q_heads)
+    ai_push_u32(mut push, num_kv_heads)
+    ai_push_u32(mut push, head_dim)
+    ai_push_u32(mut push, causal)
+    ai_push_f32(mut push, scale)
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    // One workgroup per (q_pos, q_head)
+    let total = seq_len * num_q_heads
+    batch_dispatch(batch, total, 1, 1)
+}
+
+/// Record SwiGLU / SiLU / GeLU activation into `batch`.
+pub fn record_op_swiglu_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    gate: Tensor,
+    up: Tensor,
+    out: Tensor,
+    n: u32,
+    mode: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(gate)?
+    tensor_check_f32_contig(up)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_swiglu_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "swiglu_f32", spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, gate)?
+    bind_group_set_tensor(bg, 1, up)?
+    bind_group_set_tensor(bg, 2, out)?
+    let push = pc_u32_2(n, mode)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (n + 63) / 64, 1, 1)
+}
+
+/// Record token embedding lookup into `batch`.
+pub fn record_op_embedding_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    tokens: Tensor,
+    table: Tensor,
+    out: Tensor,
+    seq_len: u32,
+    dim: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_contig(tokens)?
+    tensor_check_f32_contig(table)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_embedding_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "embedding_f32", spirv.view_of(), 3, 8)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, tokens)?
+    bind_group_set_tensor(bg, 1, table)?
+    bind_group_set_tensor(bg, 2, out)?
+    let push = pc_u32_2(seq_len, dim)
+    let total = seq_len * dim
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (total + 63) / 64, 1, 1)
+}
+
+/// Record elementwise binary op into `batch` (`0:add,1:sub,2:mul,3:div,4:max,5:min`).
+pub fn record_op_elementwise_binary_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a: Tensor,
+    b: Tensor,
+    out: Tensor,
+    n: u32,
+    op_code: u32,
+    b_mod: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    if n == 0 { return () }
+    tensor_check_f32_contig(a)?
+    tensor_check_f32_contig(b)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_elementwise_binary_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "elementwise_binary_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, a)?
+    bind_group_set_tensor(bg, 1, b)?
+    bind_group_set_tensor(bg, 2, out)?
+    let push = pc_u32_3(n, op_code, b_mod)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (n + 63) / 64, 1, 1)
+}
+
+/// Record `ArgMax` into `batch`.
+pub fn record_op_argmax_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    logits: Tensor,
+    out_idx: Tensor,
+    n: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(logits)?
+    tensor_check_contig(out_idx)?
+    let spirv = kernel_argmax_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "argmax_f32", spirv.view_of(), 2, 4)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, logits)?
+    bind_group_set_tensor(bg, 1, out_idx)?
+    let push = pc_u32_1(n)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, 1, 1, 1)
+}
+
+/// Record row-wise `Softmax` into `batch` (auto-selects subgroup kernel when supported).
+pub fn record_op_softmax_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Tensor,
+    out: Tensor,
+    rows: u32,
+    cols: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(out)?
+    let use_sg = dev.info.subgroup_size > 0
+    let key = if use_sg { "softmax_subgroup_f32" } else { "softmax_f32" }
+    let spirv = if use_sg { kernel_softmax_subgroup_f32_spirv() } else { kernel_softmax_f32_spirv() }
+    let pidx = registry_get_or_create(dev, mut reg, key, spirv.view_of(), 2, 4)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, x)?
+    try_pipeline_bind_tensor(pipe, 1, out)?
+    let push = pc_u32_1(cols)
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, rows, 1, 1)
+}
+
+/// Record `LayerNorm` into `batch`.
+pub fn record_op_layernorm_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    x: Tensor,
+    gamma: Tensor,
+    beta: Tensor,
+    out: Tensor,
+    rows: u32,
+    cols: u32,
+    eps: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(gamma)?
+    tensor_check_f32_contig(beta)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_layernorm_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "layernorm_f32", spirv.view_of(), 4, 8)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, x)?
+    try_pipeline_bind_tensor(pipe, 1, gamma)?
+    try_pipeline_bind_tensor(pipe, 2, beta)?
+    try_pipeline_bind_tensor(pipe, 3, out)?
+    let push = pc_u32_f32(cols, eps)
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, rows, 1, 1)
+}
+
+/// Record GGUF-native `block_q8_0` batched GEMM into `batch`.
+/// Params: m=batch, n=out_dim, blocks_per_row=K/32.
+pub fn record_op_gemm_gguf_q8_0(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    weights: Tensor,
+    x: Tensor,
+    y: Tensor,
+    m: u32,
+    n: u32,
+    blocks_per_row: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_contig(weights)?
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(y)?
+    let spirv = kernel_gemm_q8_0_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "gemm_q8_0", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, weights)?
+    bind_group_set_tensor(bg, 1, x)?
+    bind_group_set_tensor(bg, 2, y)?
+    let push = pc_u32_3(m, n, blocks_per_row)
+    let total = m * n
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (total + 63) / 64, 1, 1)
+}
+
+/// Record GGUF-native `block_q4_0` batched GEMM into `batch`.
+/// Params: m=batch, n=out_dim, blocks_per_row=K/32.
+pub fn record_op_gemm_gguf_q4_0(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    weights: Tensor,
+    x: Tensor,
+    y: Tensor,
+    m: u32,
+    n: u32,
+    blocks_per_row: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_contig(weights)?
+    tensor_check_f32_contig(x)?
+    tensor_check_f32_contig(y)?
+    let spirv = kernel_gemm_q4_0_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "gemm_q4_0", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, weights)?
+    bind_group_set_tensor(bg, 1, x)?
+    bind_group_set_tensor(bg, 2, y)?
+    let push = pc_u32_3(m, n, blocks_per_row)
+    let total = m * n
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (total + 63) / 64, 1, 1)
+}
+
+/// Record single-token FlashDecoding attention into `batch`.
+pub fn record_op_flash_decoding_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    q: Tensor,
+    k: Tensor,
+    v: Tensor,
+    out: Tensor,
+    num_q_heads: u32,
+    num_kv_heads: u32,
+    kv_len: u32,
+    head_dim: u32,
+    num_splits: u32,
+    scale: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(q)?
+    tensor_check_f32_contig(k)?
+    tensor_check_f32_contig(v)?
+    tensor_check_f32_contig(out)?
+    let spirv = kernel_flash_decoding_splitk_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "flash_decoding_splitk_f32", spirv.view_of(), 4, 24)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, q)?
+    bind_group_set_tensor(bg, 1, k)?
+    bind_group_set_tensor(bg, 2, v)?
+    bind_group_set_tensor(bg, 3, out)?
+    let push = std.bytes.Bytes.with_capacity(24)
+    ai_push_u32(mut push, num_q_heads)
+    ai_push_u32(mut push, num_kv_heads)
+    ai_push_u32(mut push, kv_len)
+    ai_push_u32(mut push, head_dim)
+    ai_push_u32(mut push, num_splits)
+    ai_push_f32(mut push, scale)
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (num_q_heads + 63) / 64, 1, 1)
+}
+
+/// Record KV-cache update into `batch`.
+/// Params match kernel: (num_kv_heads, seq_len, max_seq_len, head_dim, pos_offset).
+pub fn record_op_kv_cache_update_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    new_k: Tensor,
+    new_v: Tensor,
+    cache_k: Tensor,
+    cache_v: Tensor,
+    num_kv_heads: u32,
+    seq_len: u32,
+    max_seq_len: u32,
+    head_dim: u32,
+    pos_offset: u32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(new_k)?
+    tensor_check_f32_contig(new_v)?
+    tensor_check_f32_contig(cache_k)?
+    tensor_check_f32_contig(cache_v)?
+    let spirv = kernel_kv_cache_update_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "kv_cache_update_f32", spirv.view_of(), 4, 20)?
+    let pipe = reg.pipelines[pidx]
+    let bg = batch_alloc_bind_group(mut batch, dev, pipe)?
+    bind_group_set_tensor(bg, 0, new_k)?
+    bind_group_set_tensor(bg, 1, new_v)?
+    bind_group_set_tensor(bg, 2, cache_k)?
+    bind_group_set_tensor(bg, 3, cache_v)?
+    let push = pc_u32_5(num_kv_heads, seq_len, max_seq_len, head_dim, pos_offset)
+    let total = num_kv_heads * seq_len * head_dim
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (total + 63) / 64, 1, 1)
+}
+
+/// Record fused `AdamW` step into `batch`.
+pub fn record_op_adamw_step_f32(
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    param: Tensor,
+    grad: Tensor,
+    m: Tensor,
+    v: Tensor,
+    n: u32,
+    lr: f32,
+    beta1: f32,
+    beta2: f32,
+    eps: f32,
+    weight_decay: f32,
+    bc1_inv: f32,
+    bc2_inv: f32,
+) -> () needs { VulkanFFI } fails { VkError } {
+    tensor_check_f32_contig(param)?
+    tensor_check_f32_contig(grad)?
+    tensor_check_f32_contig(m)?
+    tensor_check_f32_contig(v)?
+    let spirv = kernel_adamw_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "adamw_f32", spirv.view_of(), 4, 32)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, param)?
+    try_pipeline_bind_tensor(pipe, 1, grad)?
+    try_pipeline_bind_tensor(pipe, 2, m)?
+    try_pipeline_bind_tensor(pipe, 3, v)?
+    let push = std.bytes.Bytes.with_capacity(32)
+    ai_push_u32(mut push, n)
+    ai_push_f32(mut push, lr)
+    ai_push_f32(mut push, beta1)
+    ai_push_f32(mut push, beta2)
+    ai_push_f32(mut push, eps)
+    ai_push_f32(mut push, weight_decay)
+    ai_push_f32(mut push, bc1_inv)
+    ai_push_f32(mut push, bc2_inv)
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, (n + 63) / 64, 1, 1)
+}
+
+/// Single-batch recorder bundling device, registry and command batch for ergonomic tensor op recording.
+pub struct TensorRecorder {
+    pub dev: Device
+    pub reg: KernelRegistry
+    pub batch: CommandBatch
+}
+
+/// Create a `TensorRecorder` (single command batch) for asynchronous tensor-op recording.
+pub fn create_tensor_recorder(move dev: Device, move reg: KernelRegistry) -> TensorRecorder needs { VulkanFFI } fails { VkError } {
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    TensorRecorder { dev: dev, reg: reg, batch: batch }
+}
+
+/// Insert a compute-to-compute barrier in the recorder batch.
+pub fn tensor_recorder_barrier(rec: TensorRecorder) needs { VulkanFFI } {
+    batch_compute_barrier(rec.batch)
+}
+
+/// Submit recorded tensor ops and wait for completion (synchronous convenience).
+pub fn tensor_recorder_flush(mut rec: TensorRecorder) -> () needs { VulkanFFI } fails { VkError } {
+    batch_end(mut rec.batch)?
+    batch_submit(rec.dev, mut rec.batch)?
+    batch_wait(mut rec.batch, 18446744073709551615)?
+}
+
+/// Submit recorded tensor ops asynchronously (caller waits on `rec.batch`).
+pub fn tensor_recorder_submit(mut rec: TensorRecorder) -> () needs { VulkanFFI } fails { VkError } {
+    batch_end(mut rec.batch)?
+    batch_submit(rec.dev, mut rec.batch)?
+}
+
+/// Destroy a `TensorRecorder` (does not destroy dev/reg; caller owns them).
+pub fn destroy_tensor_recorder(move rec: TensorRecorder) needs { VulkanFFI } {
+    let TensorRecorder { dev: _, reg: _, batch: batch } = rec
+    destroy_command_batch(move batch)
+}
+
+/// Dispatch multi-subgroup LDS-tiled cooperative-matrix f16*f16->f32 GEMM (32x32 output tile, 4 subgroups).
+/// Requires `VK_KHR_cooperative_matrix` support and f16/f32 16x16x16 shape.
+pub fn op_matmul_coopmat_tiled_f16_f32(
+    ctx: Context,
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a_f16: Buffer,
+    b_f16: Buffer,
+    c_f32: Buffer,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> bool needs { VulkanFFI } fails { VkError } {
+    let shapes = enumerate_cooperative_matrix_shapes(ctx, dev.info.index)?
+    let use_coop = dev.coop_mat_enabled
+        && supports_coopmat_f16_f32_16x16x16(shapes.view_of())
+    if !use_coop {
+        return false
+    }
+    let spirv = kernel_matmul_coopmat_tiled_f16_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "matmul_coopmat_tiled_f16_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_buffer(pipe, 0, a_f16)?
+    try_pipeline_bind_buffer(pipe, 1, b_f16)?
+    try_pipeline_bind_buffer(pipe, 2, c_f32)?
+    let push = pc_u32_3(m, n, k)
+    let gx = (n + 31) / 32
+    let gy = (m + 31) / 32
+    dispatch_with_push_constants(dev, pipe, batch, gx, gy, 1, push.view_of())?
+    true
+}
+
+/// Record multi-subgroup LDS-tiled cooperative-matrix f16 GEMM into `batch` (Tensor-based).
+pub fn record_op_matmul_coopmat_tiled_f16_f32(
+    ctx: Context,
+    dev: Device,
+    mut reg: KernelRegistry,
+    mut batch: CommandBatch,
+    a_f16: Tensor,
+    b_f16: Tensor,
+    out_f32: Tensor,
+    m: u32,
+    n: u32,
+    k: u32,
+) -> bool needs { VulkanFFI } fails { VkError } {
+    tensor_check_contig(a_f16)?
+    tensor_check_contig(b_f16)?
+    tensor_check_f32_contig(out_f32)?
+    let shapes = enumerate_cooperative_matrix_shapes(ctx, dev.info.index)?
+    let use_coop = dev.coop_mat_enabled
+        && supports_coopmat_f16_f32_16x16x16(shapes.view_of())
+    if !use_coop {
+        return false
+    }
+    let spirv = kernel_matmul_coopmat_tiled_f16_f32_spirv()
+    let pidx = registry_get_or_create(dev, mut reg, "matmul_coopmat_tiled_f16_f32", spirv.view_of(), 3, 12)?
+    let pipe = reg.pipelines[pidx]
+    try_pipeline_bind_tensor(pipe, 0, a_f16)?
+    try_pipeline_bind_tensor(pipe, 1, b_f16)?
+    try_pipeline_bind_tensor(pipe, 2, out_f32)?
+    let push = pc_u32_3(m, n, k)
+    let gx = (n + 31) / 32
+    let gy = (m + 31) / 32
+    batch_bind_pipeline(batch, pipe)
+    batch_push_constants(batch, pipe, push.view_of())?
+    batch_dispatch(batch, gx, gy, 1)
+    true
+}

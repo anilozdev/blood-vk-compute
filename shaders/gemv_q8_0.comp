@@ -1,0 +1,45 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Q8_0 block layout: 1 float32 scale followed by 32 int8 weights packed into 8 uint32 words (36 bytes/block).
+layout(push_constant) uniform Params {
+    uint rows;
+    uint blocks_per_row;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Weights { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer Scales { float scales[]; };
+layout(set = 0, binding = 2) readonly buffer Input { float x[]; };
+layout(set = 0, binding = 3) buffer Output { float y[]; };
+
+int unpack_i8(uint word, uint byte_idx) {
+    uint shift = byte_idx * 8u;
+    uint b = (word >> shift) & 255u;
+    return (b >= 128u) ? int(b) - 256 : int(b);
+}
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= params.rows) {
+        return;
+    }
+    float acc = 0.0;
+    uint block_base = row * params.blocks_per_row;
+    for (uint blk = 0u; blk < params.blocks_per_row; blk++) {
+        uint bi = block_base + blk;
+        float scale = scales[bi];
+        uint w_base = bi * 8u;
+        uint x_base = blk * 32u;
+        float blk_acc = 0.0;
+        for (uint wi = 0u; wi < 8u; wi++) {
+            uint word = w_words[w_base + wi];
+            uint xi = x_base + wi * 4u;
+            blk_acc += float(unpack_i8(word, 0u)) * x[xi + 0u];
+            blk_acc += float(unpack_i8(word, 1u)) * x[xi + 1u];
+            blk_acc += float(unpack_i8(word, 2u)) * x[xi + 2u];
+            blk_acc += float(unpack_i8(word, 3u)) * x[xi + 3u];
+        }
+        acc += blk_acc * scale;
+    }
+    y[row] = acc;
+}

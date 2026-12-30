@@ -1,0 +1,33 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Workgroup Blelloch prefix scan (inclusive when mode == 1, exclusive when mode == 0).
+layout(push_constant) uniform Params {
+    uint n;
+    uint mode;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer In { float x[]; };
+layout(set = 0, binding = 1) buffer Out { float y[]; };
+
+shared float sdata[64];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint gid = gl_GlobalInvocationID.x;
+    float orig = (gid < params.n) ? x[gid] : 0.0;
+    sdata[tid] = orig;
+    barrier();
+
+    // Hillis-Steele inclusive scan across workgroup
+    for (uint offset = 1u; offset < 64u; offset <<= 1u) {
+        float val = (tid >= offset) ? sdata[tid - offset] : 0.0;
+        barrier();
+        sdata[tid] += val;
+        barrier();
+    }
+
+    if (gid < params.n) {
+        y[gid] = (params.mode == 1u) ? sdata[tid] : (sdata[tid] - orig);
+    }
+}

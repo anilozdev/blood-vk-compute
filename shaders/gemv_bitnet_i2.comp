@@ -1,0 +1,40 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// Ternary BitNet b1.58 packing: 16 ternary weights {-1, 0, +1} per uint32 word.
+// Encoding per 2-bit lane: 0 -> 0, 1 -> +1, 2 -> -1. Zero-multiply accumulation!
+layout(push_constant) uniform Params {
+    uint rows;
+    uint words_per_row;
+    uint cols;
+} params;
+
+layout(set = 0, binding = 0) readonly buffer Weights { uint w_words[]; };
+layout(set = 0, binding = 1) readonly buffer RowScales { float row_scales[]; };
+layout(set = 0, binding = 2) readonly buffer Input { float x[]; };
+layout(set = 0, binding = 3) buffer Output { float y[]; };
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= params.rows) {
+        return;
+    }
+    float acc = 0.0;
+    uint w_base = row * params.words_per_row;
+    for (uint wi = 0u; wi < params.words_per_row; wi++) {
+        uint word = w_words[w_base + wi];
+        uint col_base = wi * 16u;
+        for (uint k = 0u; k < 16u; k++) {
+            uint col = col_base + k;
+            if (col < params.cols) {
+                uint code = (word >> (k * 2u)) & 3u;
+                if (code == 1u) {
+                    acc += x[col];
+                } else if (code == 2u) {
+                    acc -= x[col];
+                }
+            }
+        }
+    }
+    y[row] = acc * row_scales[row];
+}
