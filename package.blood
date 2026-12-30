@@ -4,10 +4,7 @@ Package {
     version: "1.0.0"
     ffi: Ffi {
         symbols: ["vk*", "bv_*"]
-        common: Link { c_sources: ["src/vk_helpers.c", "src/vk_kernels.c"] }
-        linux: Link { libs: ["vulkan"] }
-        macos: Link { libs: ["vulkan"] }
-        windows: Link { libs: ["vulkan-1"] }
+        common: Link { c_sources: ["src/vk_helpers.c", "src/vk_kernels.c", "src/vk_loader.c"], include_dirs: ["src/vulkan_include"] }
     }
     batches: [
         Batch { name: "tests", marks: [.Test, .Leaf], include: ["*_tests.blood"] }

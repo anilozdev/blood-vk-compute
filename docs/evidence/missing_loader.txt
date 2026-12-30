@@ -1,0 +1,5 @@
+== missing loader (C) ==
+$ gcc -I src/vulkan_include -o /tmp/test_loader /tmp/test_loader.c src/vk_loader.c -ldl
+$ /tmp/test_loader
+missing_loader rc=-1000 status=-1000
+TYPED_ERROR_MISSING_LOADER: C returns -1000, Blood maps to VkErrorKind.LoaderNotFound (vk_error(-1000))

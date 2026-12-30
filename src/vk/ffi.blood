@@ -923,3 +923,8 @@ pub extern service VulkanFFI {
     fn bv_host_alloc_live_count() -> i64 = "bv_host_alloc_live_count"
     fn bv_host_alloc_total_count() -> u64 = "bv_host_alloc_total_count"
 }
+
+extern service VkLoaderFFI {
+    fn bv_vk_load(@ptr path: [u8]) -> i32 = "bv_vk_load"
+    fn bv_vk_load_status() -> i32 = "bv_vk_load_status"
+}

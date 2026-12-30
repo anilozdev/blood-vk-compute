@@ -1,0 +1,6 @@
+== missing symbol (C) ==
+$ gcc -shared -fPIC -o /tmp/libempty_vulkan.so /tmp/empty.c
+$ gcc -I src/vulkan_include -o /tmp/test_loader2 /tmp/test_loader2.c src/vk_loader.c -ldl
+$ /tmp/test_loader2
+missing_symbol rc=-1001 status=-1001 missing=vkAllocateCommandBuffers
+TYPED_ERROR_MISSING_SYMBOL: C returns -1001, Blood maps to VkErrorKind.SymbolNotFound (vk_error(-1001))
