@@ -1,4 +1,4 @@
-SENTINEL_OK checked=47
+SENTINEL_OK checked=48
 OK VkApplicationInfo size=48
 OK VkInstanceCreateInfo size=64
 OK VkDeviceQueueCreateInfo size=40
@@ -46,3 +46,4 @@ OK VkMemoryBarrier2 size=48
 OK VkDependencyInfo size=64
 OK VkSamplerCreateInfo size=80
 OK VkDebugUtilsObjectNameInfoEXT size=40
+OK VkDispatch size=728

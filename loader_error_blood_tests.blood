@@ -1,0 +1,44 @@
+namespace blood_vk_compute
+
+test "blood loader missing path returns LoaderNotFound" {
+    provide { Dl } {
+        let bad: Vec<u8> = Vec.new<u8>()
+        bad.push(47u8)
+        bad.push(110u8)
+        bad.push(111u8)
+        bad.push(115u8)
+        bad.push(117u8)
+        bad.push(99u8)
+        bad.push(104u8)
+        bad.push(0u8)
+        let res = try { vk_load_dispatch(bad.view_of())? } catch { _e => {
+            let e = _e
+            match e.kind {
+                VkErrorKind.LoaderNotFound => { () }
+                _ => { fail e }
+            }
+            return ()
+        } }
+        let _ = res
+        fail vk_error(-1000)
+    }
+}
+
+test "blood loader missing symbol returns SymbolNotFound" {
+    provide { Dl } {
+        let p: Vec<u8> = Vec.new<u8>()
+        p.push(47u8); p.push(108u8); p.push(105u8); p.push(98u8); p.push(54u8); p.push(52u8)
+        p.push(47u8); p.push(108u8); p.push(105u8); p.push(98u8); p.push(99u8); p.push(46u8)
+        p.push(115u8); p.push(111u8); p.push(46u8); p.push(54u8); p.push(0u8)
+        let res = try { vk_load_dispatch(p.view_of())? } catch { _e => {
+            let e = _e
+            match e.kind {
+                VkErrorKind.SymbolNotFound => { () }
+                _ => { fail e }
+            }
+            return ()
+        } }
+        let _ = res
+        fail vk_error(-1001)
+    }
+}

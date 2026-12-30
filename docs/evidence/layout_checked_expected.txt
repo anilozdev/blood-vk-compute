@@ -45,3 +45,4 @@ VkMemoryBarrier2
 VkDependencyInfo
 VkSamplerCreateInfo
 VkDebugUtilsObjectNameInfoEXT
+VkDispatch

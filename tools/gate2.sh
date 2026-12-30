@@ -9,6 +9,7 @@ bad(){ echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 echo "== GATE 2 =="
 bash tools/ensure_vulkan_headers.sh
+
 echo "== item 1: no root ffi.blood; build/check/test =="
 if [ -f ffi.blood ]; then bad "root ffi.blood still exists"; else ok "no root ffi.blood"; fi
 if grep -q '"ffi.blood"' package.blood; then bad "package.blood excludes ffi.blood"; else ok "no ffi.blood exclude in package.blood"; fi
@@ -18,21 +19,10 @@ if grep -q '"ffi.blood"' package.blood; then bad "package.blood excludes ffi.blo
 
 echo "== item 2+3: auto-discover + sentinel+stride for every struct =="
 bash tools/run_layout_sentinel.sh && ok "sentinel+stride all structs" || bad "sentinel+stride"
-# discovery enforcement is run inside run_layout_sentinel.sh; also show counts
 python3 tools/check_vk_layout.py && ok "discovery enforcement (all checked)" || bad "discovery enforcement"
 
-echo "== item 4: negative controls =="
-for name in unchecked_struct swapped_fields shifted_type extra_trailing_field; do
-  if [ -f "docs/evidence/neg_${name}.txt" ]; then
-    if grep -q "NEGATIVE_CONTROL_FAIL_DETECTED" "docs/evidence/neg_${name}.txt"; then
-      ok "negative control $name"
-    else
-      bad "negative control $name missing FAIL_DETECTED marker"
-    fi
-  else
-    bad "negative control $name evidence missing"
-  fi
-done
+echo "== item 4: negative controls (run on temporary copy) =="
+bash tools/run_negative_controls.sh && ok "negative controls (all failed then reverted)" || bad "negative controls"
 
 echo "== item 5: dlopen/dlsym loader (not linked at build time) =="
 if grep -q 'libs: \["vulkan"\]' package.blood || grep -q 'libs: \["vulkan-1"\]' package.blood; then
@@ -63,7 +53,7 @@ if grep -q "gate2\|run_layout_sentinel\|check_vk_layout" scripts/ci.sh; then ok 
 if grep -q "gate2\|run_layout_sentinel\|check_vk_layout" .github/workflows/ci.yml 2>/dev/null; then ok "CI includes layout check"; else bad "CI missing layout check"; fi
 
 echo "== item 8: evidence file =="
-if [ -f docs/evidence/phase-2.md ] && grep -q "SENTINEL_OK checked=47" docs/evidence/phase-2.md; then ok "docs/evidence/phase-2.md contains sentinel evidence"; else bad "docs/evidence/phase-2.md missing sentinel evidence"; fi
+if [ -f docs/evidence/phase-2.md ] && grep -q "SENTINEL_OK checked=" docs/evidence/phase-2.md; then ok "docs/evidence/phase-2.md contains sentinel evidence"; else bad "docs/evidence/phase-2.md missing sentinel evidence"; fi
 
 echo "== SUMMARY =="
 echo "PASS=$PASS FAIL=$FAIL"

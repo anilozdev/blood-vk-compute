@@ -1,0 +1,3108 @@
+namespace blood_vk_compute
+
+extern service Dl {
+    fn dlopen(@ptr path: [u8], flags: i32) -> u64 = "dlopen"
+    fn dlsym(handle: u64, @ptr name: [u8]) -> u64 = "dlsym"
+    fn dlclose(handle: u64) -> i32 = "dlclose"
+}
+
+@repr(C)
+pub struct VkDispatch {
+    pub vkGetInstanceProcAddr: u64
+    pub vkGetDeviceProcAddr: u64
+    pub vkEnumerateInstanceVersion: u64
+    pub vkEnumerateInstanceLayerProperties: u64
+    pub vkEnumerateInstanceExtensionProperties: u64
+    pub vkCreateInstance: u64
+    pub vkDestroyInstance: u64
+    pub vkEnumeratePhysicalDevices: u64
+    pub vkGetPhysicalDeviceProperties: u64
+    pub vkGetPhysicalDeviceProperties2: u64
+    pub vkGetPhysicalDeviceFeatures2: u64
+    pub vkEnumerateDeviceExtensionProperties: u64
+    pub vkGetPhysicalDeviceQueueFamilyProperties: u64
+    pub vkGetPhysicalDeviceMemoryProperties: u64
+    pub vkGetPhysicalDeviceMemoryProperties2: u64
+    pub vkCreateDevice: u64
+    pub vkDestroyDevice: u64
+    pub vkGetDeviceQueue: u64
+    pub vkCreateBuffer: u64
+    pub vkDestroyBuffer: u64
+    pub vkGetBufferMemoryRequirements: u64
+    pub vkGetBufferMemoryRequirements2: u64
+    pub vkGetBufferDeviceAddress: u64
+    pub vkAllocateMemory: u64
+    pub vkFreeMemory: u64
+    pub vkBindBufferMemory: u64
+    pub vkMapMemory: u64
+    pub vkUnmapMemory: u64
+    pub vkFlushMappedMemoryRanges: u64
+    pub vkInvalidateMappedMemoryRanges: u64
+    pub vkCreateShaderModule: u64
+    pub vkDestroyShaderModule: u64
+    pub vkCreatePipelineCache: u64
+    pub vkDestroyPipelineCache: u64
+    pub vkGetPipelineCacheData: u64
+    pub vkMergePipelineCaches: u64
+    pub vkCreateDescriptorSetLayout: u64
+    pub vkDestroyDescriptorSetLayout: u64
+    pub vkCreatePipelineLayout: u64
+    pub vkDestroyPipelineLayout: u64
+    pub vkCreateComputePipelines: u64
+    pub vkDestroyPipeline: u64
+    pub vkCreateDescriptorPool: u64
+    pub vkDestroyDescriptorPool: u64
+    pub vkResetDescriptorPool: u64
+    pub vkAllocateDescriptorSets: u64
+    pub vkUpdateDescriptorSets: u64
+    pub vkCreateImage: u64
+    pub vkDestroyImage: u64
+    pub vkGetImageMemoryRequirements: u64
+    pub vkGetImageMemoryRequirements2: u64
+    pub vkBindImageMemory: u64
+    pub vkCreateImageView: u64
+    pub vkDestroyImageView: u64
+    pub vkCreateSampler: u64
+    pub vkDestroySampler: u64
+    pub vkCmdCopyBufferToImage: u64
+    pub vkCmdCopyImageToBuffer: u64
+    pub vkCreateCommandPool: u64
+    pub vkDestroyCommandPool: u64
+    pub vkAllocateCommandBuffers: u64
+    pub vkResetCommandBuffer: u64
+    pub vkBeginCommandBuffer: u64
+    pub vkEndCommandBuffer: u64
+    pub vkCmdBindPipeline: u64
+    pub vkCmdBindDescriptorSets: u64
+    pub vkCmdPushConstants: u64
+    pub vkCmdDispatch: u64
+    pub vkCmdDispatchIndirect: u64
+    pub vkCmdFillBuffer: u64
+    pub vkCmdUpdateBuffer: u64
+    pub vkCmdCopyBuffer: u64
+    pub vkCmdPipelineBarrier: u64
+    pub vkCmdPipelineBarrier2: u64
+    pub vkCreateQueryPool: u64
+    pub vkDestroyQueryPool: u64
+    pub vkCmdResetQueryPool: u64
+    pub vkCmdWriteTimestamp: u64
+    pub vkGetQueryPoolResults: u64
+    pub vkCreateFence: u64
+    pub vkDestroyFence: u64
+    pub vkGetFenceStatus: u64
+    pub vkWaitForFences: u64
+    pub vkResetFences: u64
+    pub vkCreateSemaphore: u64
+    pub vkDestroySemaphore: u64
+    pub vkGetSemaphoreCounterValue: u64
+    pub vkWaitSemaphores: u64
+    pub vkSignalSemaphore: u64
+    pub vkQueueSubmit: u64
+    pub vkDeviceWaitIdle: u64
+}
+
+pub fn vk_dispatch_null() -> VkDispatch {
+    VkDispatch {
+        vkGetInstanceProcAddr: 0,
+        vkGetDeviceProcAddr: 0,
+        vkEnumerateInstanceVersion: 0,
+        vkEnumerateInstanceLayerProperties: 0,
+        vkEnumerateInstanceExtensionProperties: 0,
+        vkCreateInstance: 0,
+        vkDestroyInstance: 0,
+        vkEnumeratePhysicalDevices: 0,
+        vkGetPhysicalDeviceProperties: 0,
+        vkGetPhysicalDeviceProperties2: 0,
+        vkGetPhysicalDeviceFeatures2: 0,
+        vkEnumerateDeviceExtensionProperties: 0,
+        vkGetPhysicalDeviceQueueFamilyProperties: 0,
+        vkGetPhysicalDeviceMemoryProperties: 0,
+        vkGetPhysicalDeviceMemoryProperties2: 0,
+        vkCreateDevice: 0,
+        vkDestroyDevice: 0,
+        vkGetDeviceQueue: 0,
+        vkCreateBuffer: 0,
+        vkDestroyBuffer: 0,
+        vkGetBufferMemoryRequirements: 0,
+        vkGetBufferMemoryRequirements2: 0,
+        vkGetBufferDeviceAddress: 0,
+        vkAllocateMemory: 0,
+        vkFreeMemory: 0,
+        vkBindBufferMemory: 0,
+        vkMapMemory: 0,
+        vkUnmapMemory: 0,
+        vkFlushMappedMemoryRanges: 0,
+        vkInvalidateMappedMemoryRanges: 0,
+        vkCreateShaderModule: 0,
+        vkDestroyShaderModule: 0,
+        vkCreatePipelineCache: 0,
+        vkDestroyPipelineCache: 0,
+        vkGetPipelineCacheData: 0,
+        vkMergePipelineCaches: 0,
+        vkCreateDescriptorSetLayout: 0,
+        vkDestroyDescriptorSetLayout: 0,
+        vkCreatePipelineLayout: 0,
+        vkDestroyPipelineLayout: 0,
+        vkCreateComputePipelines: 0,
+        vkDestroyPipeline: 0,
+        vkCreateDescriptorPool: 0,
+        vkDestroyDescriptorPool: 0,
+        vkResetDescriptorPool: 0,
+        vkAllocateDescriptorSets: 0,
+        vkUpdateDescriptorSets: 0,
+        vkCreateImage: 0,
+        vkDestroyImage: 0,
+        vkGetImageMemoryRequirements: 0,
+        vkGetImageMemoryRequirements2: 0,
+        vkBindImageMemory: 0,
+        vkCreateImageView: 0,
+        vkDestroyImageView: 0,
+        vkCreateSampler: 0,
+        vkDestroySampler: 0,
+        vkCmdCopyBufferToImage: 0,
+        vkCmdCopyImageToBuffer: 0,
+        vkCreateCommandPool: 0,
+        vkDestroyCommandPool: 0,
+        vkAllocateCommandBuffers: 0,
+        vkResetCommandBuffer: 0,
+        vkBeginCommandBuffer: 0,
+        vkEndCommandBuffer: 0,
+        vkCmdBindPipeline: 0,
+        vkCmdBindDescriptorSets: 0,
+        vkCmdPushConstants: 0,
+        vkCmdDispatch: 0,
+        vkCmdDispatchIndirect: 0,
+        vkCmdFillBuffer: 0,
+        vkCmdUpdateBuffer: 0,
+        vkCmdCopyBuffer: 0,
+        vkCmdPipelineBarrier: 0,
+        vkCmdPipelineBarrier2: 0,
+        vkCreateQueryPool: 0,
+        vkDestroyQueryPool: 0,
+        vkCmdResetQueryPool: 0,
+        vkCmdWriteTimestamp: 0,
+        vkGetQueryPoolResults: 0,
+        vkCreateFence: 0,
+        vkDestroyFence: 0,
+        vkGetFenceStatus: 0,
+        vkWaitForFences: 0,
+        vkResetFences: 0,
+        vkCreateSemaphore: 0,
+        vkDestroySemaphore: 0,
+        vkGetSemaphoreCounterValue: 0,
+        vkWaitSemaphores: 0,
+        vkSignalSemaphore: 0,
+        vkQueueSubmit: 0,
+        vkDeviceWaitIdle: 0
+    }
+}
+
+fn push_cstr(buf: Vec<u8>, s: str) -> () {
+    // not used; names built inline
+    ()
+}
+
+/// Load Vulkan loader via dlopen/dlsym and resolve all required symbols.
+/// Returns typed LoaderNotFound or SymbolNotFound error.
+pub fn vk_load_dispatch(path: [u8]) -> VkDispatch needs { Dl } fails { VkError } {
+    let h = Dl.dlopen(path, 2)
+    if h == 0 {
+        fail vk_error(-1000)
+    }
+    let d = vk_dispatch_null()
+    // vkGetInstanceProcAddr
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(99u8)
+        n.push(65u8)
+        n.push(100u8)
+        n.push(100u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetInstanceProcAddr = fp
+    }
+    // vkGetDeviceProcAddr
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(99u8)
+        n.push(65u8)
+        n.push(100u8)
+        n.push(100u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetDeviceProcAddr = fp
+    }
+    // vkEnumerateInstanceVersion
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(117u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(86u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(111u8)
+        n.push(110u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEnumerateInstanceVersion = fp
+    }
+    // vkEnumerateInstanceLayerProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(117u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(76u8)
+        n.push(97u8)
+        n.push(121u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEnumerateInstanceLayerProperties = fp
+    }
+    // vkEnumerateInstanceExtensionProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(117u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(69u8)
+        n.push(120u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(111u8)
+        n.push(110u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEnumerateInstanceExtensionProperties = fp
+    }
+    // vkCreateInstance
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateInstance = fp
+    }
+    // vkDestroyInstance
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyInstance = fp
+    }
+    // vkEnumeratePhysicalDevices
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(117u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEnumeratePhysicalDevices = fp
+    }
+    // vkGetPhysicalDeviceProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceProperties = fp
+    }
+    // vkGetPhysicalDeviceProperties2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceProperties2 = fp
+    }
+    // vkGetPhysicalDeviceFeatures2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(117u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceFeatures2 = fp
+    }
+    // vkEnumerateDeviceExtensionProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(117u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(69u8)
+        n.push(120u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(111u8)
+        n.push(110u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEnumerateDeviceExtensionProperties = fp
+    }
+    // vkGetPhysicalDeviceQueueFamilyProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(70u8)
+        n.push(97u8)
+        n.push(109u8)
+        n.push(105u8)
+        n.push(108u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceQueueFamilyProperties = fp
+    }
+    // vkGetPhysicalDeviceMemoryProperties
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceMemoryProperties = fp
+    }
+    // vkGetPhysicalDeviceMemoryProperties2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(104u8)
+        n.push(121u8)
+        n.push(115u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(116u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPhysicalDeviceMemoryProperties2 = fp
+    }
+    // vkCreateDevice
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateDevice = fp
+    }
+    // vkDestroyDevice
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyDevice = fp
+    }
+    // vkGetDeviceQueue
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetDeviceQueue = fp
+    }
+    // vkCreateBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateBuffer = fp
+    }
+    // vkDestroyBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyBuffer = fp
+    }
+    // vkGetBufferMemoryRequirements
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(113u8)
+        n.push(117u8)
+        n.push(105u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetBufferMemoryRequirements = fp
+    }
+    // vkGetBufferMemoryRequirements2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(113u8)
+        n.push(117u8)
+        n.push(105u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetBufferMemoryRequirements2 = fp
+    }
+    // vkGetBufferDeviceAddress
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(65u8)
+        n.push(100u8)
+        n.push(100u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetBufferDeviceAddress = fp
+    }
+    // vkAllocateMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(65u8)
+        n.push(108u8)
+        n.push(108u8)
+        n.push(111u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkAllocateMemory = fp
+    }
+    // vkFreeMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(70u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkFreeMemory = fp
+    }
+    // vkBindBufferMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(66u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkBindBufferMemory = fp
+    }
+    // vkMapMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(77u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkMapMemory = fp
+    }
+    // vkUnmapMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(85u8)
+        n.push(110u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkUnmapMemory = fp
+    }
+    // vkFlushMappedMemoryRanges
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(70u8)
+        n.push(108u8)
+        n.push(117u8)
+        n.push(115u8)
+        n.push(104u8)
+        n.push(77u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(100u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkFlushMappedMemoryRanges = fp
+    }
+    // vkInvalidateMappedMemoryRanges
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(118u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(100u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(100u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkInvalidateMappedMemoryRanges = fp
+    }
+    // vkCreateShaderModule
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(83u8)
+        n.push(104u8)
+        n.push(97u8)
+        n.push(100u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(77u8)
+        n.push(111u8)
+        n.push(100u8)
+        n.push(117u8)
+        n.push(108u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateShaderModule = fp
+    }
+    // vkDestroyShaderModule
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(83u8)
+        n.push(104u8)
+        n.push(97u8)
+        n.push(100u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(77u8)
+        n.push(111u8)
+        n.push(100u8)
+        n.push(117u8)
+        n.push(108u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyShaderModule = fp
+    }
+    // vkCreatePipelineCache
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(97u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreatePipelineCache = fp
+    }
+    // vkDestroyPipelineCache
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(97u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyPipelineCache = fp
+    }
+    // vkGetPipelineCacheData
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(97u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetPipelineCacheData = fp
+    }
+    // vkMergePipelineCaches
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(97u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkMergePipelineCaches = fp
+    }
+    // vkCreateDescriptorSetLayout
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(76u8)
+        n.push(97u8)
+        n.push(121u8)
+        n.push(111u8)
+        n.push(117u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateDescriptorSetLayout = fp
+    }
+    // vkDestroyDescriptorSetLayout
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(76u8)
+        n.push(97u8)
+        n.push(121u8)
+        n.push(111u8)
+        n.push(117u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyDescriptorSetLayout = fp
+    }
+    // vkCreatePipelineLayout
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(76u8)
+        n.push(97u8)
+        n.push(121u8)
+        n.push(111u8)
+        n.push(117u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreatePipelineLayout = fp
+    }
+    // vkDestroyPipelineLayout
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(76u8)
+        n.push(97u8)
+        n.push(121u8)
+        n.push(111u8)
+        n.push(117u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyPipelineLayout = fp
+    }
+    // vkCreateComputePipelines
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(112u8)
+        n.push(117u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateComputePipelines = fp
+    }
+    // vkDestroyPipeline
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyPipeline = fp
+    }
+    // vkCreateDescriptorPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateDescriptorPool = fp
+    }
+    // vkDestroyDescriptorPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyDescriptorPool = fp
+    }
+    // vkResetDescriptorPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkResetDescriptorPool = fp
+    }
+    // vkAllocateDescriptorSets
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(65u8)
+        n.push(108u8)
+        n.push(108u8)
+        n.push(111u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkAllocateDescriptorSets = fp
+    }
+    // vkUpdateDescriptorSets
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(85u8)
+        n.push(112u8)
+        n.push(100u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkUpdateDescriptorSets = fp
+    }
+    // vkCreateImage
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateImage = fp
+    }
+    // vkDestroyImage
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyImage = fp
+    }
+    // vkGetImageMemoryRequirements
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(113u8)
+        n.push(117u8)
+        n.push(105u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetImageMemoryRequirements = fp
+    }
+    // vkGetImageMemoryRequirements2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(113u8)
+        n.push(117u8)
+        n.push(105u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetImageMemoryRequirements2 = fp
+    }
+    // vkBindImageMemory
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(66u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(77u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkBindImageMemory = fp
+    }
+    // vkCreateImageView
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(86u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(119u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateImageView = fp
+    }
+    // vkDestroyImageView
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(86u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(119u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyImageView = fp
+    }
+    // vkCreateSampler
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(83u8)
+        n.push(97u8)
+        n.push(109u8)
+        n.push(112u8)
+        n.push(108u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateSampler = fp
+    }
+    // vkDestroySampler
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(83u8)
+        n.push(97u8)
+        n.push(109u8)
+        n.push(112u8)
+        n.push(108u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroySampler = fp
+    }
+    // vkCmdCopyBufferToImage
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(121u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(84u8)
+        n.push(111u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdCopyBufferToImage = fp
+    }
+    // vkCmdCopyImageToBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(121u8)
+        n.push(73u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(103u8)
+        n.push(101u8)
+        n.push(84u8)
+        n.push(111u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdCopyImageToBuffer = fp
+    }
+    // vkCreateCommandPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateCommandPool = fp
+    }
+    // vkDestroyCommandPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyCommandPool = fp
+    }
+    // vkAllocateCommandBuffers
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(65u8)
+        n.push(108u8)
+        n.push(108u8)
+        n.push(111u8)
+        n.push(99u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkAllocateCommandBuffers = fp
+    }
+    // vkResetCommandBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkResetCommandBuffer = fp
+    }
+    // vkBeginCommandBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(66u8)
+        n.push(101u8)
+        n.push(103u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkBeginCommandBuffer = fp
+    }
+    // vkEndCommandBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(69u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(109u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkEndCommandBuffer = fp
+    }
+    // vkCmdBindPipeline
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdBindPipeline = fp
+    }
+    // vkCmdBindDescriptorSets
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(66u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(99u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(116u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdBindDescriptorSets = fp
+    }
+    // vkCmdPushConstants
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(117u8)
+        n.push(115u8)
+        n.push(104u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(110u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdPushConstants = fp
+    }
+    // vkCmdDispatch
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(68u8)
+        n.push(105u8)
+        n.push(115u8)
+        n.push(112u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdDispatch = fp
+    }
+    // vkCmdDispatchIndirect
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(68u8)
+        n.push(105u8)
+        n.push(115u8)
+        n.push(112u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(99u8)
+        n.push(104u8)
+        n.push(73u8)
+        n.push(110u8)
+        n.push(100u8)
+        n.push(105u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(99u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdDispatchIndirect = fp
+    }
+    // vkCmdFillBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(70u8)
+        n.push(105u8)
+        n.push(108u8)
+        n.push(108u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdFillBuffer = fp
+    }
+    // vkCmdUpdateBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(85u8)
+        n.push(112u8)
+        n.push(100u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdUpdateBuffer = fp
+    }
+    // vkCmdCopyBuffer
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(112u8)
+        n.push(121u8)
+        n.push(66u8)
+        n.push(117u8)
+        n.push(102u8)
+        n.push(102u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdCopyBuffer = fp
+    }
+    // vkCmdPipelineBarrier
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(66u8)
+        n.push(97u8)
+        n.push(114u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdPipelineBarrier = fp
+    }
+    // vkCmdPipelineBarrier2
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(80u8)
+        n.push(105u8)
+        n.push(112u8)
+        n.push(101u8)
+        n.push(108u8)
+        n.push(105u8)
+        n.push(110u8)
+        n.push(101u8)
+        n.push(66u8)
+        n.push(97u8)
+        n.push(114u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(50u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdPipelineBarrier2 = fp
+    }
+    // vkCreateQueryPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateQueryPool = fp
+    }
+    // vkDestroyQueryPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyQueryPool = fp
+    }
+    // vkCmdResetQueryPool
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdResetQueryPool = fp
+    }
+    // vkCmdWriteTimestamp
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(109u8)
+        n.push(100u8)
+        n.push(87u8)
+        n.push(114u8)
+        n.push(105u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(84u8)
+        n.push(105u8)
+        n.push(109u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(109u8)
+        n.push(112u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCmdWriteTimestamp = fp
+    }
+    // vkGetQueryPoolResults
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(121u8)
+        n.push(80u8)
+        n.push(111u8)
+        n.push(111u8)
+        n.push(108u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(117u8)
+        n.push(108u8)
+        n.push(116u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetQueryPoolResults = fp
+    }
+    // vkCreateFence
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateFence = fp
+    }
+    // vkDestroyFence
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroyFence = fp
+    }
+    // vkGetFenceStatus
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(83u8)
+        n.push(116u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(117u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetFenceStatus = fp
+    }
+    // vkWaitForFences
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(87u8)
+        n.push(97u8)
+        n.push(105u8)
+        n.push(116u8)
+        n.push(70u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkWaitForFences = fp
+    }
+    // vkResetFences
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(82u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(70u8)
+        n.push(101u8)
+        n.push(110u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkResetFences = fp
+    }
+    // vkCreateSemaphore
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(67u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(97u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(104u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkCreateSemaphore = fp
+    }
+    // vkDestroySemaphore
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(116u8)
+        n.push(114u8)
+        n.push(111u8)
+        n.push(121u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(104u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDestroySemaphore = fp
+    }
+    // vkGetSemaphoreCounterValue
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(71u8)
+        n.push(101u8)
+        n.push(116u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(104u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(67u8)
+        n.push(111u8)
+        n.push(117u8)
+        n.push(110u8)
+        n.push(116u8)
+        n.push(101u8)
+        n.push(114u8)
+        n.push(86u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkGetSemaphoreCounterValue = fp
+    }
+    // vkWaitSemaphores
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(87u8)
+        n.push(97u8)
+        n.push(105u8)
+        n.push(116u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(104u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(115u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkWaitSemaphores = fp
+    }
+    // vkSignalSemaphore
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(83u8)
+        n.push(105u8)
+        n.push(103u8)
+        n.push(110u8)
+        n.push(97u8)
+        n.push(108u8)
+        n.push(83u8)
+        n.push(101u8)
+        n.push(109u8)
+        n.push(97u8)
+        n.push(112u8)
+        n.push(104u8)
+        n.push(111u8)
+        n.push(114u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkSignalSemaphore = fp
+    }
+    // vkQueueSubmit
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(81u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(117u8)
+        n.push(101u8)
+        n.push(83u8)
+        n.push(117u8)
+        n.push(98u8)
+        n.push(109u8)
+        n.push(105u8)
+        n.push(116u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkQueueSubmit = fp
+    }
+    // vkDeviceWaitIdle
+    {
+        let n: Vec<u8> = Vec.new<u8>()
+        n.push(118u8)
+        n.push(107u8)
+        n.push(68u8)
+        n.push(101u8)
+        n.push(118u8)
+        n.push(105u8)
+        n.push(99u8)
+        n.push(101u8)
+        n.push(87u8)
+        n.push(97u8)
+        n.push(105u8)
+        n.push(116u8)
+        n.push(73u8)
+        n.push(100u8)
+        n.push(108u8)
+        n.push(101u8)
+        n.push(0u8)
+        let fp = Dl.dlsym(h, n.view_of())
+        if fp == 0 {
+            let _ = Dl.dlclose(h)
+            fail vk_error(-1001)
+        }
+        d.vkDeviceWaitIdle = fp
+    }
+    d
+}

@@ -42,8 +42,8 @@ jobs:
           python3 tools/compile_shaders.py
           git diff --exit-code kernels.blood src/vk_kernels.c shaders/
 
-      - name: GATE 2 layout sentinel (all @repr(C) structs)
-        run: bash tools/run_layout_sentinel.sh
+      - name: GATE 2
+        run: bash tools/gate2.sh
 
       - name: Type-check package
         run: blood check

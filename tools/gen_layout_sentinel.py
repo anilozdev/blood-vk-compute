@@ -60,6 +60,22 @@ c.append('#include <stdio.h>')
 c.append('#include <stddef.h>')
 c.append('#include <vulkan/vulkan.h>')
 c.append('')
+
+def _snake_to_camel(name):
+    parts = name.split('_')
+    return parts[0] + ''.join(p.capitalize() for p in parts[1:])
+
+# Emit C definitions for non-Vulkan-header structs (our own @repr(C) types)
+for st in STRUCTS:
+    if st['name'] == 'VkDispatch':
+        fields_c = []
+        for fn,ty in st['fields']:
+            cty = {'u32':'uint32_t','i32':'int32_t','u64':'uint64_t','i64':'int64_t','u16':'uint16_t','i16':'int16_t','u8':'uint8_t','i8':'int8_t','f32':'float','f64':'double'}.get(ty,'uint64_t')
+            fields_c.append(f'    {cty} {_snake_to_camel(fn)};')
+        c.append(f'typedef struct {st["name"]} {{')
+        c.extend(fields_c)
+        c.append(f'}} {st["name"]};')
+        c.append('')
 c.append('static int g_fail = 0;')
 c.append('static void bad(const char *m){ fprintf(stderr, "BAD: %s\\n", m); g_fail = 1; }')
 c.append('')
