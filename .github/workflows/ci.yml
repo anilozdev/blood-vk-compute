@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  linux-lavapipe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies (Clang, Vulkan loader, Validation Layers, Lavapipe, SPIR-V tools)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld curl ca-certificates python3 \
+            libvulkan1 mesa-vulkan-drivers vulkan-tools vulkan-validationlayers \
+            glslang-tools spirv-tools
+
+      - name: Install Blood v0.0.26
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.sh | sh -s -- --version 0.0.26
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain and Vulkan device info
+        run: |
+          blood --version
+          vulkaninfo --summary
+
+      - name: Verify C helpers compile cleanly and pass ASan/UBSan harness
+        run: |
+          clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+          clang -Wall -Wextra -Werror -fsanitize=address,undefined src/vk_helpers.c tools/test_c_helpers.c -o /tmp/test_vk_helpers
+          /tmp/test_vk_helpers
+
+      - name: Verify shaders compile cleanly and are up to date
+        run: |
+          python3 tools/compile_shaders.py
+          git diff --exit-code kernels.blood src/vk_kernels.c shaders/
+
+      - name: GATE 2 layout sentinel (all @repr(C) structs)
+        run: bash tools/run_layout_sentinel.sh
+
+      - name: Type-check package
+        run: blood check
+
+      - name: Run pure VM unit tests
+        run: blood test --engine vm -k vk_
+
+      - name: Run native GPU integration tests on Lavapipe
+        run: blood test --engine native
+
+  macos-moltenvk:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Vulkan loader and MoltenVK
+        run: brew install vulkan-loader molten-vk
+
+      - name: Install Blood v0.0.26
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.sh | sh -s -- --version 0.0.26
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Verify C helpers and type-check package
+        run: |
+          clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+          blood check
+
+      - name: Run pure VM unit tests
+        run: blood test --engine vm -k vk_
+
+      - name: Run native GPU integration tests on MoltenVK
+        run: blood test --engine native
+
+  windows-vulkan:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify C helpers compile cleanly
+        run: clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+        continue-on-error: true

@@ -8,6 +8,7 @@ ok(){ echo "PASS: $1"; PASS=$((PASS+1)); }
 bad(){ echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 echo "== GATE 2 =="
+bash tools/ensure_vulkan_headers.sh
 echo "== item 1: no root ffi.blood; build/check/test =="
 if [ -f ffi.blood ]; then bad "root ffi.blood still exists"; else ok "no root ffi.blood"; fi
 if grep -q '"ffi.blood"' package.blood; then bad "package.blood excludes ffi.blood"; else ok "no ffi.blood exclude in package.blood"; fi
