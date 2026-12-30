@@ -1,0 +1,6 @@
+discovered=48
+checked=47 unchecked=1
+FAIL: unchecked structs:
+ - VkUncheckedSentinel
+EXIT:2
+NEGATIVE_CONTROL_FAIL_DETECTED

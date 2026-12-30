@@ -6,3 +6,6 @@
 *.exp
 *.o
 *.obj
+/tools/layout_check/layout_check
+/tools/layout_check/vk_hdr/
+/blood_vk_compute

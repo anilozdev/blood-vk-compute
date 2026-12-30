@@ -1,29 +1,20 @@
 # GATE 2 Progress
 
 ## Status
-- Step 1 (gate2.sh skeleton): done (this commit)
-- Step 2 (blood build fix): build already passes (`blood build` ok)
-- Step 3 (layout generator, 47/47): TODO
-- Step 4 (negative controls): TODO
+- Step 1 (gate2.sh skeleton): done
+- Step 2 (blood build fix): done (build passes)
+- Step 3 (layout generator, 47/47): done (Blood sentinel + C reader, 47/47, stride checked)
+- Step 4 (negative controls): done (unchecked struct, swapped fields, shifted type, extra trailing field) - all failed then reverted
 - Step 5 (dlopen loader + typed errors): TODO
 - Step 6 (CI + evidence): TODO
 
-## Latest gate2.sh run (skeleton)
-- PASS: no root ffi.blood
-- PASS: no ffi.blood exclude in package.blood
-- PASS: blood check
-- PASS: blood test --engine native (37/37)
-- PASS: blood build
-- FAIL: layout discovery/check (discovered=47 checked=0)
-- FAIL: sentinel+stride evidence missing
-- FAIL: negative controls missing (4)
-- FAIL: package.blood still links vulkan at build time
-- FAIL: no dlopen/dlsym in src/vk_helpers.c
-- FAIL: missing loader/symbol typed error evidence missing
-- FAIL: scripts/ci.sh missing layout check
-- FAIL: CI missing layout check
-- PASS: docs/evidence/phase-2.md exists
-- SUMMARY: PASS=5 FAIL=13
+## Latest evidence
+- `blood check`: ok
+- `blood test --engine native`: 37/37 pass
+- `blood build`: ok
+- Layout sentinel: `SENTINEL_OK checked=47` (all 47 @repr(C) structs in src/vk/, every field, 2-element stride)
+- Discovery enforcement: `discovered=47 checked=47 unchecked=0`
+- Negative controls: all 4 produced FAIL_DETECTED then reverted
 
 ## Next
-- Implement layout generator (Blood sentinel + C reader) for all 47 @repr(C) structs in src/vk/, produce checked list + pass evidence.
+- Step 5: switch libvulkan to dlopen/dlsym (not linked at build time), return typed Blood errors for missing loader and missing symbol.

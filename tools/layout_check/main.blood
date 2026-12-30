@@ -1,0 +1,781 @@
+namespace layout_check
+
+// generated sentinel layout check
+
+@repr(C)
+pub struct VkApplicationInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub p_application_name: u64
+    pub application_version: u32
+    pub p_engine_name: u64
+    pub engine_version: u32
+    pub api_version: u32
+}
+
+@repr(C)
+pub struct VkInstanceCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub p_application_info: u64
+    pub enabled_layer_count: u32
+    pub pp_enabled_layer_names: u64
+    pub enabled_extension_count: u32
+    pub pp_enabled_extension_names: u64
+}
+
+@repr(C)
+pub struct VkDeviceQueueCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub queue_family_index: u32
+    pub queue_count: u32
+    pub p_queue_priorities: u64
+}
+
+@repr(C)
+pub struct VkDeviceCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub queue_create_info_count: u32
+    pub p_queue_create_infos: u64
+    pub enabled_layer_count: u32
+    pub pp_enabled_layer_names: u64
+    pub enabled_extension_count: u32
+    pub pp_enabled_extension_names: u64
+    pub p_enabled_features: u64
+}
+
+@repr(C)
+pub struct VkQueueFamilyProperties {
+    pub queue_flags: u32
+    pub queue_count: u32
+    pub timestamp_valid_bits: u32
+    pub min_image_transfer_granularity_width: u32
+    pub min_image_transfer_granularity_height: u32
+    pub min_image_transfer_granularity_depth: u32
+}
+
+@repr(C)
+pub struct VkMemoryRequirements {
+    pub size: u64
+    pub alignment: u64
+    pub memory_type_bits: u32
+}
+
+@repr(C)
+pub struct VkBufferCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub size: u64
+    pub usage: u32
+    pub sharing_mode: u32
+    pub queue_family_index_count: u32
+    pub p_queue_family_indices: u64
+}
+
+@repr(C)
+pub struct VkMemoryAllocateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub allocation_size: u64
+    pub memory_type_index: u32
+}
+
+@repr(C)
+pub struct VkMemoryAllocateFlagsInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub device_mask: u32
+}
+
+@repr(C)
+pub struct VkMappedMemoryRange {
+    pub s_type: i32
+    pub p_next: u64
+    pub memory: u64
+    pub offset: u64
+    pub size: u64
+}
+
+@repr(C)
+pub struct VkShaderModuleCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub code_size: u64
+    pub p_code: u64
+}
+
+@repr(C)
+pub struct VkPipelineCacheCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub initial_data_size: u64
+    pub p_initial_data: u64
+}
+
+@repr(C)
+pub struct VkDescriptorSetLayoutBinding {
+    pub binding: u32
+    pub descriptor_type: u32
+    pub descriptor_count: u32
+    pub stage_flags: u32
+    pub p_immutable_samplers: u64
+}
+
+@repr(C)
+pub struct VkDescriptorSetLayoutCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub binding_count: u32
+    pub p_bindings: u64
+}
+
+@repr(C)
+pub struct VkDescriptorPoolSize {
+    pub type_: u32
+    pub descriptor_count: u32
+}
+
+@repr(C)
+pub struct VkDescriptorPoolCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub max_sets: u32
+    pub pool_size_count: u32
+    pub p_pool_sizes: u64
+}
+
+@repr(C)
+pub struct VkDescriptorSetAllocateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub descriptor_pool: u64
+    pub descriptor_set_count: u32
+    pub p_set_layouts: u64
+}
+
+@repr(C)
+pub struct VkDescriptorBufferInfo {
+    pub buffer: u64
+    pub offset: u64
+    pub range: u64
+}
+
+@repr(C)
+pub struct VkWriteDescriptorSet {
+    pub s_type: i32
+    pub p_next: u64
+    pub dst_set: u64
+    pub dst_binding: u32
+    pub dst_array_element: u32
+    pub descriptor_count: u32
+    pub descriptor_type: u32
+    pub p_image_info: u64
+    pub p_buffer_info: u64
+    pub p_texel_buffer_view: u64
+}
+
+@repr(C)
+pub struct VkPushConstantRange {
+    pub stage_flags: u32
+    pub offset: u32
+    pub size: u32
+}
+
+@repr(C)
+pub struct VkPipelineLayoutCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub set_layout_count: u32
+    pub p_set_layouts: u64
+    pub push_constant_range_count: u32
+    pub p_push_constant_ranges: u64
+}
+
+@repr(C)
+pub struct VkSpecializationInfo {
+    pub map_entry_count: u32
+    pub p_map_entries: u64
+    pub data_size: u64
+    pub p_data: u64
+}
+
+@repr(C)
+pub struct VkPipelineShaderStageCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub stage: u32
+    pub module: u64
+    pub p_name: u64
+    pub p_specialization_info: u64
+}
+
+@repr(C)
+pub struct VkComputePipelineCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub stage: VkPipelineShaderStageCreateInfo
+    pub layout: u64
+    pub base_pipeline_handle: u64
+    pub base_pipeline_index: i32
+}
+
+@repr(C)
+pub struct VkCommandPoolCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub queue_family_index: u32
+}
+
+@repr(C)
+pub struct VkCommandBufferAllocateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub command_pool: u64
+    pub level: u32
+    pub command_buffer_count: u32
+}
+
+@repr(C)
+pub struct VkCommandBufferBeginInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub p_inheritance_info: u64
+}
+
+@repr(C)
+pub struct VkSubmitInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub wait_semaphore_count: u32
+    pub p_wait_semaphores: u64
+    pub p_wait_dst_stage_mask: u64
+    pub command_buffer_count: u32
+    pub p_command_buffers: u64
+    pub signal_semaphore_count: u32
+    pub p_signal_semaphores: u64
+}
+
+@repr(C)
+pub struct VkTimelineSemaphoreSubmitInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub wait_semaphore_value_count: u32
+    pub p_wait_semaphore_values: u64
+    pub signal_semaphore_value_count: u32
+    pub p_signal_semaphore_values: u64
+}
+
+@repr(C)
+pub struct VkBufferCopy {
+    pub src_offset: u64
+    pub dst_offset: u64
+    pub size: u64
+}
+
+@repr(C)
+pub struct VkMemoryBarrier {
+    pub s_type: i32
+    pub p_next: u64
+    pub src_access_mask: u32
+    pub dst_access_mask: u32
+}
+
+@repr(C)
+pub struct VkBufferMemoryBarrier {
+    pub s_type: i32
+    pub p_next: u64
+    pub src_access_mask: u32
+    pub dst_access_mask: u32
+    pub src_queue_family_index: u32
+    pub dst_queue_family_index: u32
+    pub buffer: u64
+    pub offset: u64
+    pub size: u64
+}
+
+@repr(C)
+pub struct VkFenceCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+}
+
+@repr(C)
+pub struct VkSemaphoreTypeCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub semaphore_type: u32
+    pub initial_value: u64
+}
+
+@repr(C)
+pub struct VkSemaphoreCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+}
+
+@repr(C)
+pub struct VkSemaphoreWaitInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub semaphore_count: u32
+    pub p_semaphores: u64
+    pub p_values: u64
+}
+
+@repr(C)
+pub struct VkSemaphoreSignalInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub semaphore: u64
+    pub value: u64
+}
+
+@repr(C)
+pub struct VkQueryPoolCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub query_type: u32
+    pub query_count: u32
+    pub pipeline_statistics: u32
+}
+
+@repr(C)
+pub struct VkBufferDeviceAddressInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub buffer: u64
+}
+
+@repr(C)
+pub struct VkDescriptorImageInfo {
+    pub sampler: u64
+    pub image_view: u64
+    pub image_layout: i32
+}
+
+@repr(C)
+pub struct VkImageCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub image_type: i32
+    pub format: i32
+    pub extent_width: u32
+    pub extent_height: u32
+    pub extent_depth: u32
+    pub mip_levels: u32
+    pub array_layers: u32
+    pub samples: u32
+    pub tiling: i32
+    pub usage: u32
+    pub sharing_mode: u32
+    pub queue_family_index_count: u32
+    pub p_queue_family_indices: u64
+    pub initial_layout: i32
+}
+
+@repr(C)
+pub struct VkImageViewCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub image: u64
+    pub view_type: i32
+    pub format: i32
+    pub comp_r: i32
+    pub comp_g: i32
+    pub comp_b: i32
+    pub comp_a: i32
+    pub aspect_mask: u32
+    pub base_mip_level: u32
+    pub level_count: u32
+    pub base_array_layer: u32
+    pub layer_count: u32
+}
+
+@repr(C)
+pub struct VkBufferImageCopy {
+    pub buffer_offset: u64
+    pub buffer_row_length: u32
+    pub buffer_image_height: u32
+    pub aspect_mask: u32
+    pub mip_level: u32
+    pub base_array_layer: u32
+    pub layer_count: u32
+    pub offset_x: i32
+    pub offset_y: i32
+    pub offset_z: i32
+    pub extent_width: u32
+    pub extent_height: u32
+    pub extent_depth: u32
+}
+
+@repr(C)
+pub struct VkMemoryBarrier2 {
+    pub s_type: i32
+    pub p_next: u64
+    pub src_stage_mask: u64
+    pub src_access_mask: u64
+    pub dst_stage_mask: u64
+    pub dst_access_mask: u64
+}
+
+@repr(C)
+pub struct VkDependencyInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub dependency_flags: u32
+    pub memory_barrier_count: u32
+    pub p_memory_barriers: u64
+    pub buffer_memory_barrier_count: u32
+    pub p_buffer_memory_barriers: u64
+    pub image_memory_barrier_count: u32
+    pub p_image_memory_barriers: u64
+}
+
+@repr(C)
+pub struct VkSamplerCreateInfo {
+    pub s_type: i32
+    pub p_next: u64
+    pub flags: u32
+    pub mag_filter: i32
+    pub min_filter: i32
+    pub mipmap_mode: i32
+    pub address_mode_u: i32
+    pub address_mode_v: i32
+    pub address_mode_w: i32
+    pub mip_lod_bias: f32
+    pub anisotropy_enable: u32
+    pub max_anisotropy: f32
+    pub compare_enable: u32
+    pub compare_op: i32
+    pub min_lod: f32
+    pub max_lod: f32
+    pub border_color: i32
+    pub unnormalized_coordinates: u32
+}
+
+@repr(C)
+pub struct VkDebugUtilsObjectNameInfoEXT {
+    pub s_type: i32
+    pub p_next: u64
+    pub object_type: i32
+    pub object_handle: u64
+    pub p_object_name: u64
+}
+
+extern service SentinelCheck {
+    fn check_VkApplicationInfo(@ptr arr: [VkApplicationInfo]) -> i32 = "check_VkApplicationInfo"
+    fn check_VkInstanceCreateInfo(@ptr arr: [VkInstanceCreateInfo]) -> i32 = "check_VkInstanceCreateInfo"
+    fn check_VkDeviceQueueCreateInfo(@ptr arr: [VkDeviceQueueCreateInfo]) -> i32 = "check_VkDeviceQueueCreateInfo"
+    fn check_VkDeviceCreateInfo(@ptr arr: [VkDeviceCreateInfo]) -> i32 = "check_VkDeviceCreateInfo"
+    fn check_VkQueueFamilyProperties(@ptr arr: [VkQueueFamilyProperties]) -> i32 = "check_VkQueueFamilyProperties"
+    fn check_VkMemoryRequirements(@ptr arr: [VkMemoryRequirements]) -> i32 = "check_VkMemoryRequirements"
+    fn check_VkBufferCreateInfo(@ptr arr: [VkBufferCreateInfo]) -> i32 = "check_VkBufferCreateInfo"
+    fn check_VkMemoryAllocateInfo(@ptr arr: [VkMemoryAllocateInfo]) -> i32 = "check_VkMemoryAllocateInfo"
+    fn check_VkMemoryAllocateFlagsInfo(@ptr arr: [VkMemoryAllocateFlagsInfo]) -> i32 = "check_VkMemoryAllocateFlagsInfo"
+    fn check_VkMappedMemoryRange(@ptr arr: [VkMappedMemoryRange]) -> i32 = "check_VkMappedMemoryRange"
+    fn check_VkShaderModuleCreateInfo(@ptr arr: [VkShaderModuleCreateInfo]) -> i32 = "check_VkShaderModuleCreateInfo"
+    fn check_VkPipelineCacheCreateInfo(@ptr arr: [VkPipelineCacheCreateInfo]) -> i32 = "check_VkPipelineCacheCreateInfo"
+    fn check_VkDescriptorSetLayoutBinding(@ptr arr: [VkDescriptorSetLayoutBinding]) -> i32 = "check_VkDescriptorSetLayoutBinding"
+    fn check_VkDescriptorSetLayoutCreateInfo(@ptr arr: [VkDescriptorSetLayoutCreateInfo]) -> i32 = "check_VkDescriptorSetLayoutCreateInfo"
+    fn check_VkDescriptorPoolSize(@ptr arr: [VkDescriptorPoolSize]) -> i32 = "check_VkDescriptorPoolSize"
+    fn check_VkDescriptorPoolCreateInfo(@ptr arr: [VkDescriptorPoolCreateInfo]) -> i32 = "check_VkDescriptorPoolCreateInfo"
+    fn check_VkDescriptorSetAllocateInfo(@ptr arr: [VkDescriptorSetAllocateInfo]) -> i32 = "check_VkDescriptorSetAllocateInfo"
+    fn check_VkDescriptorBufferInfo(@ptr arr: [VkDescriptorBufferInfo]) -> i32 = "check_VkDescriptorBufferInfo"
+    fn check_VkWriteDescriptorSet(@ptr arr: [VkWriteDescriptorSet]) -> i32 = "check_VkWriteDescriptorSet"
+    fn check_VkPushConstantRange(@ptr arr: [VkPushConstantRange]) -> i32 = "check_VkPushConstantRange"
+    fn check_VkPipelineLayoutCreateInfo(@ptr arr: [VkPipelineLayoutCreateInfo]) -> i32 = "check_VkPipelineLayoutCreateInfo"
+    fn check_VkSpecializationInfo(@ptr arr: [VkSpecializationInfo]) -> i32 = "check_VkSpecializationInfo"
+    fn check_VkPipelineShaderStageCreateInfo(@ptr arr: [VkPipelineShaderStageCreateInfo]) -> i32 = "check_VkPipelineShaderStageCreateInfo"
+    fn check_VkComputePipelineCreateInfo(@ptr arr: [VkComputePipelineCreateInfo]) -> i32 = "check_VkComputePipelineCreateInfo"
+    fn check_VkCommandPoolCreateInfo(@ptr arr: [VkCommandPoolCreateInfo]) -> i32 = "check_VkCommandPoolCreateInfo"
+    fn check_VkCommandBufferAllocateInfo(@ptr arr: [VkCommandBufferAllocateInfo]) -> i32 = "check_VkCommandBufferAllocateInfo"
+    fn check_VkCommandBufferBeginInfo(@ptr arr: [VkCommandBufferBeginInfo]) -> i32 = "check_VkCommandBufferBeginInfo"
+    fn check_VkSubmitInfo(@ptr arr: [VkSubmitInfo]) -> i32 = "check_VkSubmitInfo"
+    fn check_VkTimelineSemaphoreSubmitInfo(@ptr arr: [VkTimelineSemaphoreSubmitInfo]) -> i32 = "check_VkTimelineSemaphoreSubmitInfo"
+    fn check_VkBufferCopy(@ptr arr: [VkBufferCopy]) -> i32 = "check_VkBufferCopy"
+    fn check_VkMemoryBarrier(@ptr arr: [VkMemoryBarrier]) -> i32 = "check_VkMemoryBarrier"
+    fn check_VkBufferMemoryBarrier(@ptr arr: [VkBufferMemoryBarrier]) -> i32 = "check_VkBufferMemoryBarrier"
+    fn check_VkFenceCreateInfo(@ptr arr: [VkFenceCreateInfo]) -> i32 = "check_VkFenceCreateInfo"
+    fn check_VkSemaphoreTypeCreateInfo(@ptr arr: [VkSemaphoreTypeCreateInfo]) -> i32 = "check_VkSemaphoreTypeCreateInfo"
+    fn check_VkSemaphoreCreateInfo(@ptr arr: [VkSemaphoreCreateInfo]) -> i32 = "check_VkSemaphoreCreateInfo"
+    fn check_VkSemaphoreWaitInfo(@ptr arr: [VkSemaphoreWaitInfo]) -> i32 = "check_VkSemaphoreWaitInfo"
+    fn check_VkSemaphoreSignalInfo(@ptr arr: [VkSemaphoreSignalInfo]) -> i32 = "check_VkSemaphoreSignalInfo"
+    fn check_VkQueryPoolCreateInfo(@ptr arr: [VkQueryPoolCreateInfo]) -> i32 = "check_VkQueryPoolCreateInfo"
+    fn check_VkBufferDeviceAddressInfo(@ptr arr: [VkBufferDeviceAddressInfo]) -> i32 = "check_VkBufferDeviceAddressInfo"
+    fn check_VkDescriptorImageInfo(@ptr arr: [VkDescriptorImageInfo]) -> i32 = "check_VkDescriptorImageInfo"
+    fn check_VkImageCreateInfo(@ptr arr: [VkImageCreateInfo]) -> i32 = "check_VkImageCreateInfo"
+    fn check_VkImageViewCreateInfo(@ptr arr: [VkImageViewCreateInfo]) -> i32 = "check_VkImageViewCreateInfo"
+    fn check_VkBufferImageCopy(@ptr arr: [VkBufferImageCopy]) -> i32 = "check_VkBufferImageCopy"
+    fn check_VkMemoryBarrier2(@ptr arr: [VkMemoryBarrier2]) -> i32 = "check_VkMemoryBarrier2"
+    fn check_VkDependencyInfo(@ptr arr: [VkDependencyInfo]) -> i32 = "check_VkDependencyInfo"
+    fn check_VkSamplerCreateInfo(@ptr arr: [VkSamplerCreateInfo]) -> i32 = "check_VkSamplerCreateInfo"
+    fn check_VkDebugUtilsObjectNameInfoEXT(@ptr arr: [VkDebugUtilsObjectNameInfoEXT]) -> i32 = "check_VkDebugUtilsObjectNameInfoEXT"
+}
+
+pub fn main() -> () needs { std.sys.Stdio } {
+    provide { SentinelCheck } {
+        let fail: i32 = 0
+        let arr_VkApplicationInfo: Vec<VkApplicationInfo> = Vec.new<VkApplicationInfo>()
+        arr_VkApplicationInfo.push(VkApplicationInfo { s_type: 8192, p_next: 1234605616436477953, p_application_name: 1234605616436477954, application_version: 4099, p_engine_name: 1234605616436477956, engine_version: 4101, api_version: 4102 })
+        arr_VkApplicationInfo.push(VkApplicationInfo { s_type: -8448, p_next: 1234605616436478209, p_application_name: 1234605616436478210, application_version: 4355, p_engine_name: 1234605616436478212, engine_version: 4357, api_version: 4358 })
+        let r_VkApplicationInfo = SentinelCheck.check_VkApplicationInfo(arr_VkApplicationInfo.view_of())
+        if r_VkApplicationInfo != 0 { fail = 1 }
+        let arr_VkInstanceCreateInfo: Vec<VkInstanceCreateInfo> = Vec.new<VkInstanceCreateInfo>()
+        arr_VkInstanceCreateInfo.push(VkInstanceCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, p_application_info: 1234605616436477955, enabled_layer_count: 4100, pp_enabled_layer_names: 1234605616436477957, enabled_extension_count: 4102, pp_enabled_extension_names: 1234605616436477959 })
+        arr_VkInstanceCreateInfo.push(VkInstanceCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, p_application_info: 1234605616436478211, enabled_layer_count: 4356, pp_enabled_layer_names: 1234605616436478213, enabled_extension_count: 4358, pp_enabled_extension_names: 1234605616436478215 })
+        let r_VkInstanceCreateInfo = SentinelCheck.check_VkInstanceCreateInfo(arr_VkInstanceCreateInfo.view_of())
+        if r_VkInstanceCreateInfo != 0 { fail = 1 }
+        let arr_VkDeviceQueueCreateInfo: Vec<VkDeviceQueueCreateInfo> = Vec.new<VkDeviceQueueCreateInfo>()
+        arr_VkDeviceQueueCreateInfo.push(VkDeviceQueueCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, queue_family_index: 4099, queue_count: 4100, p_queue_priorities: 1234605616436477957 })
+        arr_VkDeviceQueueCreateInfo.push(VkDeviceQueueCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, queue_family_index: 4355, queue_count: 4356, p_queue_priorities: 1234605616436478213 })
+        let r_VkDeviceQueueCreateInfo = SentinelCheck.check_VkDeviceQueueCreateInfo(arr_VkDeviceQueueCreateInfo.view_of())
+        if r_VkDeviceQueueCreateInfo != 0 { fail = 1 }
+        let arr_VkDeviceCreateInfo: Vec<VkDeviceCreateInfo> = Vec.new<VkDeviceCreateInfo>()
+        arr_VkDeviceCreateInfo.push(VkDeviceCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, queue_create_info_count: 4099, p_queue_create_infos: 1234605616436477956, enabled_layer_count: 4101, pp_enabled_layer_names: 1234605616436477958, enabled_extension_count: 4103, pp_enabled_extension_names: 1234605616436477960, p_enabled_features: 1234605616436477961 })
+        arr_VkDeviceCreateInfo.push(VkDeviceCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, queue_create_info_count: 4355, p_queue_create_infos: 1234605616436478212, enabled_layer_count: 4357, pp_enabled_layer_names: 1234605616436478214, enabled_extension_count: 4359, pp_enabled_extension_names: 1234605616436478216, p_enabled_features: 1234605616436478217 })
+        let r_VkDeviceCreateInfo = SentinelCheck.check_VkDeviceCreateInfo(arr_VkDeviceCreateInfo.view_of())
+        if r_VkDeviceCreateInfo != 0 { fail = 1 }
+        let arr_VkQueueFamilyProperties: Vec<VkQueueFamilyProperties> = Vec.new<VkQueueFamilyProperties>()
+        arr_VkQueueFamilyProperties.push(VkQueueFamilyProperties { queue_flags: 4096, queue_count: 4097, timestamp_valid_bits: 4098, min_image_transfer_granularity_width: 4099, min_image_transfer_granularity_height: 4100, min_image_transfer_granularity_depth: 4101 })
+        arr_VkQueueFamilyProperties.push(VkQueueFamilyProperties { queue_flags: 4352, queue_count: 4353, timestamp_valid_bits: 4354, min_image_transfer_granularity_width: 4355, min_image_transfer_granularity_height: 4356, min_image_transfer_granularity_depth: 4357 })
+        let r_VkQueueFamilyProperties = SentinelCheck.check_VkQueueFamilyProperties(arr_VkQueueFamilyProperties.view_of())
+        if r_VkQueueFamilyProperties != 0 { fail = 1 }
+        let arr_VkMemoryRequirements: Vec<VkMemoryRequirements> = Vec.new<VkMemoryRequirements>()
+        arr_VkMemoryRequirements.push(VkMemoryRequirements { size: 1234605616436477952, alignment: 1234605616436477953, memory_type_bits: 4098 })
+        arr_VkMemoryRequirements.push(VkMemoryRequirements { size: 1234605616436478208, alignment: 1234605616436478209, memory_type_bits: 4354 })
+        let r_VkMemoryRequirements = SentinelCheck.check_VkMemoryRequirements(arr_VkMemoryRequirements.view_of())
+        if r_VkMemoryRequirements != 0 { fail = 1 }
+        let arr_VkBufferCreateInfo: Vec<VkBufferCreateInfo> = Vec.new<VkBufferCreateInfo>()
+        arr_VkBufferCreateInfo.push(VkBufferCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, size: 1234605616436477955, usage: 4100, sharing_mode: 4101, queue_family_index_count: 4102, p_queue_family_indices: 1234605616436477959 })
+        arr_VkBufferCreateInfo.push(VkBufferCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, size: 1234605616436478211, usage: 4356, sharing_mode: 4357, queue_family_index_count: 4358, p_queue_family_indices: 1234605616436478215 })
+        let r_VkBufferCreateInfo = SentinelCheck.check_VkBufferCreateInfo(arr_VkBufferCreateInfo.view_of())
+        if r_VkBufferCreateInfo != 0 { fail = 1 }
+        let arr_VkMemoryAllocateInfo: Vec<VkMemoryAllocateInfo> = Vec.new<VkMemoryAllocateInfo>()
+        arr_VkMemoryAllocateInfo.push(VkMemoryAllocateInfo { s_type: 8192, p_next: 1234605616436477953, allocation_size: 1234605616436477954, memory_type_index: 4099 })
+        arr_VkMemoryAllocateInfo.push(VkMemoryAllocateInfo { s_type: -8448, p_next: 1234605616436478209, allocation_size: 1234605616436478210, memory_type_index: 4355 })
+        let r_VkMemoryAllocateInfo = SentinelCheck.check_VkMemoryAllocateInfo(arr_VkMemoryAllocateInfo.view_of())
+        if r_VkMemoryAllocateInfo != 0 { fail = 1 }
+        let arr_VkMemoryAllocateFlagsInfo: Vec<VkMemoryAllocateFlagsInfo> = Vec.new<VkMemoryAllocateFlagsInfo>()
+        arr_VkMemoryAllocateFlagsInfo.push(VkMemoryAllocateFlagsInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, device_mask: 4099 })
+        arr_VkMemoryAllocateFlagsInfo.push(VkMemoryAllocateFlagsInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, device_mask: 4355 })
+        let r_VkMemoryAllocateFlagsInfo = SentinelCheck.check_VkMemoryAllocateFlagsInfo(arr_VkMemoryAllocateFlagsInfo.view_of())
+        if r_VkMemoryAllocateFlagsInfo != 0 { fail = 1 }
+        let arr_VkMappedMemoryRange: Vec<VkMappedMemoryRange> = Vec.new<VkMappedMemoryRange>()
+        arr_VkMappedMemoryRange.push(VkMappedMemoryRange { s_type: 8192, p_next: 1234605616436477953, memory: 1234605616436477954, offset: 1234605616436477955, size: 1234605616436477956 })
+        arr_VkMappedMemoryRange.push(VkMappedMemoryRange { s_type: -8448, p_next: 1234605616436478209, memory: 1234605616436478210, offset: 1234605616436478211, size: 1234605616436478212 })
+        let r_VkMappedMemoryRange = SentinelCheck.check_VkMappedMemoryRange(arr_VkMappedMemoryRange.view_of())
+        if r_VkMappedMemoryRange != 0 { fail = 1 }
+        let arr_VkShaderModuleCreateInfo: Vec<VkShaderModuleCreateInfo> = Vec.new<VkShaderModuleCreateInfo>()
+        arr_VkShaderModuleCreateInfo.push(VkShaderModuleCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, code_size: 1234605616436477955, p_code: 1234605616436477956 })
+        arr_VkShaderModuleCreateInfo.push(VkShaderModuleCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, code_size: 1234605616436478211, p_code: 1234605616436478212 })
+        let r_VkShaderModuleCreateInfo = SentinelCheck.check_VkShaderModuleCreateInfo(arr_VkShaderModuleCreateInfo.view_of())
+        if r_VkShaderModuleCreateInfo != 0 { fail = 1 }
+        let arr_VkPipelineCacheCreateInfo: Vec<VkPipelineCacheCreateInfo> = Vec.new<VkPipelineCacheCreateInfo>()
+        arr_VkPipelineCacheCreateInfo.push(VkPipelineCacheCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, initial_data_size: 1234605616436477955, p_initial_data: 1234605616436477956 })
+        arr_VkPipelineCacheCreateInfo.push(VkPipelineCacheCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, initial_data_size: 1234605616436478211, p_initial_data: 1234605616436478212 })
+        let r_VkPipelineCacheCreateInfo = SentinelCheck.check_VkPipelineCacheCreateInfo(arr_VkPipelineCacheCreateInfo.view_of())
+        if r_VkPipelineCacheCreateInfo != 0 { fail = 1 }
+        let arr_VkDescriptorSetLayoutBinding: Vec<VkDescriptorSetLayoutBinding> = Vec.new<VkDescriptorSetLayoutBinding>()
+        arr_VkDescriptorSetLayoutBinding.push(VkDescriptorSetLayoutBinding { binding: 4096, descriptor_type: 4097, descriptor_count: 4098, stage_flags: 4099, p_immutable_samplers: 1234605616436477956 })
+        arr_VkDescriptorSetLayoutBinding.push(VkDescriptorSetLayoutBinding { binding: 4352, descriptor_type: 4353, descriptor_count: 4354, stage_flags: 4355, p_immutable_samplers: 1234605616436478212 })
+        let r_VkDescriptorSetLayoutBinding = SentinelCheck.check_VkDescriptorSetLayoutBinding(arr_VkDescriptorSetLayoutBinding.view_of())
+        if r_VkDescriptorSetLayoutBinding != 0 { fail = 1 }
+        let arr_VkDescriptorSetLayoutCreateInfo: Vec<VkDescriptorSetLayoutCreateInfo> = Vec.new<VkDescriptorSetLayoutCreateInfo>()
+        arr_VkDescriptorSetLayoutCreateInfo.push(VkDescriptorSetLayoutCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, binding_count: 4099, p_bindings: 1234605616436477956 })
+        arr_VkDescriptorSetLayoutCreateInfo.push(VkDescriptorSetLayoutCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, binding_count: 4355, p_bindings: 1234605616436478212 })
+        let r_VkDescriptorSetLayoutCreateInfo = SentinelCheck.check_VkDescriptorSetLayoutCreateInfo(arr_VkDescriptorSetLayoutCreateInfo.view_of())
+        if r_VkDescriptorSetLayoutCreateInfo != 0 { fail = 1 }
+        let arr_VkDescriptorPoolSize: Vec<VkDescriptorPoolSize> = Vec.new<VkDescriptorPoolSize>()
+        arr_VkDescriptorPoolSize.push(VkDescriptorPoolSize { type_: 4096, descriptor_count: 4097 })
+        arr_VkDescriptorPoolSize.push(VkDescriptorPoolSize { type_: 4352, descriptor_count: 4353 })
+        let r_VkDescriptorPoolSize = SentinelCheck.check_VkDescriptorPoolSize(arr_VkDescriptorPoolSize.view_of())
+        if r_VkDescriptorPoolSize != 0 { fail = 1 }
+        let arr_VkDescriptorPoolCreateInfo: Vec<VkDescriptorPoolCreateInfo> = Vec.new<VkDescriptorPoolCreateInfo>()
+        arr_VkDescriptorPoolCreateInfo.push(VkDescriptorPoolCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, max_sets: 4099, pool_size_count: 4100, p_pool_sizes: 1234605616436477957 })
+        arr_VkDescriptorPoolCreateInfo.push(VkDescriptorPoolCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, max_sets: 4355, pool_size_count: 4356, p_pool_sizes: 1234605616436478213 })
+        let r_VkDescriptorPoolCreateInfo = SentinelCheck.check_VkDescriptorPoolCreateInfo(arr_VkDescriptorPoolCreateInfo.view_of())
+        if r_VkDescriptorPoolCreateInfo != 0 { fail = 1 }
+        let arr_VkDescriptorSetAllocateInfo: Vec<VkDescriptorSetAllocateInfo> = Vec.new<VkDescriptorSetAllocateInfo>()
+        arr_VkDescriptorSetAllocateInfo.push(VkDescriptorSetAllocateInfo { s_type: 8192, p_next: 1234605616436477953, descriptor_pool: 1234605616436477954, descriptor_set_count: 4099, p_set_layouts: 1234605616436477956 })
+        arr_VkDescriptorSetAllocateInfo.push(VkDescriptorSetAllocateInfo { s_type: -8448, p_next: 1234605616436478209, descriptor_pool: 1234605616436478210, descriptor_set_count: 4355, p_set_layouts: 1234605616436478212 })
+        let r_VkDescriptorSetAllocateInfo = SentinelCheck.check_VkDescriptorSetAllocateInfo(arr_VkDescriptorSetAllocateInfo.view_of())
+        if r_VkDescriptorSetAllocateInfo != 0 { fail = 1 }
+        let arr_VkDescriptorBufferInfo: Vec<VkDescriptorBufferInfo> = Vec.new<VkDescriptorBufferInfo>()
+        arr_VkDescriptorBufferInfo.push(VkDescriptorBufferInfo { buffer: 1234605616436477952, offset: 1234605616436477953, range: 1234605616436477954 })
+        arr_VkDescriptorBufferInfo.push(VkDescriptorBufferInfo { buffer: 1234605616436478208, offset: 1234605616436478209, range: 1234605616436478210 })
+        let r_VkDescriptorBufferInfo = SentinelCheck.check_VkDescriptorBufferInfo(arr_VkDescriptorBufferInfo.view_of())
+        if r_VkDescriptorBufferInfo != 0 { fail = 1 }
+        let arr_VkWriteDescriptorSet: Vec<VkWriteDescriptorSet> = Vec.new<VkWriteDescriptorSet>()
+        arr_VkWriteDescriptorSet.push(VkWriteDescriptorSet { s_type: 8192, p_next: 1234605616436477953, dst_set: 1234605616436477954, dst_binding: 4099, dst_array_element: 4100, descriptor_count: 4101, descriptor_type: 4102, p_image_info: 1234605616436477959, p_buffer_info: 1234605616436477960, p_texel_buffer_view: 1234605616436477961 })
+        arr_VkWriteDescriptorSet.push(VkWriteDescriptorSet { s_type: -8448, p_next: 1234605616436478209, dst_set: 1234605616436478210, dst_binding: 4355, dst_array_element: 4356, descriptor_count: 4357, descriptor_type: 4358, p_image_info: 1234605616436478215, p_buffer_info: 1234605616436478216, p_texel_buffer_view: 1234605616436478217 })
+        let r_VkWriteDescriptorSet = SentinelCheck.check_VkWriteDescriptorSet(arr_VkWriteDescriptorSet.view_of())
+        if r_VkWriteDescriptorSet != 0 { fail = 1 }
+        let arr_VkPushConstantRange: Vec<VkPushConstantRange> = Vec.new<VkPushConstantRange>()
+        arr_VkPushConstantRange.push(VkPushConstantRange { stage_flags: 4096, offset: 4097, size: 4098 })
+        arr_VkPushConstantRange.push(VkPushConstantRange { stage_flags: 4352, offset: 4353, size: 4354 })
+        let r_VkPushConstantRange = SentinelCheck.check_VkPushConstantRange(arr_VkPushConstantRange.view_of())
+        if r_VkPushConstantRange != 0 { fail = 1 }
+        let arr_VkPipelineLayoutCreateInfo: Vec<VkPipelineLayoutCreateInfo> = Vec.new<VkPipelineLayoutCreateInfo>()
+        arr_VkPipelineLayoutCreateInfo.push(VkPipelineLayoutCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, set_layout_count: 4099, p_set_layouts: 1234605616436477956, push_constant_range_count: 4101, p_push_constant_ranges: 1234605616436477958 })
+        arr_VkPipelineLayoutCreateInfo.push(VkPipelineLayoutCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, set_layout_count: 4355, p_set_layouts: 1234605616436478212, push_constant_range_count: 4357, p_push_constant_ranges: 1234605616436478214 })
+        let r_VkPipelineLayoutCreateInfo = SentinelCheck.check_VkPipelineLayoutCreateInfo(arr_VkPipelineLayoutCreateInfo.view_of())
+        if r_VkPipelineLayoutCreateInfo != 0 { fail = 1 }
+        let arr_VkSpecializationInfo: Vec<VkSpecializationInfo> = Vec.new<VkSpecializationInfo>()
+        arr_VkSpecializationInfo.push(VkSpecializationInfo { map_entry_count: 4096, p_map_entries: 1234605616436477953, data_size: 1234605616436477954, p_data: 1234605616436477955 })
+        arr_VkSpecializationInfo.push(VkSpecializationInfo { map_entry_count: 4352, p_map_entries: 1234605616436478209, data_size: 1234605616436478210, p_data: 1234605616436478211 })
+        let r_VkSpecializationInfo = SentinelCheck.check_VkSpecializationInfo(arr_VkSpecializationInfo.view_of())
+        if r_VkSpecializationInfo != 0 { fail = 1 }
+        let arr_VkPipelineShaderStageCreateInfo: Vec<VkPipelineShaderStageCreateInfo> = Vec.new<VkPipelineShaderStageCreateInfo>()
+        arr_VkPipelineShaderStageCreateInfo.push(VkPipelineShaderStageCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, stage: 4099, module: 1234605616436477956, p_name: 1234605616436477957, p_specialization_info: 1234605616436477958 })
+        arr_VkPipelineShaderStageCreateInfo.push(VkPipelineShaderStageCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, stage: 4355, module: 1234605616436478212, p_name: 1234605616436478213, p_specialization_info: 1234605616436478214 })
+        let r_VkPipelineShaderStageCreateInfo = SentinelCheck.check_VkPipelineShaderStageCreateInfo(arr_VkPipelineShaderStageCreateInfo.view_of())
+        if r_VkPipelineShaderStageCreateInfo != 0 { fail = 1 }
+        let arr_VkComputePipelineCreateInfo: Vec<VkComputePipelineCreateInfo> = Vec.new<VkComputePipelineCreateInfo>()
+        arr_VkComputePipelineCreateInfo.push(VkComputePipelineCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, stage: VkPipelineShaderStageCreateInfo { s_type: 8492, p_next: 1234605616436478253, flags: 4398, stage: 4399, module: 1234605616436478256, p_name: 1234605616436478257, p_specialization_info: 1234605616436478258 }, layout: 1234605616436477956, base_pipeline_handle: 1234605616436477957, base_pipeline_index: 8198 })
+        arr_VkComputePipelineCreateInfo.push(VkComputePipelineCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, stage: VkPipelineShaderStageCreateInfo { s_type: -8748, p_next: 1234605616436478509, flags: 4654, stage: 4655, module: 1234605616436478512, p_name: 1234605616436478513, p_specialization_info: 1234605616436478514 }, layout: 1234605616436478212, base_pipeline_handle: 1234605616436478213, base_pipeline_index: -8454 })
+        let r_VkComputePipelineCreateInfo = SentinelCheck.check_VkComputePipelineCreateInfo(arr_VkComputePipelineCreateInfo.view_of())
+        if r_VkComputePipelineCreateInfo != 0 { fail = 1 }
+        let arr_VkCommandPoolCreateInfo: Vec<VkCommandPoolCreateInfo> = Vec.new<VkCommandPoolCreateInfo>()
+        arr_VkCommandPoolCreateInfo.push(VkCommandPoolCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, queue_family_index: 4099 })
+        arr_VkCommandPoolCreateInfo.push(VkCommandPoolCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, queue_family_index: 4355 })
+        let r_VkCommandPoolCreateInfo = SentinelCheck.check_VkCommandPoolCreateInfo(arr_VkCommandPoolCreateInfo.view_of())
+        if r_VkCommandPoolCreateInfo != 0 { fail = 1 }
+        let arr_VkCommandBufferAllocateInfo: Vec<VkCommandBufferAllocateInfo> = Vec.new<VkCommandBufferAllocateInfo>()
+        arr_VkCommandBufferAllocateInfo.push(VkCommandBufferAllocateInfo { s_type: 8192, p_next: 1234605616436477953, command_pool: 1234605616436477954, level: 4099, command_buffer_count: 4100 })
+        arr_VkCommandBufferAllocateInfo.push(VkCommandBufferAllocateInfo { s_type: -8448, p_next: 1234605616436478209, command_pool: 1234605616436478210, level: 4355, command_buffer_count: 4356 })
+        let r_VkCommandBufferAllocateInfo = SentinelCheck.check_VkCommandBufferAllocateInfo(arr_VkCommandBufferAllocateInfo.view_of())
+        if r_VkCommandBufferAllocateInfo != 0 { fail = 1 }
+        let arr_VkCommandBufferBeginInfo: Vec<VkCommandBufferBeginInfo> = Vec.new<VkCommandBufferBeginInfo>()
+        arr_VkCommandBufferBeginInfo.push(VkCommandBufferBeginInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, p_inheritance_info: 1234605616436477955 })
+        arr_VkCommandBufferBeginInfo.push(VkCommandBufferBeginInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, p_inheritance_info: 1234605616436478211 })
+        let r_VkCommandBufferBeginInfo = SentinelCheck.check_VkCommandBufferBeginInfo(arr_VkCommandBufferBeginInfo.view_of())
+        if r_VkCommandBufferBeginInfo != 0 { fail = 1 }
+        let arr_VkSubmitInfo: Vec<VkSubmitInfo> = Vec.new<VkSubmitInfo>()
+        arr_VkSubmitInfo.push(VkSubmitInfo { s_type: 8192, p_next: 1234605616436477953, wait_semaphore_count: 4098, p_wait_semaphores: 1234605616436477955, p_wait_dst_stage_mask: 1234605616436477956, command_buffer_count: 4101, p_command_buffers: 1234605616436477958, signal_semaphore_count: 4103, p_signal_semaphores: 1234605616436477960 })
+        arr_VkSubmitInfo.push(VkSubmitInfo { s_type: -8448, p_next: 1234605616436478209, wait_semaphore_count: 4354, p_wait_semaphores: 1234605616436478211, p_wait_dst_stage_mask: 1234605616436478212, command_buffer_count: 4357, p_command_buffers: 1234605616436478214, signal_semaphore_count: 4359, p_signal_semaphores: 1234605616436478216 })
+        let r_VkSubmitInfo = SentinelCheck.check_VkSubmitInfo(arr_VkSubmitInfo.view_of())
+        if r_VkSubmitInfo != 0 { fail = 1 }
+        let arr_VkTimelineSemaphoreSubmitInfo: Vec<VkTimelineSemaphoreSubmitInfo> = Vec.new<VkTimelineSemaphoreSubmitInfo>()
+        arr_VkTimelineSemaphoreSubmitInfo.push(VkTimelineSemaphoreSubmitInfo { s_type: 8192, p_next: 1234605616436477953, wait_semaphore_value_count: 4098, p_wait_semaphore_values: 1234605616436477955, signal_semaphore_value_count: 4100, p_signal_semaphore_values: 1234605616436477957 })
+        arr_VkTimelineSemaphoreSubmitInfo.push(VkTimelineSemaphoreSubmitInfo { s_type: -8448, p_next: 1234605616436478209, wait_semaphore_value_count: 4354, p_wait_semaphore_values: 1234605616436478211, signal_semaphore_value_count: 4356, p_signal_semaphore_values: 1234605616436478213 })
+        let r_VkTimelineSemaphoreSubmitInfo = SentinelCheck.check_VkTimelineSemaphoreSubmitInfo(arr_VkTimelineSemaphoreSubmitInfo.view_of())
+        if r_VkTimelineSemaphoreSubmitInfo != 0 { fail = 1 }
+        let arr_VkBufferCopy: Vec<VkBufferCopy> = Vec.new<VkBufferCopy>()
+        arr_VkBufferCopy.push(VkBufferCopy { src_offset: 1234605616436477952, dst_offset: 1234605616436477953, size: 1234605616436477954 })
+        arr_VkBufferCopy.push(VkBufferCopy { src_offset: 1234605616436478208, dst_offset: 1234605616436478209, size: 1234605616436478210 })
+        let r_VkBufferCopy = SentinelCheck.check_VkBufferCopy(arr_VkBufferCopy.view_of())
+        if r_VkBufferCopy != 0 { fail = 1 }
+        let arr_VkMemoryBarrier: Vec<VkMemoryBarrier> = Vec.new<VkMemoryBarrier>()
+        arr_VkMemoryBarrier.push(VkMemoryBarrier { s_type: 8192, p_next: 1234605616436477953, src_access_mask: 4098, dst_access_mask: 4099 })
+        arr_VkMemoryBarrier.push(VkMemoryBarrier { s_type: -8448, p_next: 1234605616436478209, src_access_mask: 4354, dst_access_mask: 4355 })
+        let r_VkMemoryBarrier = SentinelCheck.check_VkMemoryBarrier(arr_VkMemoryBarrier.view_of())
+        if r_VkMemoryBarrier != 0 { fail = 1 }
+        let arr_VkBufferMemoryBarrier: Vec<VkBufferMemoryBarrier> = Vec.new<VkBufferMemoryBarrier>()
+        arr_VkBufferMemoryBarrier.push(VkBufferMemoryBarrier { s_type: 8192, p_next: 1234605616436477953, src_access_mask: 4098, dst_access_mask: 4099, src_queue_family_index: 4100, dst_queue_family_index: 4101, buffer: 1234605616436477958, offset: 1234605616436477959, size: 1234605616436477960 })
+        arr_VkBufferMemoryBarrier.push(VkBufferMemoryBarrier { s_type: -8448, p_next: 1234605616436478209, src_access_mask: 4354, dst_access_mask: 4355, src_queue_family_index: 4356, dst_queue_family_index: 4357, buffer: 1234605616436478214, offset: 1234605616436478215, size: 1234605616436478216 })
+        let r_VkBufferMemoryBarrier = SentinelCheck.check_VkBufferMemoryBarrier(arr_VkBufferMemoryBarrier.view_of())
+        if r_VkBufferMemoryBarrier != 0 { fail = 1 }
+        let arr_VkFenceCreateInfo: Vec<VkFenceCreateInfo> = Vec.new<VkFenceCreateInfo>()
+        arr_VkFenceCreateInfo.push(VkFenceCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098 })
+        arr_VkFenceCreateInfo.push(VkFenceCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354 })
+        let r_VkFenceCreateInfo = SentinelCheck.check_VkFenceCreateInfo(arr_VkFenceCreateInfo.view_of())
+        if r_VkFenceCreateInfo != 0 { fail = 1 }
+        let arr_VkSemaphoreTypeCreateInfo: Vec<VkSemaphoreTypeCreateInfo> = Vec.new<VkSemaphoreTypeCreateInfo>()
+        arr_VkSemaphoreTypeCreateInfo.push(VkSemaphoreTypeCreateInfo { s_type: 8192, p_next: 1234605616436477953, semaphore_type: 4098, initial_value: 1234605616436477955 })
+        arr_VkSemaphoreTypeCreateInfo.push(VkSemaphoreTypeCreateInfo { s_type: -8448, p_next: 1234605616436478209, semaphore_type: 4354, initial_value: 1234605616436478211 })
+        let r_VkSemaphoreTypeCreateInfo = SentinelCheck.check_VkSemaphoreTypeCreateInfo(arr_VkSemaphoreTypeCreateInfo.view_of())
+        if r_VkSemaphoreTypeCreateInfo != 0 { fail = 1 }
+        let arr_VkSemaphoreCreateInfo: Vec<VkSemaphoreCreateInfo> = Vec.new<VkSemaphoreCreateInfo>()
+        arr_VkSemaphoreCreateInfo.push(VkSemaphoreCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098 })
+        arr_VkSemaphoreCreateInfo.push(VkSemaphoreCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354 })
+        let r_VkSemaphoreCreateInfo = SentinelCheck.check_VkSemaphoreCreateInfo(arr_VkSemaphoreCreateInfo.view_of())
+        if r_VkSemaphoreCreateInfo != 0 { fail = 1 }
+        let arr_VkSemaphoreWaitInfo: Vec<VkSemaphoreWaitInfo> = Vec.new<VkSemaphoreWaitInfo>()
+        arr_VkSemaphoreWaitInfo.push(VkSemaphoreWaitInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, semaphore_count: 4099, p_semaphores: 1234605616436477956, p_values: 1234605616436477957 })
+        arr_VkSemaphoreWaitInfo.push(VkSemaphoreWaitInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, semaphore_count: 4355, p_semaphores: 1234605616436478212, p_values: 1234605616436478213 })
+        let r_VkSemaphoreWaitInfo = SentinelCheck.check_VkSemaphoreWaitInfo(arr_VkSemaphoreWaitInfo.view_of())
+        if r_VkSemaphoreWaitInfo != 0 { fail = 1 }
+        let arr_VkSemaphoreSignalInfo: Vec<VkSemaphoreSignalInfo> = Vec.new<VkSemaphoreSignalInfo>()
+        arr_VkSemaphoreSignalInfo.push(VkSemaphoreSignalInfo { s_type: 8192, p_next: 1234605616436477953, semaphore: 1234605616436477954, value: 1234605616436477955 })
+        arr_VkSemaphoreSignalInfo.push(VkSemaphoreSignalInfo { s_type: -8448, p_next: 1234605616436478209, semaphore: 1234605616436478210, value: 1234605616436478211 })
+        let r_VkSemaphoreSignalInfo = SentinelCheck.check_VkSemaphoreSignalInfo(arr_VkSemaphoreSignalInfo.view_of())
+        if r_VkSemaphoreSignalInfo != 0 { fail = 1 }
+        let arr_VkQueryPoolCreateInfo: Vec<VkQueryPoolCreateInfo> = Vec.new<VkQueryPoolCreateInfo>()
+        arr_VkQueryPoolCreateInfo.push(VkQueryPoolCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, query_type: 4099, query_count: 4100, pipeline_statistics: 4101 })
+        arr_VkQueryPoolCreateInfo.push(VkQueryPoolCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, query_type: 4355, query_count: 4356, pipeline_statistics: 4357 })
+        let r_VkQueryPoolCreateInfo = SentinelCheck.check_VkQueryPoolCreateInfo(arr_VkQueryPoolCreateInfo.view_of())
+        if r_VkQueryPoolCreateInfo != 0 { fail = 1 }
+        let arr_VkBufferDeviceAddressInfo: Vec<VkBufferDeviceAddressInfo> = Vec.new<VkBufferDeviceAddressInfo>()
+        arr_VkBufferDeviceAddressInfo.push(VkBufferDeviceAddressInfo { s_type: 8192, p_next: 1234605616436477953, buffer: 1234605616436477954 })
+        arr_VkBufferDeviceAddressInfo.push(VkBufferDeviceAddressInfo { s_type: -8448, p_next: 1234605616436478209, buffer: 1234605616436478210 })
+        let r_VkBufferDeviceAddressInfo = SentinelCheck.check_VkBufferDeviceAddressInfo(arr_VkBufferDeviceAddressInfo.view_of())
+        if r_VkBufferDeviceAddressInfo != 0 { fail = 1 }
+        let arr_VkDescriptorImageInfo: Vec<VkDescriptorImageInfo> = Vec.new<VkDescriptorImageInfo>()
+        arr_VkDescriptorImageInfo.push(VkDescriptorImageInfo { sampler: 1234605616436477952, image_view: 1234605616436477953, image_layout: 8194 })
+        arr_VkDescriptorImageInfo.push(VkDescriptorImageInfo { sampler: 1234605616436478208, image_view: 1234605616436478209, image_layout: -8450 })
+        let r_VkDescriptorImageInfo = SentinelCheck.check_VkDescriptorImageInfo(arr_VkDescriptorImageInfo.view_of())
+        if r_VkDescriptorImageInfo != 0 { fail = 1 }
+        let arr_VkImageCreateInfo: Vec<VkImageCreateInfo> = Vec.new<VkImageCreateInfo>()
+        arr_VkImageCreateInfo.push(VkImageCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, image_type: 8195, format: 8196, extent_width: 4101, extent_height: 4102, extent_depth: 4103, mip_levels: 4104, array_layers: 4105, samples: 4106, tiling: 8203, usage: 4108, sharing_mode: 4109, queue_family_index_count: 4110, p_queue_family_indices: 1234605616436477967, initial_layout: 8208 })
+        arr_VkImageCreateInfo.push(VkImageCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, image_type: -8451, format: -8452, extent_width: 4357, extent_height: 4358, extent_depth: 4359, mip_levels: 4360, array_layers: 4361, samples: 4362, tiling: -8459, usage: 4364, sharing_mode: 4365, queue_family_index_count: 4366, p_queue_family_indices: 1234605616436478223, initial_layout: -8464 })
+        let r_VkImageCreateInfo = SentinelCheck.check_VkImageCreateInfo(arr_VkImageCreateInfo.view_of())
+        if r_VkImageCreateInfo != 0 { fail = 1 }
+        let arr_VkImageViewCreateInfo: Vec<VkImageViewCreateInfo> = Vec.new<VkImageViewCreateInfo>()
+        arr_VkImageViewCreateInfo.push(VkImageViewCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, image: 1234605616436477955, view_type: 8196, format: 8197, comp_r: 8198, comp_g: 8199, comp_b: 8200, comp_a: 8201, aspect_mask: 4106, base_mip_level: 4107, level_count: 4108, base_array_layer: 4109, layer_count: 4110 })
+        arr_VkImageViewCreateInfo.push(VkImageViewCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, image: 1234605616436478211, view_type: -8452, format: -8453, comp_r: -8454, comp_g: -8455, comp_b: -8456, comp_a: -8457, aspect_mask: 4362, base_mip_level: 4363, level_count: 4364, base_array_layer: 4365, layer_count: 4366 })
+        let r_VkImageViewCreateInfo = SentinelCheck.check_VkImageViewCreateInfo(arr_VkImageViewCreateInfo.view_of())
+        if r_VkImageViewCreateInfo != 0 { fail = 1 }
+        let arr_VkBufferImageCopy: Vec<VkBufferImageCopy> = Vec.new<VkBufferImageCopy>()
+        arr_VkBufferImageCopy.push(VkBufferImageCopy { buffer_offset: 1234605616436477952, buffer_row_length: 4097, buffer_image_height: 4098, aspect_mask: 4099, mip_level: 4100, base_array_layer: 4101, layer_count: 4102, offset_x: 8199, offset_y: 8200, offset_z: 8201, extent_width: 4106, extent_height: 4107, extent_depth: 4108 })
+        arr_VkBufferImageCopy.push(VkBufferImageCopy { buffer_offset: 1234605616436478208, buffer_row_length: 4353, buffer_image_height: 4354, aspect_mask: 4355, mip_level: 4356, base_array_layer: 4357, layer_count: 4358, offset_x: -8455, offset_y: -8456, offset_z: -8457, extent_width: 4362, extent_height: 4363, extent_depth: 4364 })
+        let r_VkBufferImageCopy = SentinelCheck.check_VkBufferImageCopy(arr_VkBufferImageCopy.view_of())
+        if r_VkBufferImageCopy != 0 { fail = 1 }
+        let arr_VkMemoryBarrier2: Vec<VkMemoryBarrier2> = Vec.new<VkMemoryBarrier2>()
+        arr_VkMemoryBarrier2.push(VkMemoryBarrier2 { s_type: 8192, p_next: 1234605616436477953, src_stage_mask: 1234605616436477954, src_access_mask: 1234605616436477955, dst_stage_mask: 1234605616436477956, dst_access_mask: 1234605616436477957 })
+        arr_VkMemoryBarrier2.push(VkMemoryBarrier2 { s_type: -8448, p_next: 1234605616436478209, src_stage_mask: 1234605616436478210, src_access_mask: 1234605616436478211, dst_stage_mask: 1234605616436478212, dst_access_mask: 1234605616436478213 })
+        let r_VkMemoryBarrier2 = SentinelCheck.check_VkMemoryBarrier2(arr_VkMemoryBarrier2.view_of())
+        if r_VkMemoryBarrier2 != 0 { fail = 1 }
+        let arr_VkDependencyInfo: Vec<VkDependencyInfo> = Vec.new<VkDependencyInfo>()
+        arr_VkDependencyInfo.push(VkDependencyInfo { s_type: 8192, p_next: 1234605616436477953, dependency_flags: 4098, memory_barrier_count: 4099, p_memory_barriers: 1234605616436477956, buffer_memory_barrier_count: 4101, p_buffer_memory_barriers: 1234605616436477958, image_memory_barrier_count: 4103, p_image_memory_barriers: 1234605616436477960 })
+        arr_VkDependencyInfo.push(VkDependencyInfo { s_type: -8448, p_next: 1234605616436478209, dependency_flags: 4354, memory_barrier_count: 4355, p_memory_barriers: 1234605616436478212, buffer_memory_barrier_count: 4357, p_buffer_memory_barriers: 1234605616436478214, image_memory_barrier_count: 4359, p_image_memory_barriers: 1234605616436478216 })
+        let r_VkDependencyInfo = SentinelCheck.check_VkDependencyInfo(arr_VkDependencyInfo.view_of())
+        if r_VkDependencyInfo != 0 { fail = 1 }
+        let arr_VkSamplerCreateInfo: Vec<VkSamplerCreateInfo> = Vec.new<VkSamplerCreateInfo>()
+        arr_VkSamplerCreateInfo.push(VkSamplerCreateInfo { s_type: 8192, p_next: 1234605616436477953, flags: 4098, mag_filter: 8195, min_filter: 8196, mipmap_mode: 8197, address_mode_u: 8198, address_mode_v: 8199, address_mode_w: 8200, mip_lod_bias: 10.0, anisotropy_enable: 4106, max_anisotropy: 12.0, compare_enable: 4108, compare_op: 8205, min_lod: 15.0, max_lod: 16.0, border_color: 8208, unnormalized_coordinates: 4113 })
+        arr_VkSamplerCreateInfo.push(VkSamplerCreateInfo { s_type: -8448, p_next: 1234605616436478209, flags: 4354, mag_filter: -8451, min_filter: -8452, mipmap_mode: -8453, address_mode_u: -8454, address_mode_v: -8455, address_mode_w: -8456, mip_lod_bias: 11.0, anisotropy_enable: 4362, max_anisotropy: 13.0, compare_enable: 4364, compare_op: -8461, min_lod: 16.0, max_lod: 17.0, border_color: -8464, unnormalized_coordinates: 4369 })
+        let r_VkSamplerCreateInfo = SentinelCheck.check_VkSamplerCreateInfo(arr_VkSamplerCreateInfo.view_of())
+        if r_VkSamplerCreateInfo != 0 { fail = 1 }
+        let arr_VkDebugUtilsObjectNameInfoEXT: Vec<VkDebugUtilsObjectNameInfoEXT> = Vec.new<VkDebugUtilsObjectNameInfoEXT>()
+        arr_VkDebugUtilsObjectNameInfoEXT.push(VkDebugUtilsObjectNameInfoEXT { s_type: 8192, p_next: 1234605616436477953, object_type: 8194, object_handle: 1234605616436477955, p_object_name: 1234605616436477956 })
+        arr_VkDebugUtilsObjectNameInfoEXT.push(VkDebugUtilsObjectNameInfoEXT { s_type: -8448, p_next: 1234605616436478209, object_type: -8450, object_handle: 1234605616436478211, p_object_name: 1234605616436478212 })
+        let r_VkDebugUtilsObjectNameInfoEXT = SentinelCheck.check_VkDebugUtilsObjectNameInfoEXT(arr_VkDebugUtilsObjectNameInfoEXT.view_of())
+        if r_VkDebugUtilsObjectNameInfoEXT != 0 { fail = 1 }
+        if fail == 0 {
+            std.sys.Stdio.eprintln("SENTINEL_OK checked=47")
+        } else {
+            std.sys.Stdio.eprintln("SENTINEL_FAIL")
+        }
+    }
+}

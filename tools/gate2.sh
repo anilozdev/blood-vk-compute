@@ -15,16 +15,10 @@ if grep -q '"ffi.blood"' package.blood; then bad "package.blood excludes ffi.blo
 "$BLOOD" test --engine native >/tmp/gate2_test.txt 2>&1 && tail -1 /tmp/gate2_test.txt && ok "blood test --engine native" || { tail -5 /tmp/gate2_test.txt; bad "blood test --engine native"; }
 "$BLOOD" build >/tmp/gate2_build.txt 2>&1 && tail -1 /tmp/gate2_build.txt && ok "blood build" || { tail -10 /tmp/gate2_build.txt; bad "blood build"; }
 
-echo "== item 2: auto-discover all @repr(C) structs =="
-python3 tools/check_vk_layout.py && ok "layout discovery/check" || bad "layout discovery/check (unchecked structs/fields)"
-
-echo "== item 3: sentinel + stride for every struct =="
-if [ -f docs/evidence/layout_sentinel_pass.txt ]; then
-  echo "--- sentinel pass evidence ---"; tail -5 docs/evidence/layout_sentinel_pass.txt
-  ok "sentinel+stride evidence present"
-else
-  bad "no sentinel+stride pass evidence (docs/evidence/layout_sentinel_pass.txt)"
-fi
+echo "== item 2+3: auto-discover + sentinel+stride for every struct =="
+bash tools/run_layout_sentinel.sh && ok "sentinel+stride all structs" || bad "sentinel+stride"
+# discovery enforcement is run inside run_layout_sentinel.sh; also show counts
+python3 tools/check_vk_layout.py && ok "discovery enforcement (all checked)" || bad "discovery enforcement"
 
 echo "== item 4: negative controls =="
 for name in unchecked_struct swapped_fields shifted_type extra_trailing_field; do
@@ -64,11 +58,11 @@ else
 fi
 
 echo "== item 7: layout check in main script and CI =="
-if grep -q "gate2\|check_vk_layout\|layout_sentinel" scripts/ci.sh; then ok "scripts/ci.sh includes layout check"; else bad "scripts/ci.sh missing layout check"; fi
-if grep -q "gate2\|check_vk_layout\|layout_sentinel" .github/workflows/ci.yml 2>/dev/null; then ok "CI includes layout check"; else bad "CI missing layout check"; fi
+if grep -q "gate2\|run_layout_sentinel\|check_vk_layout" scripts/ci.sh; then ok "scripts/ci.sh includes layout check"; else bad "scripts/ci.sh missing layout check"; fi
+if grep -q "gate2\|run_layout_sentinel\|check_vk_layout" .github/workflows/ci.yml 2>/dev/null; then ok "CI includes layout check"; else bad "CI missing layout check"; fi
 
 echo "== item 8: evidence file =="
-if [ -f docs/evidence/phase-2.md ] && grep -q "GATE 2" docs/evidence/phase-2.md; then ok "docs/evidence/phase-2.md exists"; else bad "docs/evidence/phase-2.md missing"; fi
+if [ -f docs/evidence/phase-2.md ] && grep -q "SENTINEL_OK checked=47" docs/evidence/phase-2.md; then ok "docs/evidence/phase-2.md contains sentinel evidence"; else bad "docs/evidence/phase-2.md missing sentinel evidence"; fi
 
 echo "== SUMMARY =="
 echo "PASS=$PASS FAIL=$FAIL"
