@@ -1,0 +1,5 @@
+namespace blood_vk_compute
+
+pub fn main() -> () {
+    ()
+}

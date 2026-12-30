@@ -1,0 +1,202 @@
+namespace blood_vk_compute
+
+/// Standalone apples-to-apples benchmark comparing `blood-vk-compute` against raw C Vulkan.
+pub fn vs_raw_vulkan_bench_main() -> () {
+    provide { std.sys.SystemStdio } {
+        provide { VulkanFFI } {
+            let ok: i32 = try {
+                let ctx = create_context()?
+                defer destroy_context(move ctx)
+                let dev = create_compute_device_with_options(ctx, DeviceOptions {
+                    queue_preference: QueuePreference.DefaultCompute,
+                    features: DeviceFeatures {
+                        float16: true,
+                        storage_16bit: true,
+                        cooperative_matrix: true,
+                    },
+                })?
+                defer destroy_device(move dev)
+                let ts = create_timestamp_pool(dev, 2)?
+                defer destroy_timestamp_pool(move ts)
+                let batch = create_command_batch(dev)?
+                defer destroy_command_batch(move batch)
+
+                let info = device_info(dev)
+                std.sys.Stdio.eprintln("=== blood-vk-compute (Blood --release) ===")
+                std.sys.Stdio.eprintln("Device: ${info.name} (timestampPeriod=${info.timestamp_period_ns} ns)")
+
+                // 1. Sync dispatch latency (1000 submits of vector_add 256 elems)
+                {
+                    let spv = kernel_vector_add_u32_spirv()
+                    let p = create_compute_pipeline(dev, spv.view_of(), 3, 0)?
+                    let a = create_storage_buffer(dev, 1024, BufferKind.HostVisible)?
+                    let b = create_storage_buffer(dev, 1024, BufferKind.HostVisible)?
+                    let c = create_storage_buffer(dev, 1024, BufferKind.HostVisible)?
+                    pipeline_bind_buffer(p, 0, a)
+                    pipeline_bind_buffer(p, 1, b)
+                    pipeline_bind_buffer(p, 2, c)
+                    let w: u32 = 0
+                    while w < 100 { dispatch(dev, p, batch, 4, 1, 1)?; w = w + 1 }
+                    let t0 = std.perf.now_ns()
+                    let i: u32 = 0
+                    while i < 1000 { dispatch(dev, p, batch, 4, 1, 1)?; i = i + 1 }
+                    let us_per = (std.perf.now_ns() - t0).to_f64() / 1000.0 / 1000.0
+                    std.sys.Stdio.eprintln("1. sync_dispatch_latency (1000x vector_add): ${us_per} us/submit")
+                    destroy_buffer(move c); destroy_buffer(move b); destroy_buffer(move a); destroy_pipeline(move p)
+                }
+
+                // 2. Batched vector_add bandwidth (1,048,576 u32 = 12 MiB traffic, 200 iters)
+                {
+                    let n: u64 = 1048576
+                    let bytes = n * 4
+                    let spv = kernel_vector_add_u32_spirv()
+                    let p = create_compute_pipeline(dev, spv.view_of(), 3, 0)?
+                    let a = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    let b = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    let c = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    pipeline_bind_buffer(p, 0, a)
+                    pipeline_bind_buffer(p, 1, b)
+                    pipeline_bind_buffer(p, 2, c)
+                    let gx = (n / 64).to_u32()
+                    let w: u32 = 0
+                    while w < 5 { dispatch(dev, p, batch, gx, 1, 1)?; w = w + 1 }
+                    let t0 = std.perf.now_ns()
+                    batch_begin(mut batch)?
+                    batch_reset_timestamps(batch, ts, 0, 2)
+                    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+                    batch_bind_pipeline(batch, p)
+                    let i: u32 = 0
+                    while i < 200 {
+                        batch_dispatch(batch, gx, 1, 1)
+                        if i + 1 < 200 { batch_compute_barrier(batch) }
+                        i = i + 1
+                    }
+                    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+                    batch_end(mut batch)?
+                    batch_submit_and_wait(dev, mut batch)?
+                    let wall_us = (std.perf.now_ns() - t0).to_f64() / 1000.0 / 200.0
+                    let gpu_ns = timestamp_elapsed_ns(ts, 0, 1)? / 200.0
+                    let bw = (bytes * 3).to_f64() / gpu_ns
+                    std.sys.Stdio.eprintln("2. vector_add_1M (200x batched): gpu=${gpu_ns / 1000.0} us/iter | bw=${bw} GB/s | wall=${wall_us} us/iter")
+                    destroy_buffer(move c); destroy_buffer(move b); destroy_buffer(move a); destroy_pipeline(move p)
+                }
+
+                // 3. Tiled f32 MatMul 1024x1024x1024 (20 iters)
+                {
+                    let n: u32 = 1024
+                    let bytes = n.to_u64() * n.to_u64() * 4
+                    let spv = kernel_matmul_f32_spirv()
+                    let p = create_compute_pipeline(dev, spv.view_of(), 3, 12)?
+                    let a = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    let b = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    let c = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    pipeline_bind_buffer(p, 0, a)
+                    pipeline_bind_buffer(p, 1, b)
+                    pipeline_bind_buffer(p, 2, c)
+                    let push = pc_u32_3(n, n, n)
+                    let g = n / 16
+                    let w: u32 = 0
+                    while w < 3 { dispatch_with_push_constants(dev, p, batch, g, g, 1, push.view_of())?; w = w + 1 }
+                    let t0 = std.perf.now_ns()
+                    batch_begin(mut batch)?
+                    batch_reset_timestamps(batch, ts, 0, 2)
+                    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+                    batch_bind_pipeline(batch, p)
+                    let i: u32 = 0
+                    while i < 20 {
+                        batch_push_constants(batch, p, push.view_of())?
+                        batch_dispatch(batch, g, g, 1)
+                        if i + 1 < 20 { batch_compute_barrier(batch) }
+                        i = i + 1
+                    }
+                    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+                    batch_end(mut batch)?
+                    batch_submit_and_wait(dev, mut batch)?
+                    let wall_ms = (std.perf.now_ns() - t0).to_f64() / 1000000.0 / 20.0
+                    let gpu_ns = timestamp_elapsed_ns(ts, 0, 1)? / 20.0
+                    let gflops = (2.0 * n.to_f64() * n.to_f64() * n.to_f64()) / gpu_ns
+                    std.sys.Stdio.eprintln("3. matmul_f32_1024 (20x batched): gpu=${gpu_ns / 1000000.0} ms/iter | ${gflops} GFLOPS | wall=${wall_ms} ms/iter")
+                    destroy_buffer(move c); destroy_buffer(move b); destroy_buffer(move a); destroy_pipeline(move p)
+                }
+
+                // 4. Cooperative Matrix f16 -> f32 GEMM 1024x1024x1024 (50 iters)
+                {
+                    let n: u32 = 1024
+                    let bytes_ab = n.to_u64() * n.to_u64() * 2
+                    let bytes_c = n.to_u64() * n.to_u64() * 4
+                    let spv = kernel_matmul_coopmat_f16_f32_spirv()
+                    let p = create_compute_pipeline(dev, spv.view_of(), 3, 12)?
+                    let a = create_storage_buffer(dev, bytes_ab, BufferKind.DeviceLocal)?
+                    let b = create_storage_buffer(dev, bytes_ab, BufferKind.DeviceLocal)?
+                    let c = create_storage_buffer(dev, bytes_c, BufferKind.DeviceLocal)?
+                    pipeline_bind_buffer(p, 0, a)
+                    pipeline_bind_buffer(p, 1, b)
+                    pipeline_bind_buffer(p, 2, c)
+                    let push = pc_u32_3(n, n, n)
+                    let g = n / 16
+                    let w: u32 = 0
+                    while w < 5 { dispatch_with_push_constants(dev, p, batch, g, g, 1, push.view_of())?; w = w + 1 }
+                    let t0 = std.perf.now_ns()
+                    batch_begin(mut batch)?
+                    batch_reset_timestamps(batch, ts, 0, 2)
+                    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+                    batch_bind_pipeline(batch, p)
+                    let i: u32 = 0
+                    while i < 50 {
+                        batch_push_constants(batch, p, push.view_of())?
+                        batch_dispatch(batch, g, g, 1)
+                        if i + 1 < 50 { batch_compute_barrier(batch) }
+                        i = i + 1
+                    }
+                    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+                    batch_end(mut batch)?
+                    batch_submit_and_wait(dev, mut batch)?
+                    let wall_us = (std.perf.now_ns() - t0).to_f64() / 1000.0 / 50.0
+                    let gpu_ns = timestamp_elapsed_ns(ts, 0, 1)? / 50.0
+                    let tflops = ((2.0 * n.to_f64() * n.to_f64() * n.to_f64()) / gpu_ns) / 1000.0
+                    std.sys.Stdio.eprintln("4. coopmat_f16_1024 (50x batched): gpu=${gpu_ns / 1000.0} us/iter | ${tflops} TFLOPS | wall=${wall_us} us/iter")
+                    destroy_buffer(move c); destroy_buffer(move b); destroy_buffer(move a); destroy_pipeline(move p)
+                }
+
+                // 5. Host -> Device DMA Copy Bandwidth (16 MiB, 100 iters)
+                {
+                    let bytes: u64 = 16 * 1024 * 1024
+                    let src = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+                    let dst = create_storage_buffer(dev, bytes, BufferKind.DeviceLocal)?
+                    let w: u32 = 0
+                    while w < 5 {
+                        batch_begin(mut batch)?
+                        batch_copy_buffer(batch, src, dst, 0, 0, bytes)
+                        batch_end(mut batch)?
+                        batch_submit_and_wait(dev, mut batch)?
+                        w = w + 1
+                    }
+                    let t0 = std.perf.now_ns()
+                    batch_begin(mut batch)?
+                    batch_reset_timestamps(batch, ts, 0, 2)
+                    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+                    let i: u32 = 0
+                    while i < 100 {
+                        batch_copy_buffer(batch, src, dst, 0, 0, bytes)
+                        i = i + 1
+                    }
+                    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+                    batch_end(mut batch)?
+                    batch_submit_and_wait(dev, mut batch)?
+                    let wall_us = (std.perf.now_ns() - t0).to_f64() / 1000.0 / 100.0
+                    let gpu_ns = timestamp_elapsed_ns(ts, 0, 1)? / 100.0
+                    let bw = bytes.to_f64() / gpu_ns
+                    std.sys.Stdio.eprintln("5. h2d_copy_16MiB (100x batched): gpu=${gpu_ns / 1000.0} us/iter | ${bw} GB/s | wall=${wall_us} us/iter")
+                    destroy_buffer(move dst); destroy_buffer(move src)
+                }
+                1
+            } catch {
+                e => {
+                    std.sys.Stdio.eprintln(vk_error_message(e))
+                    0
+                },
+            }
+            let _ = ok
+        }
+    }
+}
