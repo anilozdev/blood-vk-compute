@@ -1,0 +1,13 @@
+query-v2 test scope=workspace
+blood_vk_compute.null dispatch returns SymbolNotFound (-1001) (depth 0, Direct) native
+  fail cases=1: blood trap: assertion_failed in blood_vk_compute:blood_vk_compute.VulkanFFI.Loaded at src/vk/ffi.blood:1091
+backtrace:
+  #0 blood_vk_compute_blood_vk_compute.VulkanFFI.Loaded_645a1092e5ae7 (0x561adb202d76)
+  #1 blood_vk_compute_blood_vk_compute.null_dispatch_returns_SymbolNo (0x561adb202e9b)
+  #2 entry.report (0x561adb20347b)
+  #3 main (0x561adb203808)
+  #4 0x7f7292e27ccd
+  #5 0x7ffce8fba1fd
+
+  rerun: blood test 'blood_vk_compute.null dispatch returns SymbolNotFound (-1001)' --engine native
+listed=0 picked=1 executed=1 passed=0 failed=1 skipped=0 refused=0

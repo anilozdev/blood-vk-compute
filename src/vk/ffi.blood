@@ -712,117 +712,104 @@ pub struct VkDebugUtilsObjectNameInfoEXT {
     pub p_object_name: u64
 }
 
-/// Raw Vulkan C API bindings.
-///
-/// Callers must provide this service at a root/test boundary.
-pub extern service VulkanFFI {
-    fn vkGetInstanceProcAddr(instance: u64, p_name: [u8]) -> u64 = "vkGetInstanceProcAddr"
-    fn vkGetDeviceProcAddr(device: u64, p_name: [u8]) -> u64 = "vkGetDeviceProcAddr"
-    fn vkEnumerateInstanceVersion(mut p_api_version: u32) -> i32 = "vkEnumerateInstanceVersion"
-    fn vkEnumerateInstanceLayerProperties(mut p_property_count: u32, p_properties: u64) -> i32 = "vkEnumerateInstanceLayerProperties"
-    fn vkEnumerateInstanceExtensionProperties(p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32 = "vkEnumerateInstanceExtensionProperties"
-    fn vkCreateInstance(create_info: VkInstanceCreateInfo, p_allocator: u64, mut p_instance: u64) -> i32 = "vkCreateInstance"
-    fn vkDestroyInstance(instance: u64, p_allocator: u64) -> () = "vkDestroyInstance"
+/// Raw Vulkan C API bindings via @indirect function pointers.
+/// Do not call directly; use the VulkanFFI service (Loaded layer).
+pub extern service VulkanRaw {
+    @indirect fn vkGetInstanceProcAddr(fp: u64, instance: u64, p_name: [u8]) -> u64
+    @indirect fn vkGetDeviceProcAddr(fp: u64, device: u64, p_name: [u8]) -> u64
+    @indirect fn vkEnumerateInstanceVersion(fp: u64, mut p_api_version: u32) -> i32
+    @indirect fn vkEnumerateInstanceLayerProperties(fp: u64, mut p_property_count: u32, p_properties: u64) -> i32
+    @indirect fn vkEnumerateInstanceExtensionProperties(fp: u64, p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32
+    @indirect fn vkCreateInstance(fp: u64, create_info: VkInstanceCreateInfo, p_allocator: u64, mut p_instance: u64) -> i32
+    @indirect fn vkDestroyInstance(fp: u64, instance: u64, p_allocator: u64) -> ()
+    @indirect fn vkEnumeratePhysicalDevices(fp: u64, instance: u64, mut p_physical_device_count: u32, p_physical_devices: u64) -> i32
+    @indirect fn vkGetPhysicalDeviceProperties(fp: u64, physical_device: u64, p_properties: u64) -> ()
+    @indirect fn vkGetPhysicalDeviceProperties2(fp: u64, physical_device: u64, p_properties: u64) -> ()
+    @indirect fn vkGetPhysicalDeviceFeatures2(fp: u64, physical_device: u64, p_features: u64) -> ()
+    @indirect fn vkEnumerateDeviceExtensionProperties(fp: u64, physical_device: u64, p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32
+    @indirect fn vkGetPhysicalDeviceQueueFamilyProperties(fp: u64, physical_device: u64, mut p_queue_family_property_count: u32, p_queue_family_properties: u64) -> ()
+    @indirect fn vkGetPhysicalDeviceMemoryProperties(fp: u64, physical_device: u64, p_memory_properties: u64) -> ()
+    @indirect fn vkGetPhysicalDeviceMemoryProperties2(fp: u64, physical_device: u64, p_memory_properties: u64) -> ()
+    @indirect fn vkCreateDevice(fp: u64, physical_device: u64, create_info: VkDeviceCreateInfo, p_allocator: u64, mut p_device: u64) -> i32
+    @indirect fn vkDestroyDevice(fp: u64, device: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetDeviceQueue(fp: u64, device: u64, queue_family_index: u32, queue_index: u32, mut p_queue: u64) -> ()
+    @indirect fn vkCreateBuffer(fp: u64, device: u64, create_info: VkBufferCreateInfo, p_allocator: u64, mut p_buffer: u64) -> i32
+    @indirect fn vkDestroyBuffer(fp: u64, device: u64, buffer: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetBufferMemoryRequirements(fp: u64, device: u64, buffer: u64, mut memory_requirements: VkMemoryRequirements) -> ()
+    @indirect fn vkGetBufferMemoryRequirements2(fp: u64, device: u64, info_ptr: u64, reqs_ptr: u64) -> ()
+    @indirect fn vkGetBufferDeviceAddress(fp: u64, device: u64, info: VkBufferDeviceAddressInfo) -> u64
+    @indirect fn vkAllocateMemory(fp: u64, device: u64, allocate_info: VkMemoryAllocateInfo, p_allocator: u64, mut p_memory: u64) -> i32
+    @indirect fn vkFreeMemory(fp: u64, device: u64, memory: u64, p_allocator: u64) -> ()
+    @indirect fn vkBindBufferMemory(fp: u64, device: u64, buffer: u64, memory: u64, memory_offset: u64) -> i32
+    @indirect fn vkMapMemory(fp: u64, device: u64, memory: u64, offset: u64, size: u64, flags: u32, mut pp_data: u64) -> i32
+    @indirect fn vkUnmapMemory(fp: u64, device: u64, memory: u64) -> ()
+    @indirect fn vkFlushMappedMemoryRanges(fp: u64, device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32
+    @indirect fn vkInvalidateMappedMemoryRanges(fp: u64, device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32
+    @indirect fn vkCreateShaderModule(fp: u64, device: u64, create_info: VkShaderModuleCreateInfo, p_allocator: u64, mut p_shader_module: u64) -> i32
+    @indirect fn vkDestroyShaderModule(fp: u64, device: u64, shader_module: u64, p_allocator: u64) -> ()
+    @indirect fn vkCreatePipelineCache(fp: u64, device: u64, create_info: VkPipelineCacheCreateInfo, p_allocator: u64, mut p_pipeline_cache: u64) -> i32
+    @indirect fn vkDestroyPipelineCache(fp: u64, device: u64, pipeline_cache: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetPipelineCacheData(fp: u64, device: u64, pipeline_cache: u64, mut p_data_size: u64, p_data: u64) -> i32
+    @indirect fn vkMergePipelineCaches(fp: u64, device: u64, dst_cache: u64, src_cache_count: u32, p_src_caches: u64) -> i32
+    @indirect fn vkCreateDescriptorSetLayout(fp: u64, device: u64, create_info: VkDescriptorSetLayoutCreateInfo, p_allocator: u64, mut p_set_layout: u64) -> i32
+    @indirect fn vkDestroyDescriptorSetLayout(fp: u64, device: u64, descriptor_set_layout: u64, p_allocator: u64) -> ()
+    @indirect fn vkCreatePipelineLayout(fp: u64, device: u64, create_info: VkPipelineLayoutCreateInfo, p_allocator: u64, mut p_pipeline_layout: u64) -> i32
+    @indirect fn vkDestroyPipelineLayout(fp: u64, device: u64, pipeline_layout: u64, p_allocator: u64) -> ()
+    @indirect fn vkCreateComputePipelines(fp: u64, device: u64, pipeline_cache: u64, create_info_count: u32, create_info: VkComputePipelineCreateInfo, p_allocator: u64, mut p_pipeline: u64) -> i32
+    @indirect fn vkDestroyPipeline(fp: u64, device: u64, pipeline: u64, p_allocator: u64) -> ()
+    @indirect fn vkCreateDescriptorPool(fp: u64, device: u64, create_info: VkDescriptorPoolCreateInfo, p_allocator: u64, mut p_descriptor_pool: u64) -> i32
+    @indirect fn vkDestroyDescriptorPool(fp: u64, device: u64, descriptor_pool: u64, p_allocator: u64) -> ()
+    @indirect fn vkResetDescriptorPool(fp: u64, device: u64, descriptor_pool: u64, flags: u32) -> i32
+    @indirect fn vkAllocateDescriptorSets(fp: u64, device: u64, allocate_info: VkDescriptorSetAllocateInfo, mut p_descriptor_set: u64) -> i32
+    @indirect fn vkUpdateDescriptorSets(fp: u64, device: u64, descriptor_write_count: u32, write: VkWriteDescriptorSet, descriptor_copy_count: u32, p_descriptor_copies: u64) -> ()
+    @indirect fn vkCreateImage(fp: u64, device: u64, create_info: VkImageCreateInfo, p_allocator: u64, mut p_image: u64) -> i32
+    @indirect fn vkDestroyImage(fp: u64, device: u64, image: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetImageMemoryRequirements(fp: u64, device: u64, image: u64, mut memory_requirements: VkMemoryRequirements) -> ()
+    @indirect fn vkGetImageMemoryRequirements2(fp: u64, device: u64, info_ptr: u64, reqs_ptr: u64) -> ()
+    @indirect fn vkBindImageMemory(fp: u64, device: u64, image: u64, memory: u64, memory_offset: u64) -> i32
+    @indirect fn vkCreateImageView(fp: u64, device: u64, create_info: VkImageViewCreateInfo, p_allocator: u64, mut p_view: u64) -> i32
+    @indirect fn vkDestroyImageView(fp: u64, device: u64, view: u64, p_allocator: u64) -> ()
+    @indirect fn vkCreateSampler(fp: u64, device: u64, create_info: VkSamplerCreateInfo, p_allocator: u64, mut p_sampler: u64) -> i32
+    @indirect fn vkDestroySampler(fp: u64, device: u64, sampler: u64, p_allocator: u64) -> ()
+    @indirect fn vkCmdCopyBufferToImage(fp: u64, command_buffer: u64, src_buffer: u64, dst_image: u64, dst_image_layout: i32, region_count: u32, copy_region: VkBufferImageCopy) -> ()
+    @indirect fn vkCmdCopyImageToBuffer(fp: u64, command_buffer: u64, src_image: u64, src_image_layout: i32, dst_buffer: u64, region_count: u32, copy_region: VkBufferImageCopy) -> ()
+    @indirect fn vkCreateCommandPool(fp: u64, device: u64, create_info: VkCommandPoolCreateInfo, p_allocator: u64, mut p_command_pool: u64) -> i32
+    @indirect fn vkDestroyCommandPool(fp: u64, device: u64, command_pool: u64, p_allocator: u64) -> ()
+    @indirect fn vkAllocateCommandBuffers(fp: u64, device: u64, allocate_info: VkCommandBufferAllocateInfo, mut p_command_buffer: u64) -> i32
+    @indirect fn vkResetCommandBuffer(fp: u64, command_buffer: u64, flags: u32) -> i32
+    @indirect fn vkBeginCommandBuffer(fp: u64, command_buffer: u64, begin_info: VkCommandBufferBeginInfo) -> i32
+    @indirect fn vkEndCommandBuffer(fp: u64, command_buffer: u64) -> i32
+    @indirect fn vkCmdBindPipeline(fp: u64, command_buffer: u64, pipeline_bind_point: u32, pipeline: u64) -> ()
+    @indirect fn vkCmdBindDescriptorSets(fp: u64, command_buffer: u64, pipeline_bind_point: u32, layout: u64, first_set: u32, descriptor_set_count: u32, descriptor_sets: VkHandleSlot, dynamic_offset_count: u32, p_dynamic_offsets: u64) -> ()
+    @indirect fn vkCmdPushConstants(fp: u64, command_buffer: u64, layout: u64, stage_flags: u32, offset: u32, size: u32, p_values: u64) -> ()
+    @indirect fn vkCmdDispatch(fp: u64, command_buffer: u64, group_count_x: u32, group_count_y: u32, group_count_z: u32) -> ()
+    @indirect fn vkCmdDispatchIndirect(fp: u64, command_buffer: u64, buffer: u64, offset: u64) -> ()
+    @indirect fn vkCmdFillBuffer(fp: u64, command_buffer: u64, dst_buffer: u64, dst_offset: u64, size: u64, data: u32) -> ()
+    @indirect fn vkCmdUpdateBuffer(fp: u64, command_buffer: u64, dst_buffer: u64, dst_offset: u64, data_size: u64, p_data: u64) -> ()
+    @indirect fn vkCmdCopyBuffer(fp: u64, command_buffer: u64, src_buffer: u64, dst_buffer: u64, region_count: u32, copy_region: VkBufferCopy) -> ()
+    @indirect fn vkCmdPipelineBarrier(fp: u64, command_buffer: u64, src_stage_mask: u32, dst_stage_mask: u32, dependency_flags: u32, memory_barrier_count: u32, p_memory_barriers: u64, buffer_memory_barrier_count: u32, p_buffer_memory_barriers: u64, image_memory_barrier_count: u32, p_image_memory_barriers: u64) -> ()
+    @indirect fn vkCmdPipelineBarrier2(fp: u64, command_buffer: u64, dependency_info: VkDependencyInfo) -> ()
+    @indirect fn vkCreateQueryPool(fp: u64, device: u64, create_info: VkQueryPoolCreateInfo, p_allocator: u64, mut p_query_pool: u64) -> i32
+    @indirect fn vkDestroyQueryPool(fp: u64, device: u64, query_pool: u64, p_allocator: u64) -> ()
+    @indirect fn vkCmdResetQueryPool(fp: u64, command_buffer: u64, query_pool: u64, first_query: u32, query_count: u32) -> ()
+    @indirect fn vkCmdWriteTimestamp(fp: u64, command_buffer: u64, pipeline_stage: u32, query_pool: u64, query: u32) -> ()
+    @indirect fn vkGetQueryPoolResults(fp: u64, device: u64, query_pool: u64, first_query: u32, query_count: u32, data_size: u64, p_data: u64, stride: u64, flags: u32) -> i32
+    @indirect fn vkCreateFence(fp: u64, device: u64, create_info: VkFenceCreateInfo, p_allocator: u64, mut p_fence: u64) -> i32
+    @indirect fn vkDestroyFence(fp: u64, device: u64, fence: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetFenceStatus(fp: u64, device: u64, fence: u64) -> i32
+    @indirect fn vkWaitForFences(fp: u64, device: u64, fence_count: u32, p_fences: VkHandleSlot, wait_all: u32, timeout: u64) -> i32
+    @indirect fn vkResetFences(fp: u64, device: u64, fence_count: u32, p_fences: VkHandleSlot) -> i32
+    @indirect fn vkCreateSemaphore(fp: u64, device: u64, create_info: VkSemaphoreCreateInfo, p_allocator: u64, mut p_semaphore: u64) -> i32
+    @indirect fn vkDestroySemaphore(fp: u64, device: u64, semaphore: u64, p_allocator: u64) -> ()
+    @indirect fn vkGetSemaphoreCounterValue(fp: u64, device: u64, semaphore: u64, mut p_value: u64) -> i32
+    @indirect fn vkWaitSemaphores(fp: u64, device: u64, wait_info: VkSemaphoreWaitInfo, timeout: u64) -> i32
+    @indirect fn vkSignalSemaphore(fp: u64, device: u64, signal_info: VkSemaphoreSignalInfo) -> i32
+    @indirect fn vkQueueSubmit(fp: u64, queue: u64, submit_count: u32, submit: VkSubmitInfo, fence: u64) -> i32
+    @indirect fn vkDeviceWaitIdle(fp: u64, device: u64) -> i32
+}
 
-    fn vkEnumeratePhysicalDevices(instance: u64, mut p_physical_device_count: u32, p_physical_devices: u64) -> i32 = "vkEnumeratePhysicalDevices"
-    fn vkGetPhysicalDeviceProperties(physical_device: u64, p_properties: u64) -> () = "vkGetPhysicalDeviceProperties"
-    fn vkGetPhysicalDeviceProperties2(physical_device: u64, p_properties: u64) -> () = "vkGetPhysicalDeviceProperties2"
-    fn vkGetPhysicalDeviceFeatures2(physical_device: u64, p_features: u64) -> () = "vkGetPhysicalDeviceFeatures2"
-    fn vkEnumerateDeviceExtensionProperties(physical_device: u64, p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32 = "vkEnumerateDeviceExtensionProperties"
-    fn vkGetPhysicalDeviceQueueFamilyProperties(physical_device: u64, mut p_queue_family_property_count: u32, p_queue_family_properties: u64) -> () = "vkGetPhysicalDeviceQueueFamilyProperties"
-    fn vkGetPhysicalDeviceMemoryProperties(physical_device: u64, p_memory_properties: u64) -> () = "vkGetPhysicalDeviceMemoryProperties"
-    fn vkGetPhysicalDeviceMemoryProperties2(physical_device: u64, p_memory_properties: u64) -> () = "vkGetPhysicalDeviceMemoryProperties2"
-
-    fn vkCreateDevice(physical_device: u64, create_info: VkDeviceCreateInfo, p_allocator: u64, mut p_device: u64) -> i32 = "vkCreateDevice"
-    fn vkDestroyDevice(device: u64, p_allocator: u64) -> () = "vkDestroyDevice"
-    fn vkGetDeviceQueue(device: u64, queue_family_index: u32, queue_index: u32, mut p_queue: u64) -> () = "vkGetDeviceQueue"
-
-    fn vkCreateBuffer(device: u64, create_info: VkBufferCreateInfo, p_allocator: u64, mut p_buffer: u64) -> i32 = "vkCreateBuffer"
-    fn vkDestroyBuffer(device: u64, buffer: u64, p_allocator: u64) -> () = "vkDestroyBuffer"
-    fn vkGetBufferMemoryRequirements(device: u64, buffer: u64, mut memory_requirements: VkMemoryRequirements) -> () = "vkGetBufferMemoryRequirements"
-    fn vkGetBufferMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> () = "vkGetBufferMemoryRequirements2"
-    fn vkGetBufferDeviceAddress(device: u64, info: VkBufferDeviceAddressInfo) -> u64 = "vkGetBufferDeviceAddress"
-    fn vkAllocateMemory(device: u64, allocate_info: VkMemoryAllocateInfo, p_allocator: u64, mut p_memory: u64) -> i32 = "vkAllocateMemory"
-    fn vkFreeMemory(device: u64, memory: u64, p_allocator: u64) -> () = "vkFreeMemory"
-    fn vkBindBufferMemory(device: u64, buffer: u64, memory: u64, memory_offset: u64) -> i32 = "vkBindBufferMemory"
-    fn vkMapMemory(device: u64, memory: u64, offset: u64, size: u64, flags: u32, mut pp_data: u64) -> i32 = "vkMapMemory"
-    fn vkUnmapMemory(device: u64, memory: u64) -> () = "vkUnmapMemory"
-    fn vkFlushMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32 = "vkFlushMappedMemoryRanges"
-    fn vkInvalidateMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32 = "vkInvalidateMappedMemoryRanges"
-
-    fn vkCreateShaderModule(device: u64, create_info: VkShaderModuleCreateInfo, p_allocator: u64, mut p_shader_module: u64) -> i32 = "vkCreateShaderModule"
-    fn vkDestroyShaderModule(device: u64, shader_module: u64, p_allocator: u64) -> () = "vkDestroyShaderModule"
-
-    fn vkCreatePipelineCache(device: u64, create_info: VkPipelineCacheCreateInfo, p_allocator: u64, mut p_pipeline_cache: u64) -> i32 = "vkCreatePipelineCache"
-    fn vkDestroyPipelineCache(device: u64, pipeline_cache: u64, p_allocator: u64) -> () = "vkDestroyPipelineCache"
-    fn vkGetPipelineCacheData(device: u64, pipeline_cache: u64, mut p_data_size: u64, p_data: u64) -> i32 = "vkGetPipelineCacheData"
-    fn vkMergePipelineCaches(device: u64, dst_cache: u64, src_cache_count: u32, p_src_caches: u64) -> i32 = "vkMergePipelineCaches"
-
-    fn vkCreateDescriptorSetLayout(device: u64, create_info: VkDescriptorSetLayoutCreateInfo, p_allocator: u64, mut p_set_layout: u64) -> i32 = "vkCreateDescriptorSetLayout"
-    fn vkDestroyDescriptorSetLayout(device: u64, descriptor_set_layout: u64, p_allocator: u64) -> () = "vkDestroyDescriptorSetLayout"
-    fn vkCreatePipelineLayout(device: u64, create_info: VkPipelineLayoutCreateInfo, p_allocator: u64, mut p_pipeline_layout: u64) -> i32 = "vkCreatePipelineLayout"
-    fn vkDestroyPipelineLayout(device: u64, pipeline_layout: u64, p_allocator: u64) -> () = "vkDestroyPipelineLayout"
-    fn vkCreateComputePipelines(device: u64, pipeline_cache: u64, create_info_count: u32, create_info: VkComputePipelineCreateInfo, p_allocator: u64, mut p_pipeline: u64) -> i32 = "vkCreateComputePipelines"
-    fn vkDestroyPipeline(device: u64, pipeline: u64, p_allocator: u64) -> () = "vkDestroyPipeline"
-
-    fn vkCreateDescriptorPool(device: u64, create_info: VkDescriptorPoolCreateInfo, p_allocator: u64, mut p_descriptor_pool: u64) -> i32 = "vkCreateDescriptorPool"
-    fn vkDestroyDescriptorPool(device: u64, descriptor_pool: u64, p_allocator: u64) -> () = "vkDestroyDescriptorPool"
-    fn vkResetDescriptorPool(device: u64, descriptor_pool: u64, flags: u32) -> i32 = "vkResetDescriptorPool"
-    fn vkAllocateDescriptorSets(device: u64, allocate_info: VkDescriptorSetAllocateInfo, mut p_descriptor_set: u64) -> i32 = "vkAllocateDescriptorSets"
-    fn vkUpdateDescriptorSets(device: u64, descriptor_write_count: u32, write: VkWriteDescriptorSet, descriptor_copy_count: u32, p_descriptor_copies: u64) -> () = "vkUpdateDescriptorSets"
-
-    fn vkCreateImage(device: u64, create_info: VkImageCreateInfo, p_allocator: u64, mut p_image: u64) -> i32 = "vkCreateImage"
-    fn vkDestroyImage(device: u64, image: u64, p_allocator: u64) -> () = "vkDestroyImage"
-    fn vkGetImageMemoryRequirements(device: u64, image: u64, mut memory_requirements: VkMemoryRequirements) -> () = "vkGetImageMemoryRequirements"
-    fn vkGetImageMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> () = "vkGetImageMemoryRequirements2"
-    fn vkBindImageMemory(device: u64, image: u64, memory: u64, memory_offset: u64) -> i32 = "vkBindImageMemory"
-    fn vkCreateImageView(device: u64, create_info: VkImageViewCreateInfo, p_allocator: u64, mut p_view: u64) -> i32 = "vkCreateImageView"
-    fn vkDestroyImageView(device: u64, view: u64, p_allocator: u64) -> () = "vkDestroyImageView"
-    fn vkCreateSampler(device: u64, create_info: VkSamplerCreateInfo, p_allocator: u64, mut p_sampler: u64) -> i32 = "vkCreateSampler"
-    fn vkDestroySampler(device: u64, sampler: u64, p_allocator: u64) -> () = "vkDestroySampler"
-    fn vkCmdCopyBufferToImage(command_buffer: u64, src_buffer: u64, dst_image: u64, dst_image_layout: i32, region_count: u32, copy_region: VkBufferImageCopy) -> () = "vkCmdCopyBufferToImage"
-    fn vkCmdCopyImageToBuffer(command_buffer: u64, src_image: u64, src_image_layout: i32, dst_buffer: u64, region_count: u32, copy_region: VkBufferImageCopy) -> () = "vkCmdCopyImageToBuffer"
-
-    fn vkCreateCommandPool(device: u64, create_info: VkCommandPoolCreateInfo, p_allocator: u64, mut p_command_pool: u64) -> i32 = "vkCreateCommandPool"
-    fn vkDestroyCommandPool(device: u64, command_pool: u64, p_allocator: u64) -> () = "vkDestroyCommandPool"
-    fn vkAllocateCommandBuffers(device: u64, allocate_info: VkCommandBufferAllocateInfo, mut p_command_buffer: u64) -> i32 = "vkAllocateCommandBuffers"
-    fn vkResetCommandBuffer(command_buffer: u64, flags: u32) -> i32 = "vkResetCommandBuffer"
-    fn vkBeginCommandBuffer(command_buffer: u64, begin_info: VkCommandBufferBeginInfo) -> i32 = "vkBeginCommandBuffer"
-    fn vkEndCommandBuffer(command_buffer: u64) -> i32 = "vkEndCommandBuffer"
-
-    fn vkCmdBindPipeline(command_buffer: u64, pipeline_bind_point: u32, pipeline: u64) -> () = "vkCmdBindPipeline"
-    fn vkCmdBindDescriptorSets(command_buffer: u64, pipeline_bind_point: u32, layout: u64, first_set: u32, descriptor_set_count: u32, descriptor_sets: VkHandleSlot, dynamic_offset_count: u32, p_dynamic_offsets: u64) -> () = "vkCmdBindDescriptorSets"
-    fn vkCmdPushConstants(command_buffer: u64, layout: u64, stage_flags: u32, offset: u32, size: u32, p_values: u64) -> () = "vkCmdPushConstants"
-    fn vkCmdDispatch(command_buffer: u64, group_count_x: u32, group_count_y: u32, group_count_z: u32) -> () = "vkCmdDispatch"
-    fn vkCmdDispatchIndirect(command_buffer: u64, buffer: u64, offset: u64) -> () = "vkCmdDispatchIndirect"
-    fn vkCmdFillBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, size: u64, data: u32) -> () = "vkCmdFillBuffer"
-    fn vkCmdUpdateBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, data_size: u64, p_data: u64) -> () = "vkCmdUpdateBuffer"
-    fn vkCmdCopyBuffer(command_buffer: u64, src_buffer: u64, dst_buffer: u64, region_count: u32, copy_region: VkBufferCopy) -> () = "vkCmdCopyBuffer"
-    fn vkCmdPipelineBarrier(command_buffer: u64, src_stage_mask: u32, dst_stage_mask: u32, dependency_flags: u32, memory_barrier_count: u32, p_memory_barriers: u64, buffer_memory_barrier_count: u32, p_buffer_memory_barriers: u64, image_memory_barrier_count: u32, p_image_memory_barriers: u64) -> () = "vkCmdPipelineBarrier"
-    fn vkCmdPipelineBarrier2(command_buffer: u64, dependency_info: VkDependencyInfo) -> () = "vkCmdPipelineBarrier2"
-
-    fn vkCreateQueryPool(device: u64, create_info: VkQueryPoolCreateInfo, p_allocator: u64, mut p_query_pool: u64) -> i32 = "vkCreateQueryPool"
-    fn vkDestroyQueryPool(device: u64, query_pool: u64, p_allocator: u64) -> () = "vkDestroyQueryPool"
-    fn vkCmdResetQueryPool(command_buffer: u64, query_pool: u64, first_query: u32, query_count: u32) -> () = "vkCmdResetQueryPool"
-    fn vkCmdWriteTimestamp(command_buffer: u64, pipeline_stage: u32, query_pool: u64, query: u32) -> () = "vkCmdWriteTimestamp"
-    fn vkGetQueryPoolResults(device: u64, query_pool: u64, first_query: u32, query_count: u32, data_size: u64, p_data: u64, stride: u64, flags: u32) -> i32 = "vkGetQueryPoolResults"
-
-    fn vkCreateFence(device: u64, create_info: VkFenceCreateInfo, p_allocator: u64, mut p_fence: u64) -> i32 = "vkCreateFence"
-    fn vkDestroyFence(device: u64, fence: u64, p_allocator: u64) -> () = "vkDestroyFence"
-    fn vkGetFenceStatus(device: u64, fence: u64) -> i32 = "vkGetFenceStatus"
-    fn vkWaitForFences(device: u64, fence_count: u32, p_fences: VkHandleSlot, wait_all: u32, timeout: u64) -> i32 = "vkWaitForFences"
-    fn vkResetFences(device: u64, fence_count: u32, p_fences: VkHandleSlot) -> i32 = "vkResetFences"
-
-    fn vkCreateSemaphore(device: u64, create_info: VkSemaphoreCreateInfo, p_allocator: u64, mut p_semaphore: u64) -> i32 = "vkCreateSemaphore"
-    fn vkDestroySemaphore(device: u64, semaphore: u64, p_allocator: u64) -> () = "vkDestroySemaphore"
-    fn vkGetSemaphoreCounterValue(device: u64, semaphore: u64, mut p_value: u64) -> i32 = "vkGetSemaphoreCounterValue"
-    fn vkWaitSemaphores(device: u64, wait_info: VkSemaphoreWaitInfo, timeout: u64) -> i32 = "vkWaitSemaphores"
-    fn vkSignalSemaphore(device: u64, signal_info: VkSemaphoreSignalInfo) -> i32 = "vkSignalSemaphore"
-
-    fn vkQueueSubmit(queue: u64, submit_count: u32, submit: VkSubmitInfo, fence: u64) -> i32 = "vkQueueSubmit"
-    fn vkDeviceWaitIdle(device: u64) -> i32 = "vkDeviceWaitIdle"
-
-    // C helpers for pointer conversion, bounds-checked byte access, and multi-type copies.
+/// C helper functions (not Vulkan dispatch).
+pub extern service VulkanHelpers {
     fn bv_slice_ptr(p: [u8]) -> u64 = "bv_slice_ptr"
     fn bv_mut_slice_ptr(mut p: [u8]) -> u64 = "bv_mut_slice_ptr"
     fn bv_u32_slice_ptr(p: [u32]) -> u64 = "bv_u32_slice_ptr"
@@ -836,7 +823,6 @@ pub extern service VulkanFFI {
     fn bv_memcpy_from_u64(mut dst: [u8], src_addr: u64, n: u64) -> () = "bv_memcpy_from_u64"
     fn bv_memcpy_to_u64(dst_addr: u64, src: [u8]) -> () = "bv_memcpy_to_u64"
     fn bv_memcpy_to_u64_checked(dst_addr: u64, dst_cap: u64, src: [u8]) -> u32 = "bv_memcpy_to_u64_checked"
-
     fn bv_memcpy_i8_to_u64(dst_addr: u64, src: [i8]) -> () = "bv_memcpy_i8_to_u64"
     fn bv_memcpy_i8_from_u64(mut dst: [i8], src_addr: u64) -> () = "bv_memcpy_i8_from_u64"
     fn bv_memcpy_u16_to_u64(dst_addr: u64, src: [u16]) -> () = "bv_memcpy_u16_to_u64"
@@ -855,11 +841,8 @@ pub extern service VulkanFFI {
     fn bv_memcpy_f32_from_u64(mut dst: [f32], src_addr: u64) -> () = "bv_memcpy_f32_from_u64"
     fn bv_memcpy_f64_to_u64(dst_addr: u64, src: [f64]) -> () = "bv_memcpy_f64_to_u64"
     fn bv_memcpy_f64_from_u64(mut dst: [f64], src_addr: u64) -> () = "bv_memcpy_f64_from_u64"
-
     fn bv_cstr_eq_at(buf: [u8], off: u64, needle: [u8]) -> u32 = "bv_cstr_eq_at"
     fn bv_cstr_len_at(buf: [u8], off: u64, max_scan: u64) -> u32 = "bv_cstr_len_at"
-
-    // VkPhysicalDeviceProperties extractors (header-free C ABI).
     fn bv_pd_props_size() -> u64 = "bv_pd_props_size"
     fn bv_pd_api_version(p: [u8]) -> u32 = "bv_pd_api_version"
     fn bv_pd_driver_version(p: [u8]) -> u32 = "bv_pd_driver_version"
@@ -878,16 +861,12 @@ pub extern service VulkanFFI {
     fn bv_pd_min_ssbo_align(p: [u8]) -> u64 = "bv_pd_min_ssbo_align"
     fn bv_pd_timestamp_period(p: [u8]) -> f32 = "bv_pd_timestamp_period"
     fn bv_pd_non_coherent_atom_size(p: [u8]) -> u64 = "bv_pd_non_coherent_atom_size"
-
-    // Memory heap & budget helpers.
     fn bv_mem_props_size() -> u64 = "bv_mem_props_size"
     fn bv_mem_heap_count(p: [u8]) -> u32 = "bv_mem_heap_count"
     fn bv_mem_heap_size(p: [u8], idx: u32) -> u64 = "bv_mem_heap_size"
     fn bv_mem_heap_flags(p: [u8], idx: u32) -> u32 = "bv_mem_heap_flags"
     fn bv_mem_type_count(p: [u8]) -> u32 = "bv_mem_type_count"
     fn bv_mem_type_flags(p: [u8], idx: u32) -> u32 = "bv_mem_type_flags"
-
-    // VK_EXT_debug_utils ring buffer helpers.
     fn bv_debug_callback_fn_ptr() -> u64 = "bv_debug_callback_fn_ptr"
     fn bv_debug_msg_count() -> u32 = "bv_debug_msg_count"
     fn bv_debug_error_count() -> u32 = "bv_debug_error_count"
@@ -895,8 +874,6 @@ pub extern service VulkanFFI {
     fn bv_debug_msg_severity(idx: u32) -> u32 = "bv_debug_msg_severity"
     fn bv_debug_msg_type(idx: u32) -> u32 = "bv_debug_msg_type"
     fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32 = "bv_debug_msg_copy"
-
-    // Dynamic extension trampolines (avoiding std.Unsafe in callers).
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 = "bv_vk_create_debug_messenger"
     fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> () = "bv_vk_destroy_debug_messenger"
     fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32 = "bv_vk_set_object_name"
@@ -905,14 +882,10 @@ pub extern service VulkanFFI {
     fn bv_vk_cmd_push_descriptor_set(fp: u64, cmd: u64, bind_point: u32, layout: u64, set: u32, write_count: u32, writes_ptr: u64) -> () = "bv_vk_cmd_push_descriptor_set"
     fn bv_vk_get_coop_mat_props(fp: u64, pd: u64, mut count: u32, props_ptr: u64) -> i32 = "bv_vk_get_coop_mat_props"
     fn bv_vk_get_device_fault_info(fp: u64, device: u64, counts_ptr: u64, info_ptr: u64) -> i32 = "bv_vk_get_device_fault_info"
-
-    // Live VK_EXT_memory_budget helpers.
     fn bv_mem_budget_props_size() -> u64 = "bv_mem_budget_props_size"
     fn bv_mem_budget_init(mut p: [u8], s_type: i32) -> () = "bv_mem_budget_init"
     fn bv_mem_heap_budget(p: [u8], idx: u32) -> u64 = "bv_mem_heap_budget"
     fn bv_mem_heap_usage(p: [u8], idx: u32) -> u64 = "bv_mem_heap_usage"
-
-    // Thread-safe queue locks, in-flight command buffer tracking, live object leak counters, and host alloc telemetry.
     fn bv_queue_lock(queue: u64) -> () = "bv_queue_lock"
     fn bv_queue_unlock(queue: u64) -> () = "bv_queue_unlock"
     fn bv_cmd_set_in_flight(cmd: u64, in_flight: u32) -> () = "bv_cmd_set_in_flight"
@@ -924,7 +897,805 @@ pub extern service VulkanFFI {
     fn bv_host_alloc_total_count() -> u64 = "bv_host_alloc_total_count"
 }
 
-extern service VkLoaderFFI {
-    fn bv_vk_load(@ptr path: [u8]) -> i32 = "bv_vk_load"
-    fn bv_vk_load_status() -> i32 = "bv_vk_load_status"
+/// Normal Blood service (not extern). Call sites keep VulkanFFI.vkX/bv_* (...).
+pub service VulkanFFI {
+    fn vkGetInstanceProcAddr(instance: u64, p_name: [u8]) -> u64
+    fn vkGetDeviceProcAddr(device: u64, p_name: [u8]) -> u64
+    fn vkEnumerateInstanceVersion(mut p_api_version: u32) -> i32
+    fn vkEnumerateInstanceLayerProperties(mut p_property_count: u32, p_properties: u64) -> i32
+    fn vkEnumerateInstanceExtensionProperties(p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32
+    fn vkCreateInstance(create_info: VkInstanceCreateInfo, p_allocator: u64, mut p_instance: u64) -> i32
+    fn vkDestroyInstance(instance: u64, p_allocator: u64) -> ()
+    fn vkEnumeratePhysicalDevices(instance: u64, mut p_physical_device_count: u32, p_physical_devices: u64) -> i32
+    fn vkGetPhysicalDeviceProperties(physical_device: u64, p_properties: u64) -> ()
+    fn vkGetPhysicalDeviceProperties2(physical_device: u64, p_properties: u64) -> ()
+    fn vkGetPhysicalDeviceFeatures2(physical_device: u64, p_features: u64) -> ()
+    fn vkEnumerateDeviceExtensionProperties(physical_device: u64, p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32
+    fn vkGetPhysicalDeviceQueueFamilyProperties(physical_device: u64, mut p_queue_family_property_count: u32, p_queue_family_properties: u64) -> ()
+    fn vkGetPhysicalDeviceMemoryProperties(physical_device: u64, p_memory_properties: u64) -> ()
+    fn vkGetPhysicalDeviceMemoryProperties2(physical_device: u64, p_memory_properties: u64) -> ()
+    fn vkCreateDevice(physical_device: u64, create_info: VkDeviceCreateInfo, p_allocator: u64, mut p_device: u64) -> i32
+    fn vkDestroyDevice(device: u64, p_allocator: u64) -> ()
+    fn vkGetDeviceQueue(device: u64, queue_family_index: u32, queue_index: u32, mut p_queue: u64) -> ()
+    fn vkCreateBuffer(device: u64, create_info: VkBufferCreateInfo, p_allocator: u64, mut p_buffer: u64) -> i32
+    fn vkDestroyBuffer(device: u64, buffer: u64, p_allocator: u64) -> ()
+    fn vkGetBufferMemoryRequirements(device: u64, buffer: u64, mut memory_requirements: VkMemoryRequirements) -> ()
+    fn vkGetBufferMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> ()
+    fn vkGetBufferDeviceAddress(device: u64, info: VkBufferDeviceAddressInfo) -> u64
+    fn vkAllocateMemory(device: u64, allocate_info: VkMemoryAllocateInfo, p_allocator: u64, mut p_memory: u64) -> i32
+    fn vkFreeMemory(device: u64, memory: u64, p_allocator: u64) -> ()
+    fn vkBindBufferMemory(device: u64, buffer: u64, memory: u64, memory_offset: u64) -> i32
+    fn vkMapMemory(device: u64, memory: u64, offset: u64, size: u64, flags: u32, mut pp_data: u64) -> i32
+    fn vkUnmapMemory(device: u64, memory: u64) -> ()
+    fn vkFlushMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32
+    fn vkInvalidateMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32
+    fn vkCreateShaderModule(device: u64, create_info: VkShaderModuleCreateInfo, p_allocator: u64, mut p_shader_module: u64) -> i32
+    fn vkDestroyShaderModule(device: u64, shader_module: u64, p_allocator: u64) -> ()
+    fn vkCreatePipelineCache(device: u64, create_info: VkPipelineCacheCreateInfo, p_allocator: u64, mut p_pipeline_cache: u64) -> i32
+    fn vkDestroyPipelineCache(device: u64, pipeline_cache: u64, p_allocator: u64) -> ()
+    fn vkGetPipelineCacheData(device: u64, pipeline_cache: u64, mut p_data_size: u64, p_data: u64) -> i32
+    fn vkMergePipelineCaches(device: u64, dst_cache: u64, src_cache_count: u32, p_src_caches: u64) -> i32
+    fn vkCreateDescriptorSetLayout(device: u64, create_info: VkDescriptorSetLayoutCreateInfo, p_allocator: u64, mut p_set_layout: u64) -> i32
+    fn vkDestroyDescriptorSetLayout(device: u64, descriptor_set_layout: u64, p_allocator: u64) -> ()
+    fn vkCreatePipelineLayout(device: u64, create_info: VkPipelineLayoutCreateInfo, p_allocator: u64, mut p_pipeline_layout: u64) -> i32
+    fn vkDestroyPipelineLayout(device: u64, pipeline_layout: u64, p_allocator: u64) -> ()
+    fn vkCreateComputePipelines(device: u64, pipeline_cache: u64, create_info_count: u32, create_info: VkComputePipelineCreateInfo, p_allocator: u64, mut p_pipeline: u64) -> i32
+    fn vkDestroyPipeline(device: u64, pipeline: u64, p_allocator: u64) -> ()
+    fn vkCreateDescriptorPool(device: u64, create_info: VkDescriptorPoolCreateInfo, p_allocator: u64, mut p_descriptor_pool: u64) -> i32
+    fn vkDestroyDescriptorPool(device: u64, descriptor_pool: u64, p_allocator: u64) -> ()
+    fn vkResetDescriptorPool(device: u64, descriptor_pool: u64, flags: u32) -> i32
+    fn vkAllocateDescriptorSets(device: u64, allocate_info: VkDescriptorSetAllocateInfo, mut p_descriptor_set: u64) -> i32
+    fn vkUpdateDescriptorSets(device: u64, descriptor_write_count: u32, write: VkWriteDescriptorSet, descriptor_copy_count: u32, p_descriptor_copies: u64) -> ()
+    fn vkCreateImage(device: u64, create_info: VkImageCreateInfo, p_allocator: u64, mut p_image: u64) -> i32
+    fn vkDestroyImage(device: u64, image: u64, p_allocator: u64) -> ()
+    fn vkGetImageMemoryRequirements(device: u64, image: u64, mut memory_requirements: VkMemoryRequirements) -> ()
+    fn vkGetImageMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> ()
+    fn vkBindImageMemory(device: u64, image: u64, memory: u64, memory_offset: u64) -> i32
+    fn vkCreateImageView(device: u64, create_info: VkImageViewCreateInfo, p_allocator: u64, mut p_view: u64) -> i32
+    fn vkDestroyImageView(device: u64, view: u64, p_allocator: u64) -> ()
+    fn vkCreateSampler(device: u64, create_info: VkSamplerCreateInfo, p_allocator: u64, mut p_sampler: u64) -> i32
+    fn vkDestroySampler(device: u64, sampler: u64, p_allocator: u64) -> ()
+    fn vkCmdCopyBufferToImage(command_buffer: u64, src_buffer: u64, dst_image: u64, dst_image_layout: i32, region_count: u32, copy_region: VkBufferImageCopy) -> ()
+    fn vkCmdCopyImageToBuffer(command_buffer: u64, src_image: u64, src_image_layout: i32, dst_buffer: u64, region_count: u32, copy_region: VkBufferImageCopy) -> ()
+    fn vkCreateCommandPool(device: u64, create_info: VkCommandPoolCreateInfo, p_allocator: u64, mut p_command_pool: u64) -> i32
+    fn vkDestroyCommandPool(device: u64, command_pool: u64, p_allocator: u64) -> ()
+    fn vkAllocateCommandBuffers(device: u64, allocate_info: VkCommandBufferAllocateInfo, mut p_command_buffer: u64) -> i32
+    fn vkResetCommandBuffer(command_buffer: u64, flags: u32) -> i32
+    fn vkBeginCommandBuffer(command_buffer: u64, begin_info: VkCommandBufferBeginInfo) -> i32
+    fn vkEndCommandBuffer(command_buffer: u64) -> i32
+    fn vkCmdBindPipeline(command_buffer: u64, pipeline_bind_point: u32, pipeline: u64) -> ()
+    fn vkCmdBindDescriptorSets(command_buffer: u64, pipeline_bind_point: u32, layout: u64, first_set: u32, descriptor_set_count: u32, descriptor_sets: VkHandleSlot, dynamic_offset_count: u32, p_dynamic_offsets: u64) -> ()
+    fn vkCmdPushConstants(command_buffer: u64, layout: u64, stage_flags: u32, offset: u32, size: u32, p_values: u64) -> ()
+    fn vkCmdDispatch(command_buffer: u64, group_count_x: u32, group_count_y: u32, group_count_z: u32) -> ()
+    fn vkCmdDispatchIndirect(command_buffer: u64, buffer: u64, offset: u64) -> ()
+    fn vkCmdFillBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, size: u64, data: u32) -> ()
+    fn vkCmdUpdateBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, data_size: u64, p_data: u64) -> ()
+    fn vkCmdCopyBuffer(command_buffer: u64, src_buffer: u64, dst_buffer: u64, region_count: u32, copy_region: VkBufferCopy) -> ()
+    fn vkCmdPipelineBarrier(command_buffer: u64, src_stage_mask: u32, dst_stage_mask: u32, dependency_flags: u32, memory_barrier_count: u32, p_memory_barriers: u64, buffer_memory_barrier_count: u32, p_buffer_memory_barriers: u64, image_memory_barrier_count: u32, p_image_memory_barriers: u64) -> ()
+    fn vkCmdPipelineBarrier2(command_buffer: u64, dependency_info: VkDependencyInfo) -> ()
+    fn vkCreateQueryPool(device: u64, create_info: VkQueryPoolCreateInfo, p_allocator: u64, mut p_query_pool: u64) -> i32
+    fn vkDestroyQueryPool(device: u64, query_pool: u64, p_allocator: u64) -> ()
+    fn vkCmdResetQueryPool(command_buffer: u64, query_pool: u64, first_query: u32, query_count: u32) -> ()
+    fn vkCmdWriteTimestamp(command_buffer: u64, pipeline_stage: u32, query_pool: u64, query: u32) -> ()
+    fn vkGetQueryPoolResults(device: u64, query_pool: u64, first_query: u32, query_count: u32, data_size: u64, p_data: u64, stride: u64, flags: u32) -> i32
+    fn vkCreateFence(device: u64, create_info: VkFenceCreateInfo, p_allocator: u64, mut p_fence: u64) -> i32
+    fn vkDestroyFence(device: u64, fence: u64, p_allocator: u64) -> ()
+    fn vkGetFenceStatus(device: u64, fence: u64) -> i32
+    fn vkWaitForFences(device: u64, fence_count: u32, p_fences: VkHandleSlot, wait_all: u32, timeout: u64) -> i32
+    fn vkResetFences(device: u64, fence_count: u32, p_fences: VkHandleSlot) -> i32
+    fn vkCreateSemaphore(device: u64, create_info: VkSemaphoreCreateInfo, p_allocator: u64, mut p_semaphore: u64) -> i32
+    fn vkDestroySemaphore(device: u64, semaphore: u64, p_allocator: u64) -> ()
+    fn vkGetSemaphoreCounterValue(device: u64, semaphore: u64, mut p_value: u64) -> i32
+    fn vkWaitSemaphores(device: u64, wait_info: VkSemaphoreWaitInfo, timeout: u64) -> i32
+    fn vkSignalSemaphore(device: u64, signal_info: VkSemaphoreSignalInfo) -> i32
+    fn vkQueueSubmit(queue: u64, submit_count: u32, submit: VkSubmitInfo, fence: u64) -> i32
+    fn vkDeviceWaitIdle(device: u64) -> i32
+    fn bv_slice_ptr(p: [u8]) -> u64
+    fn bv_mut_slice_ptr(mut p: [u8]) -> u64
+    fn bv_u32_slice_ptr(p: [u32]) -> u64
+    fn bv_read_u32(p: [u8], off: u64) -> u32
+    fn bv_read_u64(p: [u8], off: u64) -> u64
+    fn bv_read_f32(p: [u8], off: u64) -> f32
+    fn bv_write_u32(mut p: [u8], off: u64, v: u32) -> ()
+    fn bv_write_u64(mut p: [u8], off: u64, v: u64) -> ()
+    fn bv_write_f32(mut p: [u8], off: u64, v: f32) -> ()
+    fn bv_memcpy(mut dst: [u8], src: [u8]) -> ()
+    fn bv_memcpy_from_u64(mut dst: [u8], src_addr: u64, n: u64) -> ()
+    fn bv_memcpy_to_u64(dst_addr: u64, src: [u8]) -> ()
+    fn bv_memcpy_to_u64_checked(dst_addr: u64, dst_cap: u64, src: [u8]) -> u32
+    fn bv_memcpy_i8_to_u64(dst_addr: u64, src: [i8]) -> ()
+    fn bv_memcpy_i8_from_u64(mut dst: [i8], src_addr: u64) -> ()
+    fn bv_memcpy_u16_to_u64(dst_addr: u64, src: [u16]) -> ()
+    fn bv_memcpy_u16_from_u64(mut dst: [u16], src_addr: u64) -> ()
+    fn bv_memcpy_i16_to_u64(dst_addr: u64, src: [i16]) -> ()
+    fn bv_memcpy_i16_from_u64(mut dst: [i16], src_addr: u64) -> ()
+    fn bv_memcpy_i32_to_u64(dst_addr: u64, src: [i32]) -> ()
+    fn bv_memcpy_i32_from_u64(mut dst: [i32], src_addr: u64) -> ()
+    fn bv_memcpy_u32_to_u64(dst_addr: u64, src: [u32]) -> ()
+    fn bv_memcpy_u32_from_u64(mut dst: [u32], src_addr: u64) -> ()
+    fn bv_memcpy_i64_to_u64(dst_addr: u64, src: [i64]) -> ()
+    fn bv_memcpy_i64_from_u64(mut dst: [i64], src_addr: u64) -> ()
+    fn bv_memcpy_u64_to_u64(dst_addr: u64, src: [u64]) -> ()
+    fn bv_memcpy_u64_from_u64(mut dst: [u64], src_addr: u64) -> ()
+    fn bv_memcpy_f32_to_u64(dst_addr: u64, src: [f32]) -> ()
+    fn bv_memcpy_f32_from_u64(mut dst: [f32], src_addr: u64) -> ()
+    fn bv_memcpy_f64_to_u64(dst_addr: u64, src: [f64]) -> ()
+    fn bv_memcpy_f64_from_u64(mut dst: [f64], src_addr: u64) -> ()
+    fn bv_cstr_eq_at(buf: [u8], off: u64, needle: [u8]) -> u32
+    fn bv_cstr_len_at(buf: [u8], off: u64, max_scan: u64) -> u32
+    fn bv_pd_props_size() -> u64
+    fn bv_pd_api_version(p: [u8]) -> u32
+    fn bv_pd_driver_version(p: [u8]) -> u32
+    fn bv_pd_vendor_id(p: [u8]) -> u32
+    fn bv_pd_device_id(p: [u8]) -> u32
+    fn bv_pd_device_type(p: [u8]) -> u32
+    fn bv_pd_max_uniform_buffer_range(p: [u8]) -> u32
+    fn bv_pd_max_storage_buffer_range(p: [u8]) -> u32
+    fn bv_pd_max_push_constants_size(p: [u8]) -> u32
+    fn bv_pd_max_memory_allocation_count(p: [u8]) -> u32
+    fn bv_pd_max_compute_shared_mem(p: [u8]) -> u32
+    fn bv_pd_max_wg_count(p: [u8], axis: u32) -> u32
+    fn bv_pd_max_wg_invocations(p: [u8]) -> u32
+    fn bv_pd_max_wg_size(p: [u8], axis: u32) -> u32
+    fn bv_pd_min_ubo_align(p: [u8]) -> u64
+    fn bv_pd_min_ssbo_align(p: [u8]) -> u64
+    fn bv_pd_timestamp_period(p: [u8]) -> f32
+    fn bv_pd_non_coherent_atom_size(p: [u8]) -> u64
+    fn bv_mem_props_size() -> u64
+    fn bv_mem_heap_count(p: [u8]) -> u32
+    fn bv_mem_heap_size(p: [u8], idx: u32) -> u64
+    fn bv_mem_heap_flags(p: [u8], idx: u32) -> u32
+    fn bv_mem_type_count(p: [u8]) -> u32
+    fn bv_mem_type_flags(p: [u8], idx: u32) -> u32
+    fn bv_debug_callback_fn_ptr() -> u64
+    fn bv_debug_msg_count() -> u32
+    fn bv_debug_error_count() -> u32
+    fn bv_debug_msg_clear() -> ()
+    fn bv_debug_msg_severity(idx: u32) -> u32
+    fn bv_debug_msg_type(idx: u32) -> u32
+    fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32
+    fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32
+    fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> ()
+    fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32
+    fn bv_vk_cmd_begin_label(fp: u64, cmd: u64, label_info_ptr: u64) -> ()
+    fn bv_vk_cmd_end_label(fp: u64, cmd: u64) -> ()
+    fn bv_vk_cmd_push_descriptor_set(fp: u64, cmd: u64, bind_point: u32, layout: u64, set: u32, write_count: u32, writes_ptr: u64) -> ()
+    fn bv_vk_get_coop_mat_props(fp: u64, pd: u64, mut count: u32, props_ptr: u64) -> i32
+    fn bv_vk_get_device_fault_info(fp: u64, device: u64, counts_ptr: u64, info_ptr: u64) -> i32
+    fn bv_mem_budget_props_size() -> u64
+    fn bv_mem_budget_init(mut p: [u8], s_type: i32) -> ()
+    fn bv_mem_heap_budget(p: [u8], idx: u32) -> u64
+    fn bv_mem_heap_usage(p: [u8], idx: u32) -> u64
+    fn bv_queue_lock(queue: u64) -> ()
+    fn bv_queue_unlock(queue: u64) -> ()
+    fn bv_cmd_set_in_flight(cmd: u64, in_flight: u32) -> ()
+    fn bv_cmd_is_in_flight(cmd: u64) -> u32
+    fn bv_dev_track_obj(dev: u64, delta: i32) -> ()
+    fn bv_dev_live_objects(dev: u64) -> i32
+    fn bv_alloc_callbacks_ptr() -> u64
+    fn bv_host_alloc_live_count() -> i64
+    fn bv_host_alloc_total_count() -> u64
+}
+
+/// Provider holds the loaded dispatch table and calls through @indirect.
+pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, VulkanHelpers } {
+    fn vkGetInstanceProcAddr(instance: u64, p_name: [u8]) -> u64 {
+        if dispatch.vkGetInstanceProcAddr == 0 { return 0 }
+        VulkanRaw.vkGetInstanceProcAddr(dispatch.vkGetInstanceProcAddr, instance, p_name)
+    }
+    fn vkGetDeviceProcAddr(device: u64, p_name: [u8]) -> u64 {
+        if dispatch.vkGetDeviceProcAddr == 0 { return 0 }
+        VulkanRaw.vkGetDeviceProcAddr(dispatch.vkGetDeviceProcAddr, device, p_name)
+    }
+    fn vkEnumerateInstanceVersion(mut p_api_version: u32) -> i32 {
+        if dispatch.vkEnumerateInstanceVersion == 0 { return -1001 }
+        VulkanRaw.vkEnumerateInstanceVersion(dispatch.vkEnumerateInstanceVersion, mut p_api_version)
+    }
+    fn vkEnumerateInstanceLayerProperties(mut p_property_count: u32, p_properties: u64) -> i32 {
+        if dispatch.vkEnumerateInstanceLayerProperties == 0 { return -1001 }
+        VulkanRaw.vkEnumerateInstanceLayerProperties(dispatch.vkEnumerateInstanceLayerProperties, mut p_property_count, p_properties)
+    }
+    fn vkEnumerateInstanceExtensionProperties(p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32 {
+        if dispatch.vkEnumerateInstanceExtensionProperties == 0 { return -1001 }
+        VulkanRaw.vkEnumerateInstanceExtensionProperties(dispatch.vkEnumerateInstanceExtensionProperties, p_layer_name, mut p_property_count, p_properties)
+    }
+    fn vkCreateInstance(create_info: VkInstanceCreateInfo, p_allocator: u64, mut p_instance: u64) -> i32 {
+        if dispatch.vkCreateInstance == 0 { return -1001 }
+        VulkanRaw.vkCreateInstance(dispatch.vkCreateInstance, create_info, p_allocator, mut p_instance)
+    }
+    fn vkDestroyInstance(instance: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyInstance == 0 { return () }
+        VulkanRaw.vkDestroyInstance(dispatch.vkDestroyInstance, instance, p_allocator)
+    }
+    fn vkEnumeratePhysicalDevices(instance: u64, mut p_physical_device_count: u32, p_physical_devices: u64) -> i32 {
+        if dispatch.vkEnumeratePhysicalDevices == 0 { return -1001 }
+        VulkanRaw.vkEnumeratePhysicalDevices(dispatch.vkEnumeratePhysicalDevices, instance, mut p_physical_device_count, p_physical_devices)
+    }
+    fn vkGetPhysicalDeviceProperties(physical_device: u64, p_properties: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceProperties == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceProperties(dispatch.vkGetPhysicalDeviceProperties, physical_device, p_properties)
+    }
+    fn vkGetPhysicalDeviceProperties2(physical_device: u64, p_properties: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceProperties2 == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceProperties2(dispatch.vkGetPhysicalDeviceProperties2, physical_device, p_properties)
+    }
+    fn vkGetPhysicalDeviceFeatures2(physical_device: u64, p_features: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceFeatures2 == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceFeatures2(dispatch.vkGetPhysicalDeviceFeatures2, physical_device, p_features)
+    }
+    fn vkEnumerateDeviceExtensionProperties(physical_device: u64, p_layer_name: u64, mut p_property_count: u32, p_properties: u64) -> i32 {
+        if dispatch.vkEnumerateDeviceExtensionProperties == 0 { return -1001 }
+        VulkanRaw.vkEnumerateDeviceExtensionProperties(dispatch.vkEnumerateDeviceExtensionProperties, physical_device, p_layer_name, mut p_property_count, p_properties)
+    }
+    fn vkGetPhysicalDeviceQueueFamilyProperties(physical_device: u64, mut p_queue_family_property_count: u32, p_queue_family_properties: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceQueueFamilyProperties == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceQueueFamilyProperties(dispatch.vkGetPhysicalDeviceQueueFamilyProperties, physical_device, mut p_queue_family_property_count, p_queue_family_properties)
+    }
+    fn vkGetPhysicalDeviceMemoryProperties(physical_device: u64, p_memory_properties: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceMemoryProperties == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceMemoryProperties(dispatch.vkGetPhysicalDeviceMemoryProperties, physical_device, p_memory_properties)
+    }
+    fn vkGetPhysicalDeviceMemoryProperties2(physical_device: u64, p_memory_properties: u64) -> () {
+        if dispatch.vkGetPhysicalDeviceMemoryProperties2 == 0 { return () }
+        VulkanRaw.vkGetPhysicalDeviceMemoryProperties2(dispatch.vkGetPhysicalDeviceMemoryProperties2, physical_device, p_memory_properties)
+    }
+    fn vkCreateDevice(physical_device: u64, create_info: VkDeviceCreateInfo, p_allocator: u64, mut p_device: u64) -> i32 {
+        if dispatch.vkCreateDevice == 0 { return -1001 }
+        VulkanRaw.vkCreateDevice(dispatch.vkCreateDevice, physical_device, create_info, p_allocator, mut p_device)
+    }
+    fn vkDestroyDevice(device: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyDevice == 0 { return () }
+        VulkanRaw.vkDestroyDevice(dispatch.vkDestroyDevice, device, p_allocator)
+    }
+    fn vkGetDeviceQueue(device: u64, queue_family_index: u32, queue_index: u32, mut p_queue: u64) -> () {
+        if dispatch.vkGetDeviceQueue == 0 { return () }
+        VulkanRaw.vkGetDeviceQueue(dispatch.vkGetDeviceQueue, device, queue_family_index, queue_index, mut p_queue)
+    }
+    fn vkCreateBuffer(device: u64, create_info: VkBufferCreateInfo, p_allocator: u64, mut p_buffer: u64) -> i32 {
+        if dispatch.vkCreateBuffer == 0 { return -1001 }
+        VulkanRaw.vkCreateBuffer(dispatch.vkCreateBuffer, device, create_info, p_allocator, mut p_buffer)
+    }
+    fn vkDestroyBuffer(device: u64, buffer: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyBuffer == 0 { return () }
+        VulkanRaw.vkDestroyBuffer(dispatch.vkDestroyBuffer, device, buffer, p_allocator)
+    }
+    fn vkGetBufferMemoryRequirements(device: u64, buffer: u64, mut memory_requirements: VkMemoryRequirements) -> () {
+        if dispatch.vkGetBufferMemoryRequirements == 0 { return () }
+        VulkanRaw.vkGetBufferMemoryRequirements(dispatch.vkGetBufferMemoryRequirements, device, buffer, mut memory_requirements)
+    }
+    fn vkGetBufferMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> () {
+        if dispatch.vkGetBufferMemoryRequirements2 == 0 { return () }
+        VulkanRaw.vkGetBufferMemoryRequirements2(dispatch.vkGetBufferMemoryRequirements2, device, info_ptr, reqs_ptr)
+    }
+    fn vkGetBufferDeviceAddress(device: u64, info: VkBufferDeviceAddressInfo) -> u64 {
+        if dispatch.vkGetBufferDeviceAddress == 0 { return 0 }
+        VulkanRaw.vkGetBufferDeviceAddress(dispatch.vkGetBufferDeviceAddress, device, info)
+    }
+    fn vkAllocateMemory(device: u64, allocate_info: VkMemoryAllocateInfo, p_allocator: u64, mut p_memory: u64) -> i32 {
+        if dispatch.vkAllocateMemory == 0 { return -1001 }
+        VulkanRaw.vkAllocateMemory(dispatch.vkAllocateMemory, device, allocate_info, p_allocator, mut p_memory)
+    }
+    fn vkFreeMemory(device: u64, memory: u64, p_allocator: u64) -> () {
+        if dispatch.vkFreeMemory == 0 { return () }
+        VulkanRaw.vkFreeMemory(dispatch.vkFreeMemory, device, memory, p_allocator)
+    }
+    fn vkBindBufferMemory(device: u64, buffer: u64, memory: u64, memory_offset: u64) -> i32 {
+        if dispatch.vkBindBufferMemory == 0 { return -1001 }
+        VulkanRaw.vkBindBufferMemory(dispatch.vkBindBufferMemory, device, buffer, memory, memory_offset)
+    }
+    fn vkMapMemory(device: u64, memory: u64, offset: u64, size: u64, flags: u32, mut pp_data: u64) -> i32 {
+        if dispatch.vkMapMemory == 0 { return -1001 }
+        VulkanRaw.vkMapMemory(dispatch.vkMapMemory, device, memory, offset, size, flags, mut pp_data)
+    }
+    fn vkUnmapMemory(device: u64, memory: u64) -> () {
+        if dispatch.vkUnmapMemory == 0 { return () }
+        VulkanRaw.vkUnmapMemory(dispatch.vkUnmapMemory, device, memory)
+    }
+    fn vkFlushMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32 {
+        if dispatch.vkFlushMappedMemoryRanges == 0 { return -1001 }
+        VulkanRaw.vkFlushMappedMemoryRanges(dispatch.vkFlushMappedMemoryRanges, device, range_count, p_ranges)
+    }
+    fn vkInvalidateMappedMemoryRanges(device: u64, range_count: u32, p_ranges: VkMappedMemoryRange) -> i32 {
+        if dispatch.vkInvalidateMappedMemoryRanges == 0 { return -1001 }
+        VulkanRaw.vkInvalidateMappedMemoryRanges(dispatch.vkInvalidateMappedMemoryRanges, device, range_count, p_ranges)
+    }
+    fn vkCreateShaderModule(device: u64, create_info: VkShaderModuleCreateInfo, p_allocator: u64, mut p_shader_module: u64) -> i32 {
+        if dispatch.vkCreateShaderModule == 0 { return -1001 }
+        VulkanRaw.vkCreateShaderModule(dispatch.vkCreateShaderModule, device, create_info, p_allocator, mut p_shader_module)
+    }
+    fn vkDestroyShaderModule(device: u64, shader_module: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyShaderModule == 0 { return () }
+        VulkanRaw.vkDestroyShaderModule(dispatch.vkDestroyShaderModule, device, shader_module, p_allocator)
+    }
+    fn vkCreatePipelineCache(device: u64, create_info: VkPipelineCacheCreateInfo, p_allocator: u64, mut p_pipeline_cache: u64) -> i32 {
+        if dispatch.vkCreatePipelineCache == 0 { return -1001 }
+        VulkanRaw.vkCreatePipelineCache(dispatch.vkCreatePipelineCache, device, create_info, p_allocator, mut p_pipeline_cache)
+    }
+    fn vkDestroyPipelineCache(device: u64, pipeline_cache: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyPipelineCache == 0 { return () }
+        VulkanRaw.vkDestroyPipelineCache(dispatch.vkDestroyPipelineCache, device, pipeline_cache, p_allocator)
+    }
+    fn vkGetPipelineCacheData(device: u64, pipeline_cache: u64, mut p_data_size: u64, p_data: u64) -> i32 {
+        if dispatch.vkGetPipelineCacheData == 0 { return -1001 }
+        VulkanRaw.vkGetPipelineCacheData(dispatch.vkGetPipelineCacheData, device, pipeline_cache, mut p_data_size, p_data)
+    }
+    fn vkMergePipelineCaches(device: u64, dst_cache: u64, src_cache_count: u32, p_src_caches: u64) -> i32 {
+        if dispatch.vkMergePipelineCaches == 0 { return -1001 }
+        VulkanRaw.vkMergePipelineCaches(dispatch.vkMergePipelineCaches, device, dst_cache, src_cache_count, p_src_caches)
+    }
+    fn vkCreateDescriptorSetLayout(device: u64, create_info: VkDescriptorSetLayoutCreateInfo, p_allocator: u64, mut p_set_layout: u64) -> i32 {
+        if dispatch.vkCreateDescriptorSetLayout == 0 { return -1001 }
+        VulkanRaw.vkCreateDescriptorSetLayout(dispatch.vkCreateDescriptorSetLayout, device, create_info, p_allocator, mut p_set_layout)
+    }
+    fn vkDestroyDescriptorSetLayout(device: u64, descriptor_set_layout: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyDescriptorSetLayout == 0 { return () }
+        VulkanRaw.vkDestroyDescriptorSetLayout(dispatch.vkDestroyDescriptorSetLayout, device, descriptor_set_layout, p_allocator)
+    }
+    fn vkCreatePipelineLayout(device: u64, create_info: VkPipelineLayoutCreateInfo, p_allocator: u64, mut p_pipeline_layout: u64) -> i32 {
+        if dispatch.vkCreatePipelineLayout == 0 { return -1001 }
+        VulkanRaw.vkCreatePipelineLayout(dispatch.vkCreatePipelineLayout, device, create_info, p_allocator, mut p_pipeline_layout)
+    }
+    fn vkDestroyPipelineLayout(device: u64, pipeline_layout: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyPipelineLayout == 0 { return () }
+        VulkanRaw.vkDestroyPipelineLayout(dispatch.vkDestroyPipelineLayout, device, pipeline_layout, p_allocator)
+    }
+    fn vkCreateComputePipelines(device: u64, pipeline_cache: u64, create_info_count: u32, create_info: VkComputePipelineCreateInfo, p_allocator: u64, mut p_pipeline: u64) -> i32 {
+        if dispatch.vkCreateComputePipelines == 0 { return -1001 }
+        VulkanRaw.vkCreateComputePipelines(dispatch.vkCreateComputePipelines, device, pipeline_cache, create_info_count, create_info, p_allocator, mut p_pipeline)
+    }
+    fn vkDestroyPipeline(device: u64, pipeline: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyPipeline == 0 { return () }
+        VulkanRaw.vkDestroyPipeline(dispatch.vkDestroyPipeline, device, pipeline, p_allocator)
+    }
+    fn vkCreateDescriptorPool(device: u64, create_info: VkDescriptorPoolCreateInfo, p_allocator: u64, mut p_descriptor_pool: u64) -> i32 {
+        if dispatch.vkCreateDescriptorPool == 0 { return -1001 }
+        VulkanRaw.vkCreateDescriptorPool(dispatch.vkCreateDescriptorPool, device, create_info, p_allocator, mut p_descriptor_pool)
+    }
+    fn vkDestroyDescriptorPool(device: u64, descriptor_pool: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyDescriptorPool == 0 { return () }
+        VulkanRaw.vkDestroyDescriptorPool(dispatch.vkDestroyDescriptorPool, device, descriptor_pool, p_allocator)
+    }
+    fn vkResetDescriptorPool(device: u64, descriptor_pool: u64, flags: u32) -> i32 {
+        if dispatch.vkResetDescriptorPool == 0 { return -1001 }
+        VulkanRaw.vkResetDescriptorPool(dispatch.vkResetDescriptorPool, device, descriptor_pool, flags)
+    }
+    fn vkAllocateDescriptorSets(device: u64, allocate_info: VkDescriptorSetAllocateInfo, mut p_descriptor_set: u64) -> i32 {
+        if dispatch.vkAllocateDescriptorSets == 0 { return -1001 }
+        VulkanRaw.vkAllocateDescriptorSets(dispatch.vkAllocateDescriptorSets, device, allocate_info, mut p_descriptor_set)
+    }
+    fn vkUpdateDescriptorSets(device: u64, descriptor_write_count: u32, write: VkWriteDescriptorSet, descriptor_copy_count: u32, p_descriptor_copies: u64) -> () {
+        if dispatch.vkUpdateDescriptorSets == 0 { return () }
+        VulkanRaw.vkUpdateDescriptorSets(dispatch.vkUpdateDescriptorSets, device, descriptor_write_count, write, descriptor_copy_count, p_descriptor_copies)
+    }
+    fn vkCreateImage(device: u64, create_info: VkImageCreateInfo, p_allocator: u64, mut p_image: u64) -> i32 {
+        if dispatch.vkCreateImage == 0 { return -1001 }
+        VulkanRaw.vkCreateImage(dispatch.vkCreateImage, device, create_info, p_allocator, mut p_image)
+    }
+    fn vkDestroyImage(device: u64, image: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyImage == 0 { return () }
+        VulkanRaw.vkDestroyImage(dispatch.vkDestroyImage, device, image, p_allocator)
+    }
+    fn vkGetImageMemoryRequirements(device: u64, image: u64, mut memory_requirements: VkMemoryRequirements) -> () {
+        if dispatch.vkGetImageMemoryRequirements == 0 { return () }
+        VulkanRaw.vkGetImageMemoryRequirements(dispatch.vkGetImageMemoryRequirements, device, image, mut memory_requirements)
+    }
+    fn vkGetImageMemoryRequirements2(device: u64, info_ptr: u64, reqs_ptr: u64) -> () {
+        if dispatch.vkGetImageMemoryRequirements2 == 0 { return () }
+        VulkanRaw.vkGetImageMemoryRequirements2(dispatch.vkGetImageMemoryRequirements2, device, info_ptr, reqs_ptr)
+    }
+    fn vkBindImageMemory(device: u64, image: u64, memory: u64, memory_offset: u64) -> i32 {
+        if dispatch.vkBindImageMemory == 0 { return -1001 }
+        VulkanRaw.vkBindImageMemory(dispatch.vkBindImageMemory, device, image, memory, memory_offset)
+    }
+    fn vkCreateImageView(device: u64, create_info: VkImageViewCreateInfo, p_allocator: u64, mut p_view: u64) -> i32 {
+        if dispatch.vkCreateImageView == 0 { return -1001 }
+        VulkanRaw.vkCreateImageView(dispatch.vkCreateImageView, device, create_info, p_allocator, mut p_view)
+    }
+    fn vkDestroyImageView(device: u64, view: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyImageView == 0 { return () }
+        VulkanRaw.vkDestroyImageView(dispatch.vkDestroyImageView, device, view, p_allocator)
+    }
+    fn vkCreateSampler(device: u64, create_info: VkSamplerCreateInfo, p_allocator: u64, mut p_sampler: u64) -> i32 {
+        if dispatch.vkCreateSampler == 0 { return -1001 }
+        VulkanRaw.vkCreateSampler(dispatch.vkCreateSampler, device, create_info, p_allocator, mut p_sampler)
+    }
+    fn vkDestroySampler(device: u64, sampler: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroySampler == 0 { return () }
+        VulkanRaw.vkDestroySampler(dispatch.vkDestroySampler, device, sampler, p_allocator)
+    }
+    fn vkCmdCopyBufferToImage(command_buffer: u64, src_buffer: u64, dst_image: u64, dst_image_layout: i32, region_count: u32, copy_region: VkBufferImageCopy) -> () {
+        if dispatch.vkCmdCopyBufferToImage == 0 { return () }
+        VulkanRaw.vkCmdCopyBufferToImage(dispatch.vkCmdCopyBufferToImage, command_buffer, src_buffer, dst_image, dst_image_layout, region_count, copy_region)
+    }
+    fn vkCmdCopyImageToBuffer(command_buffer: u64, src_image: u64, src_image_layout: i32, dst_buffer: u64, region_count: u32, copy_region: VkBufferImageCopy) -> () {
+        if dispatch.vkCmdCopyImageToBuffer == 0 { return () }
+        VulkanRaw.vkCmdCopyImageToBuffer(dispatch.vkCmdCopyImageToBuffer, command_buffer, src_image, src_image_layout, dst_buffer, region_count, copy_region)
+    }
+    fn vkCreateCommandPool(device: u64, create_info: VkCommandPoolCreateInfo, p_allocator: u64, mut p_command_pool: u64) -> i32 {
+        if dispatch.vkCreateCommandPool == 0 { return -1001 }
+        VulkanRaw.vkCreateCommandPool(dispatch.vkCreateCommandPool, device, create_info, p_allocator, mut p_command_pool)
+    }
+    fn vkDestroyCommandPool(device: u64, command_pool: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyCommandPool == 0 { return () }
+        VulkanRaw.vkDestroyCommandPool(dispatch.vkDestroyCommandPool, device, command_pool, p_allocator)
+    }
+    fn vkAllocateCommandBuffers(device: u64, allocate_info: VkCommandBufferAllocateInfo, mut p_command_buffer: u64) -> i32 {
+        if dispatch.vkAllocateCommandBuffers == 0 { return -1001 }
+        VulkanRaw.vkAllocateCommandBuffers(dispatch.vkAllocateCommandBuffers, device, allocate_info, mut p_command_buffer)
+    }
+    fn vkResetCommandBuffer(command_buffer: u64, flags: u32) -> i32 {
+        if dispatch.vkResetCommandBuffer == 0 { return -1001 }
+        VulkanRaw.vkResetCommandBuffer(dispatch.vkResetCommandBuffer, command_buffer, flags)
+    }
+    fn vkBeginCommandBuffer(command_buffer: u64, begin_info: VkCommandBufferBeginInfo) -> i32 {
+        if dispatch.vkBeginCommandBuffer == 0 { return -1001 }
+        VulkanRaw.vkBeginCommandBuffer(dispatch.vkBeginCommandBuffer, command_buffer, begin_info)
+    }
+    fn vkEndCommandBuffer(command_buffer: u64) -> i32 {
+        if dispatch.vkEndCommandBuffer == 0 { return -1001 }
+        VulkanRaw.vkEndCommandBuffer(dispatch.vkEndCommandBuffer, command_buffer)
+    }
+    fn vkCmdBindPipeline(command_buffer: u64, pipeline_bind_point: u32, pipeline: u64) -> () {
+        if dispatch.vkCmdBindPipeline == 0 { return () }
+        VulkanRaw.vkCmdBindPipeline(dispatch.vkCmdBindPipeline, command_buffer, pipeline_bind_point, pipeline)
+    }
+    fn vkCmdBindDescriptorSets(command_buffer: u64, pipeline_bind_point: u32, layout: u64, first_set: u32, descriptor_set_count: u32, descriptor_sets: VkHandleSlot, dynamic_offset_count: u32, p_dynamic_offsets: u64) -> () {
+        if dispatch.vkCmdBindDescriptorSets == 0 { return () }
+        VulkanRaw.vkCmdBindDescriptorSets(dispatch.vkCmdBindDescriptorSets, command_buffer, pipeline_bind_point, layout, first_set, descriptor_set_count, descriptor_sets, dynamic_offset_count, p_dynamic_offsets)
+    }
+    fn vkCmdPushConstants(command_buffer: u64, layout: u64, stage_flags: u32, offset: u32, size: u32, p_values: u64) -> () {
+        if dispatch.vkCmdPushConstants == 0 { return () }
+        VulkanRaw.vkCmdPushConstants(dispatch.vkCmdPushConstants, command_buffer, layout, stage_flags, offset, size, p_values)
+    }
+    fn vkCmdDispatch(command_buffer: u64, group_count_x: u32, group_count_y: u32, group_count_z: u32) -> () {
+        if dispatch.vkCmdDispatch == 0 { return () }
+        VulkanRaw.vkCmdDispatch(dispatch.vkCmdDispatch, command_buffer, group_count_x, group_count_y, group_count_z)
+    }
+    fn vkCmdDispatchIndirect(command_buffer: u64, buffer: u64, offset: u64) -> () {
+        if dispatch.vkCmdDispatchIndirect == 0 { return () }
+        VulkanRaw.vkCmdDispatchIndirect(dispatch.vkCmdDispatchIndirect, command_buffer, buffer, offset)
+    }
+    fn vkCmdFillBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, size: u64, data: u32) -> () {
+        if dispatch.vkCmdFillBuffer == 0 { return () }
+        VulkanRaw.vkCmdFillBuffer(dispatch.vkCmdFillBuffer, command_buffer, dst_buffer, dst_offset, size, data)
+    }
+    fn vkCmdUpdateBuffer(command_buffer: u64, dst_buffer: u64, dst_offset: u64, data_size: u64, p_data: u64) -> () {
+        if dispatch.vkCmdUpdateBuffer == 0 { return () }
+        VulkanRaw.vkCmdUpdateBuffer(dispatch.vkCmdUpdateBuffer, command_buffer, dst_buffer, dst_offset, data_size, p_data)
+    }
+    fn vkCmdCopyBuffer(command_buffer: u64, src_buffer: u64, dst_buffer: u64, region_count: u32, copy_region: VkBufferCopy) -> () {
+        if dispatch.vkCmdCopyBuffer == 0 { return () }
+        VulkanRaw.vkCmdCopyBuffer(dispatch.vkCmdCopyBuffer, command_buffer, src_buffer, dst_buffer, region_count, copy_region)
+    }
+    fn vkCmdPipelineBarrier(command_buffer: u64, src_stage_mask: u32, dst_stage_mask: u32, dependency_flags: u32, memory_barrier_count: u32, p_memory_barriers: u64, buffer_memory_barrier_count: u32, p_buffer_memory_barriers: u64, image_memory_barrier_count: u32, p_image_memory_barriers: u64) -> () {
+        if dispatch.vkCmdPipelineBarrier == 0 { return () }
+        VulkanRaw.vkCmdPipelineBarrier(dispatch.vkCmdPipelineBarrier, command_buffer, src_stage_mask, dst_stage_mask, dependency_flags, memory_barrier_count, p_memory_barriers, buffer_memory_barrier_count, p_buffer_memory_barriers, image_memory_barrier_count, p_image_memory_barriers)
+    }
+    fn vkCmdPipelineBarrier2(command_buffer: u64, dependency_info: VkDependencyInfo) -> () {
+        if dispatch.vkCmdPipelineBarrier2 == 0 { return () }
+        VulkanRaw.vkCmdPipelineBarrier2(dispatch.vkCmdPipelineBarrier2, command_buffer, dependency_info)
+    }
+    fn vkCreateQueryPool(device: u64, create_info: VkQueryPoolCreateInfo, p_allocator: u64, mut p_query_pool: u64) -> i32 {
+        if dispatch.vkCreateQueryPool == 0 { return -1001 }
+        VulkanRaw.vkCreateQueryPool(dispatch.vkCreateQueryPool, device, create_info, p_allocator, mut p_query_pool)
+    }
+    fn vkDestroyQueryPool(device: u64, query_pool: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyQueryPool == 0 { return () }
+        VulkanRaw.vkDestroyQueryPool(dispatch.vkDestroyQueryPool, device, query_pool, p_allocator)
+    }
+    fn vkCmdResetQueryPool(command_buffer: u64, query_pool: u64, first_query: u32, query_count: u32) -> () {
+        if dispatch.vkCmdResetQueryPool == 0 { return () }
+        VulkanRaw.vkCmdResetQueryPool(dispatch.vkCmdResetQueryPool, command_buffer, query_pool, first_query, query_count)
+    }
+    fn vkCmdWriteTimestamp(command_buffer: u64, pipeline_stage: u32, query_pool: u64, query: u32) -> () {
+        if dispatch.vkCmdWriteTimestamp == 0 { return () }
+        VulkanRaw.vkCmdWriteTimestamp(dispatch.vkCmdWriteTimestamp, command_buffer, pipeline_stage, query_pool, query)
+    }
+    fn vkGetQueryPoolResults(device: u64, query_pool: u64, first_query: u32, query_count: u32, data_size: u64, p_data: u64, stride: u64, flags: u32) -> i32 {
+        if dispatch.vkGetQueryPoolResults == 0 { return -1001 }
+        VulkanRaw.vkGetQueryPoolResults(dispatch.vkGetQueryPoolResults, device, query_pool, first_query, query_count, data_size, p_data, stride, flags)
+    }
+    fn vkCreateFence(device: u64, create_info: VkFenceCreateInfo, p_allocator: u64, mut p_fence: u64) -> i32 {
+        if dispatch.vkCreateFence == 0 { return -1001 }
+        VulkanRaw.vkCreateFence(dispatch.vkCreateFence, device, create_info, p_allocator, mut p_fence)
+    }
+    fn vkDestroyFence(device: u64, fence: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroyFence == 0 { return () }
+        VulkanRaw.vkDestroyFence(dispatch.vkDestroyFence, device, fence, p_allocator)
+    }
+    fn vkGetFenceStatus(device: u64, fence: u64) -> i32 {
+        if dispatch.vkGetFenceStatus == 0 { return -1001 }
+        VulkanRaw.vkGetFenceStatus(dispatch.vkGetFenceStatus, device, fence)
+    }
+    fn vkWaitForFences(device: u64, fence_count: u32, p_fences: VkHandleSlot, wait_all: u32, timeout: u64) -> i32 {
+        if dispatch.vkWaitForFences == 0 { return -1001 }
+        VulkanRaw.vkWaitForFences(dispatch.vkWaitForFences, device, fence_count, p_fences, wait_all, timeout)
+    }
+    fn vkResetFences(device: u64, fence_count: u32, p_fences: VkHandleSlot) -> i32 {
+        if dispatch.vkResetFences == 0 { return -1001 }
+        VulkanRaw.vkResetFences(dispatch.vkResetFences, device, fence_count, p_fences)
+    }
+    fn vkCreateSemaphore(device: u64, create_info: VkSemaphoreCreateInfo, p_allocator: u64, mut p_semaphore: u64) -> i32 {
+        if dispatch.vkCreateSemaphore == 0 { return -1001 }
+        VulkanRaw.vkCreateSemaphore(dispatch.vkCreateSemaphore, device, create_info, p_allocator, mut p_semaphore)
+    }
+    fn vkDestroySemaphore(device: u64, semaphore: u64, p_allocator: u64) -> () {
+        if dispatch.vkDestroySemaphore == 0 { return () }
+        VulkanRaw.vkDestroySemaphore(dispatch.vkDestroySemaphore, device, semaphore, p_allocator)
+    }
+    fn vkGetSemaphoreCounterValue(device: u64, semaphore: u64, mut p_value: u64) -> i32 {
+        if dispatch.vkGetSemaphoreCounterValue == 0 { return -1001 }
+        VulkanRaw.vkGetSemaphoreCounterValue(dispatch.vkGetSemaphoreCounterValue, device, semaphore, mut p_value)
+    }
+    fn vkWaitSemaphores(device: u64, wait_info: VkSemaphoreWaitInfo, timeout: u64) -> i32 {
+        if dispatch.vkWaitSemaphores == 0 { return -1001 }
+        VulkanRaw.vkWaitSemaphores(dispatch.vkWaitSemaphores, device, wait_info, timeout)
+    }
+    fn vkSignalSemaphore(device: u64, signal_info: VkSemaphoreSignalInfo) -> i32 {
+        if dispatch.vkSignalSemaphore == 0 { return -1001 }
+        VulkanRaw.vkSignalSemaphore(dispatch.vkSignalSemaphore, device, signal_info)
+    }
+    fn vkQueueSubmit(queue: u64, submit_count: u32, submit: VkSubmitInfo, fence: u64) -> i32 {
+        if dispatch.vkQueueSubmit == 0 { return -1001 }
+        VulkanRaw.vkQueueSubmit(dispatch.vkQueueSubmit, queue, submit_count, submit, fence)
+    }
+    fn vkDeviceWaitIdle(device: u64) -> i32 {
+        if dispatch.vkDeviceWaitIdle == 0 { return -1001 }
+        VulkanRaw.vkDeviceWaitIdle(dispatch.vkDeviceWaitIdle, device)
+    }
+    fn bv_slice_ptr(p: [u8]) -> u64 {
+        VulkanHelpers.bv_slice_ptr(p)
+    }
+    fn bv_mut_slice_ptr(mut p: [u8]) -> u64 {
+        VulkanHelpers.bv_mut_slice_ptr(mut p)
+    }
+    fn bv_u32_slice_ptr(p: [u32]) -> u64 {
+        VulkanHelpers.bv_u32_slice_ptr(p)
+    }
+    fn bv_read_u32(p: [u8], off: u64) -> u32 {
+        VulkanHelpers.bv_read_u32(p, off)
+    }
+    fn bv_read_u64(p: [u8], off: u64) -> u64 {
+        VulkanHelpers.bv_read_u64(p, off)
+    }
+    fn bv_read_f32(p: [u8], off: u64) -> f32 {
+        VulkanHelpers.bv_read_f32(p, off)
+    }
+    fn bv_write_u32(mut p: [u8], off: u64, v: u32) -> () {
+        VulkanHelpers.bv_write_u32(mut p, off, v)
+    }
+    fn bv_write_u64(mut p: [u8], off: u64, v: u64) -> () {
+        VulkanHelpers.bv_write_u64(mut p, off, v)
+    }
+    fn bv_write_f32(mut p: [u8], off: u64, v: f32) -> () {
+        VulkanHelpers.bv_write_f32(mut p, off, v)
+    }
+    fn bv_memcpy(mut dst: [u8], src: [u8]) -> () {
+        VulkanHelpers.bv_memcpy(mut dst, src)
+    }
+    fn bv_memcpy_from_u64(mut dst: [u8], src_addr: u64, n: u64) -> () {
+        VulkanHelpers.bv_memcpy_from_u64(mut dst, src_addr, n)
+    }
+    fn bv_memcpy_to_u64(dst_addr: u64, src: [u8]) -> () {
+        VulkanHelpers.bv_memcpy_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_to_u64_checked(dst_addr: u64, dst_cap: u64, src: [u8]) -> u32 {
+        VulkanHelpers.bv_memcpy_to_u64_checked(dst_addr, dst_cap, src)
+    }
+    fn bv_memcpy_i8_to_u64(dst_addr: u64, src: [i8]) -> () {
+        VulkanHelpers.bv_memcpy_i8_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_i8_from_u64(mut dst: [i8], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_i8_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_u16_to_u64(dst_addr: u64, src: [u16]) -> () {
+        VulkanHelpers.bv_memcpy_u16_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_u16_from_u64(mut dst: [u16], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_u16_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_i16_to_u64(dst_addr: u64, src: [i16]) -> () {
+        VulkanHelpers.bv_memcpy_i16_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_i16_from_u64(mut dst: [i16], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_i16_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_i32_to_u64(dst_addr: u64, src: [i32]) -> () {
+        VulkanHelpers.bv_memcpy_i32_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_i32_from_u64(mut dst: [i32], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_i32_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_u32_to_u64(dst_addr: u64, src: [u32]) -> () {
+        VulkanHelpers.bv_memcpy_u32_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_u32_from_u64(mut dst: [u32], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_u32_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_i64_to_u64(dst_addr: u64, src: [i64]) -> () {
+        VulkanHelpers.bv_memcpy_i64_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_i64_from_u64(mut dst: [i64], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_i64_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_u64_to_u64(dst_addr: u64, src: [u64]) -> () {
+        VulkanHelpers.bv_memcpy_u64_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_u64_from_u64(mut dst: [u64], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_u64_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_f32_to_u64(dst_addr: u64, src: [f32]) -> () {
+        VulkanHelpers.bv_memcpy_f32_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_f32_from_u64(mut dst: [f32], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_f32_from_u64(mut dst, src_addr)
+    }
+    fn bv_memcpy_f64_to_u64(dst_addr: u64, src: [f64]) -> () {
+        VulkanHelpers.bv_memcpy_f64_to_u64(dst_addr, src)
+    }
+    fn bv_memcpy_f64_from_u64(mut dst: [f64], src_addr: u64) -> () {
+        VulkanHelpers.bv_memcpy_f64_from_u64(mut dst, src_addr)
+    }
+    fn bv_cstr_eq_at(buf: [u8], off: u64, needle: [u8]) -> u32 {
+        VulkanHelpers.bv_cstr_eq_at(buf, off, needle)
+    }
+    fn bv_cstr_len_at(buf: [u8], off: u64, max_scan: u64) -> u32 {
+        VulkanHelpers.bv_cstr_len_at(buf, off, max_scan)
+    }
+    fn bv_pd_props_size() -> u64 {
+        VulkanHelpers.bv_pd_props_size()
+    }
+    fn bv_pd_api_version(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_api_version(p)
+    }
+    fn bv_pd_driver_version(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_driver_version(p)
+    }
+    fn bv_pd_vendor_id(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_vendor_id(p)
+    }
+    fn bv_pd_device_id(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_device_id(p)
+    }
+    fn bv_pd_device_type(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_device_type(p)
+    }
+    fn bv_pd_max_uniform_buffer_range(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_uniform_buffer_range(p)
+    }
+    fn bv_pd_max_storage_buffer_range(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_storage_buffer_range(p)
+    }
+    fn bv_pd_max_push_constants_size(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_push_constants_size(p)
+    }
+    fn bv_pd_max_memory_allocation_count(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_memory_allocation_count(p)
+    }
+    fn bv_pd_max_compute_shared_mem(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_compute_shared_mem(p)
+    }
+    fn bv_pd_max_wg_count(p: [u8], axis: u32) -> u32 {
+        VulkanHelpers.bv_pd_max_wg_count(p, axis)
+    }
+    fn bv_pd_max_wg_invocations(p: [u8]) -> u32 {
+        VulkanHelpers.bv_pd_max_wg_invocations(p)
+    }
+    fn bv_pd_max_wg_size(p: [u8], axis: u32) -> u32 {
+        VulkanHelpers.bv_pd_max_wg_size(p, axis)
+    }
+    fn bv_pd_min_ubo_align(p: [u8]) -> u64 {
+        VulkanHelpers.bv_pd_min_ubo_align(p)
+    }
+    fn bv_pd_min_ssbo_align(p: [u8]) -> u64 {
+        VulkanHelpers.bv_pd_min_ssbo_align(p)
+    }
+    fn bv_pd_timestamp_period(p: [u8]) -> f32 {
+        VulkanHelpers.bv_pd_timestamp_period(p)
+    }
+    fn bv_pd_non_coherent_atom_size(p: [u8]) -> u64 {
+        VulkanHelpers.bv_pd_non_coherent_atom_size(p)
+    }
+    fn bv_mem_props_size() -> u64 {
+        VulkanHelpers.bv_mem_props_size()
+    }
+    fn bv_mem_heap_count(p: [u8]) -> u32 {
+        VulkanHelpers.bv_mem_heap_count(p)
+    }
+    fn bv_mem_heap_size(p: [u8], idx: u32) -> u64 {
+        VulkanHelpers.bv_mem_heap_size(p, idx)
+    }
+    fn bv_mem_heap_flags(p: [u8], idx: u32) -> u32 {
+        VulkanHelpers.bv_mem_heap_flags(p, idx)
+    }
+    fn bv_mem_type_count(p: [u8]) -> u32 {
+        VulkanHelpers.bv_mem_type_count(p)
+    }
+    fn bv_mem_type_flags(p: [u8], idx: u32) -> u32 {
+        VulkanHelpers.bv_mem_type_flags(p, idx)
+    }
+    fn bv_debug_callback_fn_ptr() -> u64 {
+        VulkanHelpers.bv_debug_callback_fn_ptr()
+    }
+    fn bv_debug_msg_count() -> u32 {
+        VulkanHelpers.bv_debug_msg_count()
+    }
+    fn bv_debug_error_count() -> u32 {
+        VulkanHelpers.bv_debug_error_count()
+    }
+    fn bv_debug_msg_clear() -> () {
+        VulkanHelpers.bv_debug_msg_clear()
+    }
+    fn bv_debug_msg_severity(idx: u32) -> u32 {
+        VulkanHelpers.bv_debug_msg_severity(idx)
+    }
+    fn bv_debug_msg_type(idx: u32) -> u32 {
+        VulkanHelpers.bv_debug_msg_type(idx)
+    }
+    fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32 {
+        VulkanHelpers.bv_debug_msg_copy(idx, mut dst)
+    }
+    fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 {
+        VulkanHelpers.bv_vk_create_debug_messenger(fp, instance, create_info_ptr, mut out_messenger)
+    }
+    fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> () {
+        VulkanHelpers.bv_vk_destroy_debug_messenger(fp, instance, messenger)
+    }
+    fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32 {
+        VulkanHelpers.bv_vk_set_object_name(fp, device, name_info_ptr)
+    }
+    fn bv_vk_cmd_begin_label(fp: u64, cmd: u64, label_info_ptr: u64) -> () {
+        VulkanHelpers.bv_vk_cmd_begin_label(fp, cmd, label_info_ptr)
+    }
+    fn bv_vk_cmd_end_label(fp: u64, cmd: u64) -> () {
+        VulkanHelpers.bv_vk_cmd_end_label(fp, cmd)
+    }
+    fn bv_vk_cmd_push_descriptor_set(fp: u64, cmd: u64, bind_point: u32, layout: u64, set: u32, write_count: u32, writes_ptr: u64) -> () {
+        VulkanHelpers.bv_vk_cmd_push_descriptor_set(fp, cmd, bind_point, layout, set, write_count, writes_ptr)
+    }
+    fn bv_vk_get_coop_mat_props(fp: u64, pd: u64, mut count: u32, props_ptr: u64) -> i32 {
+        VulkanHelpers.bv_vk_get_coop_mat_props(fp, pd, mut count, props_ptr)
+    }
+    fn bv_vk_get_device_fault_info(fp: u64, device: u64, counts_ptr: u64, info_ptr: u64) -> i32 {
+        VulkanHelpers.bv_vk_get_device_fault_info(fp, device, counts_ptr, info_ptr)
+    }
+    fn bv_mem_budget_props_size() -> u64 {
+        VulkanHelpers.bv_mem_budget_props_size()
+    }
+    fn bv_mem_budget_init(mut p: [u8], s_type: i32) -> () {
+        VulkanHelpers.bv_mem_budget_init(mut p, s_type)
+    }
+    fn bv_mem_heap_budget(p: [u8], idx: u32) -> u64 {
+        VulkanHelpers.bv_mem_heap_budget(p, idx)
+    }
+    fn bv_mem_heap_usage(p: [u8], idx: u32) -> u64 {
+        VulkanHelpers.bv_mem_heap_usage(p, idx)
+    }
+    fn bv_queue_lock(queue: u64) -> () {
+        VulkanHelpers.bv_queue_lock(queue)
+    }
+    fn bv_queue_unlock(queue: u64) -> () {
+        VulkanHelpers.bv_queue_unlock(queue)
+    }
+    fn bv_cmd_set_in_flight(cmd: u64, in_flight: u32) -> () {
+        VulkanHelpers.bv_cmd_set_in_flight(cmd, in_flight)
+    }
+    fn bv_cmd_is_in_flight(cmd: u64) -> u32 {
+        VulkanHelpers.bv_cmd_is_in_flight(cmd)
+    }
+    fn bv_dev_track_obj(dev: u64, delta: i32) -> () {
+        VulkanHelpers.bv_dev_track_obj(dev, delta)
+    }
+    fn bv_dev_live_objects(dev: u64) -> i32 {
+        VulkanHelpers.bv_dev_live_objects(dev)
+    }
+    fn bv_alloc_callbacks_ptr() -> u64 {
+        VulkanHelpers.bv_alloc_callbacks_ptr()
+    }
+    fn bv_host_alloc_live_count() -> i64 {
+        VulkanHelpers.bv_host_alloc_live_count()
+    }
+    fn bv_host_alloc_total_count() -> u64 {
+        VulkanHelpers.bv_host_alloc_total_count()
+    }
 }

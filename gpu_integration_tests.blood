@@ -17,7 +17,9 @@ fn approx_eq(a: f32, b: f32, tol: f32) -> bool {
 }
 
 test "gpu vector add end-to-end" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let n: u64 = 256
@@ -67,10 +69,13 @@ test "gpu vector add end-to-end" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu vector add multi-workgroup typed u32" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let n: u64 = 4096
@@ -122,10 +127,13 @@ test "gpu vector add multi-workgroup typed u32" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu saxpy f32 push constants specialization and batch reuse" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let n: u32 = 300
@@ -183,10 +191,13 @@ test "gpu saxpy f32 push constants specialization and batch reuse" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu device enumeration limits and subgroup info" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         assert context_api_version(ctx) >= VK_API_VERSION_1_2
         let devs = enumerate_devices(ctx)?
@@ -205,10 +216,13 @@ test "gpu device enumeration limits and subgroup info" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu device-local staged compute roundtrip" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let n: u64 = 1024
@@ -258,10 +272,13 @@ test "gpu device-local staged compute roundtrip" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu negative validation checks" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
 
@@ -329,10 +346,13 @@ test "gpu negative validation checks" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu multi-dispatch barrier bind groups and memory pool" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
@@ -410,10 +430,13 @@ test "gpu multi-dispatch barrier bind groups and memory pool" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu pipeline cache timeline semaphore timestamps and bda" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev_opts = DeviceOptions {
             queue_preference: QueuePreference.DefaultCompute,
@@ -486,10 +509,13 @@ test "gpu pipeline cache timeline semaphore timestamps and bda" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu matmul reduce softmax and rmsnorm kernels" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let batch = create_command_batch(dev)?
@@ -621,11 +647,14 @@ test "gpu matmul reduce softmax and rmsnorm kernels" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu load_spirv_file and raii scope helpers" {
     provide { std.sys.SystemFs } {
-        provide { VulkanFFI } {
+        let __vk_dispatch = provide { Dl } { vk_load_default() }
+        provide { std.Unsafe } {
+        provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
             let spirv = load_spirv_file("shaders/vector_add.spv")?
             let ok: i32 = try {
                 with_context<i32, VkError>() { ctx =>
@@ -654,11 +683,14 @@ test "gpu load_spirv_file and raii scope helpers" {
             }
             assert ok == 1
         }
+        }
     }
 }
 
 test "gpu p5 memory budget staging belt pool free descriptor arena and push descriptors" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device_with_options(ctx, DeviceOptions {
             queue_preference: QueuePreference.DefaultCompute,
@@ -792,10 +824,13 @@ test "gpu p5 memory budget staging belt pool free descriptor arena and push desc
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu p6 subgroup coopmat quantized llm and transformer ops" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device_with_options(ctx, DeviceOptions {
             queue_preference: QueuePreference.DefaultCompute,
@@ -984,10 +1019,13 @@ test "gpu p6 subgroup coopmat quantized llm and transformer ops" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu p7 tensor multi-gpu reusable batch and benchmark" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let mg = create_multi_gpu_context(ctx)?
         assert mg.devices.len() >= 1
@@ -1012,10 +1050,13 @@ test "gpu p7 tensor multi-gpu reusable batch and benchmark" {
         destroy_multi_gpu_context(move mg)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu v1 full kernel parity suite and p9-p15 gates" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context_with_options(ContextOptions {
             validation: true,
             validation_required: false,
@@ -1225,10 +1266,13 @@ test "gpu v1 full kernel parity suite and p9-p15 gates" {
             assert validation_error_count() == 0
         }
     }
+    }
 }
 
 test "gpu multi-gpu all reduce and benchmark json" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         defer destroy_context(move ctx)
         let mg = create_multi_gpu_context(ctx)?
@@ -1256,10 +1300,13 @@ test "gpu multi-gpu all reduce and benchmark json" {
         let j = benchmark_result_to_json("h2d_4k", br)
         assert j.len() > 10
     }
+    }
 }
 
 test "gpu remaining kernels parity and 10k soak test" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context_with_options(ContextOptions {
             validation: true,
             validation_required: false,
@@ -1406,10 +1453,13 @@ test "gpu remaining kernels parity and 10k soak test" {
             assert validation_error_count() == 0
         }
     }
+    }
 }
 
 test "gpu tensor record_op single-batch and flash_attention2 parity" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let reg = create_kernel_registry(dev)?
@@ -1489,10 +1539,13 @@ test "gpu tensor record_op single-batch and flash_attention2 parity" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu sequence prefill primitives single batch" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let reg = create_kernel_registry(dev)?
@@ -1547,10 +1600,13 @@ test "gpu sequence prefill primitives single batch" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu command batch reuse 16x" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let reg = create_kernel_registry(dev)?
@@ -1589,10 +1645,13 @@ test "gpu command batch reuse 16x" {
         destroy_device(move dev)
         destroy_context(move ctx)
     }
+    }
 }
 
 test "gpu command batch desc pool overflow" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         let ctx = create_context()?
         let dev = create_compute_device(ctx)?
         let reg = create_kernel_registry(dev)?
@@ -1631,5 +1690,6 @@ test "gpu command batch desc pool overflow" {
         destroy_memory_pool(move pool)
         destroy_device(move dev)
         destroy_context(move ctx)
+    }
     }
 }

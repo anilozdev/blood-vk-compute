@@ -259,7 +259,9 @@ test "vk_fp8_e4m3_roundtrip_and_fnv1a" {
 }
 
 test "vk_safetensors_and_gguf_fuzz_hardening" {
-    provide { VulkanFFI } {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         // 1. Valid safetensors header with two non-overlapping tensors
         let json = "{\"w0\":{\"dtype\":\"F32\",\"data_offsets\":[0,16]},\"w1\":{\"dtype\":\"F32\",\"data_offsets\":[16,32]}}"
         let jb = std.bytes.of_str(json)
@@ -308,8 +310,24 @@ test "vk_safetensors_and_gguf_fuzz_hardening" {
         }
         assert rej_gguf
     }
+    }
 }
 
+
+test "null dispatch returns SymbolNotFound (-1001)" {
+    let d = vk_dispatch_null()
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(d) } {
+        let ver: u32 = 0
+        let rc = VulkanFFI.vkEnumerateInstanceVersion(mut ver)
+        assert rc == -1001
+        let inst: u64 = 0
+        let info = VkInstanceCreateInfo { s_type: 1, p_next: 0, flags: 0, p_application_info: 0, enabled_layer_count: 0, pp_enabled_layer_names: 0, enabled_extension_count: 0, pp_enabled_extension_names: 0 }
+        let rc2 = VulkanFFI.vkCreateInstance(info, 0, mut inst)
+        assert rc2 == -1001
+    }
+    }
+}
 test "gguf tokenizer byte fallback and vocab decode" {
     let tok = LlmTokenizer {
         tokens: Vec.new<str>(),

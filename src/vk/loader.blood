@@ -101,6 +101,13 @@ pub struct VkDispatch {
     pub vkDeviceWaitIdle: u64
 }
 
+
+pub fn vk_load_default() -> VkDispatch needs { Dl } {
+    let path: Vec<u8> = Vec.new<u8>()
+    path.push(108u8); path.push(105u8); path.push(98u8); path.push(118u8); path.push(117u8); path.push(108u8); path.push(107u8); path.push(97u8); path.push(110u8); path.push(46u8); path.push(115u8); path.push(111u8); path.push(46u8); path.push(49u8); path.push(0u8)
+    let res = try { vk_load_dispatch(path.view_of())? } catch { VkError { .. } => vk_dispatch_null() }
+    res
+}
 pub fn vk_dispatch_null() -> VkDispatch {
     VkDispatch {
         vkGetInstanceProcAddr: 0,

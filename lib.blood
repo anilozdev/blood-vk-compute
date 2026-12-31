@@ -3925,10 +3925,3 @@ pub fn with_command_batch<R, E>(dev: Device, f: (mut CommandBatch) -> R from { f
     defer destroy_command_batch(move batch)
     f(mut batch)?
 }
-
-/// Load Vulkan loader from an explicit path (null-terminated UTF-8 bytes).
-/// Pass a slice whose first byte is 0 for platform default.
-pub fn vk_load_loader(path: [u8]) -> () needs { VkLoaderFFI } fails { VkError } {
-    let rc = VkLoaderFFI.bv_vk_load(path)
-    if rc == 0 { () } else { fail vk_error(rc) }
-}

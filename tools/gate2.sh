@@ -22,7 +22,14 @@ bash tools/run_layout_sentinel.sh && ok "sentinel+stride all structs" || bad "se
 python3 tools/check_vk_layout.py && ok "discovery enforcement (all checked)" || bad "discovery enforcement"
 
 echo "== item 4: negative controls (run on temporary copy) =="
-bash tools/run_negative_controls.sh && ok "negative controls (all failed then reverted)" || bad "negative controls"
+bash tools/run_negative_controls.sh && ok "negative controls script ran" || bad "negative controls script"
+for name in unchecked_struct swapped_fields shifted_type extra_trailing_field; do
+  if [ -f "docs/evidence/neg_${name}.txt" ] && grep -q "NEGATIVE_CONTROL_FAIL_DETECTED" "docs/evidence/neg_${name}.txt"; then
+    ok "negative control $name"
+  else
+    bad "negative control $name"
+  fi
+done
 
 echo "== item 5: dlopen/dlsym loader (not linked at build time) =="
 if grep -q 'libs: \["vulkan"\]' package.blood || grep -q 'libs: \["vulkan-1"\]' package.blood; then
@@ -30,10 +37,10 @@ if grep -q 'libs: \["vulkan"\]' package.blood || grep -q 'libs: \["vulkan-1"\]' 
 else
   ok "package.blood does not link vulkan"
 fi
-if grep -R "dlopen\|dlsym" src/vk_loader.c src/vk_helpers.c >/tmp/gate2_dlopen.txt 2>&1; then
-  ok "dlopen/dlsym present in loader C source"
+if grep -R "dlopen\|dlsym" src/vk/loader.blood src/vk_helpers.c >/tmp/gate2_dlopen.txt 2>&1; then
+  ok "dlopen/dlsym present in loader source"
 else
-  bad "no dlopen/dlsym in loader C source"
+  bad "no dlopen/dlsym in loader source"
 fi
 
 echo "== item 6: missing loader/symbol typed Blood errors =="
@@ -54,6 +61,39 @@ if grep -q "gate2\|run_layout_sentinel\|check_vk_layout" .github/workflows/ci.ym
 
 echo "== item 8: evidence file =="
 if [ -f docs/evidence/phase-2.md ] && grep -q "SENTINEL_OK checked=" docs/evidence/phase-2.md; then ok "docs/evidence/phase-2.md contains sentinel evidence"; else bad "docs/evidence/phase-2.md missing sentinel evidence"; fi
+
+echo "== item 9 (NEW): no C shim / Blood dispatch only =="
+if [ -f src/vk_loader.c ]; then bad "src/vk_loader.c still exists"; else ok "src/vk_loader.c deleted"; fi
+if grep -q "vk_loader.c" package.blood; then bad "package.blood still references vk_loader.c"; else ok "package.blood has no vk_loader.c"; fi
+# no other C shim providing vk symbols in library build
+if grep -R "#define vk" src/*.c 2>/dev/null | grep -v vk_helpers.c; then bad "C shim defines vk symbols"; else ok "no C shim defining vk symbols"; fi
+# no extern declaration linking vk* symbol names
+vk_ext=$( (grep -E 'fn\s+vk[A-Za-z0-9_]+.*=\s*"vk' src/vk/ffi.blood || true) | wc -l | tr -d ' ')
+if [ "$vk_ext" -ne 0 ]; then
+  bad "extern vk* declarations still linked (non-indirect) ($vk_ext)"
+  grep -E 'fn\s+vk[A-Za-z0-9_]+.*=\s*"vk' src/vk/ffi.blood | head -10 || true
+else
+  ok "no extern linked vk* declarations"
+fi
+# built binary: no undefined vk* and no libvulkan NEEDED
+if [ -f blood_vk_compute ]; then
+  undef_vk=$(nm -u blood_vk_compute 2>/dev/null | grep " vk" | wc -l | tr -d ' ' || true)
+  undef_vk=${undef_vk:-0}
+  if [ "$undef_vk" -ne 0 ]; then bad "binary has undefined vk* symbols ($undef_vk)"; nm -u blood_vk_compute | grep " vk" | head -10; else ok "binary has no undefined vk* symbols"; fi
+  if readelf -d blood_vk_compute 2>/dev/null | grep NEEDED | grep -q libvulkan; then bad "binary NEEDED links libvulkan"; readelf -d blood_vk_compute | grep NEEDED; else ok "binary has no libvulkan in NEEDED"; fi
+else
+  bad "blood_vk_compute binary missing for symbol check"
+  bad "blood_vk_compute binary missing for NEEDED check"
+fi
+
+# null-dispatch negative control: zeroed dispatch => -1001 (main package test)
+if "$BLOOD" test --engine native -k "null dispatch returns SymbolNotFound" >/tmp/gate2_null_dispatch.txt 2>&1 && grep -q "passed=1 failed=0" /tmp/gate2_null_dispatch.txt; then
+  ok "null dispatch entry returns SymbolNotFound (no crash)"
+  cp /tmp/gate2_null_dispatch.txt docs/evidence/null_dispatch.txt
+else
+  bad "null dispatch entry negative control failed (SymbolNotFound, no crash)"
+  tail -20 /tmp/gate2_null_dispatch.txt || true
+fi
 
 echo "== SUMMARY =="
 echo "PASS=$PASS FAIL=$FAIL"
