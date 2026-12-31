@@ -1,0 +1,126 @@
+namespace blood_vk_compute
+
+fn name_contains9s(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index9s(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains9s(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index9s(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index9s(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+/// 1-hour soak on RX 9070 XT: repeated SAXPY dispatches, timestamp queries, and bounded RSS.
+fn run_soak(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 65536
+    let bytes = n * 4
+    let x = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let y = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let x_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let y_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        x_vec.push(i.to_f32())
+        y_vec.push(1.0)
+        out_vec.push(0.0)
+        i = i + 1
+    }
+    buffer_upload_f32(x, x_vec.view_of())?
+    buffer_upload_f32(y, y_vec.view_of())?
+
+    let spirv = kernel_saxpy_f32_spirv()
+    let bindings: Vec<DescriptorBinding> = Vec.with_capacity<DescriptorBinding>(2)
+    bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageBuffer })
+    bindings.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageBuffer })
+    let specs: Vec<SpecConstantU32> = Vec.with_capacity<SpecConstantU32>(1)
+    specs.push(SpecConstantU32 { constant_id: 0, value: 64 })
+    let pipe = create_compute_pipeline_ex(dev, 0, spirv.view_of(), bindings.view_of(), 8, specs.view_of())?
+    let group = create_bind_group(dev, pipe)?
+    bind_group_set_buffer(group, 0, x)?
+    bind_group_set_buffer(group, 1, y)?
+
+    let ts = create_timestamp_pool(dev, 2)?
+    let batch = create_command_batch(dev)?
+    let push = std.bytes.Bytes.with_capacity(8)
+    test_push_f32_le(mut push, 2.0)
+    test_push_u32_le(mut push, n.to_u32())
+
+    let rss0 = VulkanFFI.bv_vmrss_kb()
+    let start = std.perf.now_ns()
+    let last_rss = start
+    let iterations: u64 = 0
+    while (std.perf.now_ns() - start) < 3600000000000 {
+        batch_begin(mut batch)?
+        batch_reset_timestamps(batch, ts, 0, 2)
+        batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+        batch_bind_pipeline(batch, pipe)
+        batch_bind_group(batch, pipe, group)
+        batch_push_constants(batch, pipe, push.view_of())?
+        batch_dispatch(batch, (n.to_u32() + 63) / 64, 1, 1)
+        batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+        batch_end(mut batch)?
+        batch_submit_and_wait(dev, mut batch)?
+        let elapsed = timestamp_elapsed_ns(ts, 0, 1)?
+        if elapsed <= 0.0 {
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        // Readback is intentionally not on the hot path; correctness is covered by Gate 8.
+        // The soak focuses on submission stability, timestamp queries, and bounded RSS.
+        batch_reset(mut batch)?
+        iterations = iterations + 1
+        if (iterations % 1000) == 0 {
+            VulkanFFI.bv_print_rss(rss0, rss0, VulkanFFI.bv_vmrss_kb())
+        }
+    }
+
+    let rss1 = VulkanFFI.bv_vmrss_kb()
+    VulkanFFI.bv_print_rss(rss0, rss0, rss1)
+
+    if iterations == 0 { fail make_error(VkErrorKind.InvalidState) }
+    destroy_command_batch(move batch)
+    destroy_timestamp_pool(move ts)
+    destroy_bind_group(move group)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move y)
+    destroy_buffer(move x)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate9 soak rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index9s("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_soak(idx.to_u32())?
+    }
+    }
+}

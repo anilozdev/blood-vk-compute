@@ -1,0 +1,241 @@
+namespace blood_vk_compute
+
+fn name_contains9f(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index9f(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains9f(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index9f(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index9f(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+fn noop_spirv() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(252)
+    b.push_u32_le(119734787)
+    b.push_u32_le(66304)
+    b.push_u32_le(851979)
+    b.push_u32_le(10)
+    b.push_u32_le(0)
+    b.push_u32_le(131089)
+    b.push_u32_le(1)
+    b.push_u32_le(393227)
+    b.push_u32_le(1)
+    b.push_u32_le(1280527431)
+    b.push_u32_le(1685353262)
+    b.push_u32_le(808793134)
+    b.push_u32_le(0)
+    b.push_u32_le(196622)
+    b.push_u32_le(0)
+    b.push_u32_le(1)
+    b.push_u32_le(327695)
+    b.push_u32_le(5)
+    b.push_u32_le(4)
+    b.push_u32_le(1852399981)
+    b.push_u32_le(0)
+    b.push_u32_le(393232)
+    b.push_u32_le(4)
+    b.push_u32_le(17)
+    b.push_u32_le(1)
+    b.push_u32_le(1)
+    b.push_u32_le(1)
+    b.push_u32_le(262215)
+    b.push_u32_le(9)
+    b.push_u32_le(11)
+    b.push_u32_le(25)
+    b.push_u32_le(131091)
+    b.push_u32_le(2)
+    b.push_u32_le(196641)
+    b.push_u32_le(3)
+    b.push_u32_le(2)
+    b.push_u32_le(262165)
+    b.push_u32_le(6)
+    b.push_u32_le(32)
+    b.push_u32_le(0)
+    b.push_u32_le(262167)
+    b.push_u32_le(7)
+    b.push_u32_le(6)
+    b.push_u32_le(3)
+    b.push_u32_le(262187)
+    b.push_u32_le(6)
+    b.push_u32_le(8)
+    b.push_u32_le(1)
+    b.push_u32_le(393260)
+    b.push_u32_le(7)
+    b.push_u32_le(9)
+    b.push_u32_le(8)
+    b.push_u32_le(8)
+    b.push_u32_le(8)
+    b.push_u32_le(327734)
+    b.push_u32_le(2)
+    b.push_u32_le(4)
+    b.push_u32_le(0)
+    b.push_u32_le(3)
+    b.push_u32_le(131320)
+    b.push_u32_le(5)
+    b.push_u32_le(65789)
+    b.push_u32_le(65592)
+    b
+}
+
+/// Criterion 1-4: invalid creation inputs return typed VkError values, with no leaks or validation errors.
+fn run_fault_creation(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let live0 = device_live_object_count(dev)
+
+    let bad_spv = zero_bytes(4)
+
+    // Out-of-range device index.
+    let r_dev = try { let _d = create_compute_device_by_index(ctx, 999999, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?; destroy_device(move _d); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_dev
+
+    // Invalid buffer sizes.
+    let r_buf0 = try { let _b = create_storage_buffer(dev, 0, BufferKind.HostVisible)?; destroy_buffer(move _b); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_buf0
+    let r_buf1 = try { let _b = create_uniform_buffer(dev, 0)?; destroy_buffer(move _b); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_buf1
+    let r_buf2 = try { let _b = create_buffer(dev, 0, BufferKind.HostVisible, BufferUsage.Storage)?; destroy_buffer(move _b); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_buf2
+    let huge = if dev.info.max_memory_allocation_size > 0 { dev.info.max_memory_allocation_size + 1 } else { 1 }
+    let r_buf3 = try { let _b = create_storage_buffer(dev, huge, BufferKind.HostVisible)?; destroy_buffer(move _b); false } catch { VkError { kind: VkErrorKind.OutOfDeviceMemory, .. } => true, _ => false }
+    assert r_buf3
+
+    // Invalid memory pool block size.
+    let r_pool = try { let _p = create_memory_pool(dev, 0, BufferKind.HostVisible)?; destroy_memory_pool(move _p); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_pool
+
+    // Invalid SPIR-V (size/alignment/magic).
+    let r_spv0 = try { let _p = create_compute_pipeline(dev, bad_spv.view_of(), 1, 0)?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r_spv0
+    let cache = create_pipeline_cache(dev, zero_bytes(0).view_of())?
+    let r_spv1 = try { let _p = create_compute_pipeline_cached(dev, cache, bad_spv.view_of(), 1, 0)?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r_spv1
+    let bindings: Vec<DescriptorBinding> = Vec.with_capacity<DescriptorBinding>(1)
+    bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageBuffer })
+    let empty_specs: Vec<SpecConstantU32> = Vec.new<SpecConstantU32>()
+    let r_spv2 = try { let _p = create_compute_pipeline_ex(dev, 0, bad_spv.view_of(), bindings.view_of(), 0, empty_specs.view_of())?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r_spv2
+    let r_spv3 = try { let _p = create_compute_pipeline_auto(dev, bad_spv.view_of(), 0)?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r_spv3
+    let empty_specs2: Vec<SpecConstant> = Vec.new<SpecConstant>()
+    let r_spv4 = try { let _p = create_compute_pipeline_spec(dev, 0, bad_spv.view_of(), bindings.view_of(), 0, empty_specs2.view_of())?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r_spv4
+    let r_spv5 = if dev.push_descriptor_enabled {
+        try { let _p = create_push_descriptor_pipeline(dev, bad_spv.view_of(), 1, 0)?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    } else {
+        try { let _p = create_push_descriptor_pipeline(dev, noop_spirv().view_of(), 1, 0)?; destroy_pipeline(move _p); false } catch { VkError { kind: VkErrorKind.FeatureUnsupported, .. } => true, _ => false }
+    }
+    assert r_spv5
+    let empty_counts: Vec<u32> = Vec.new<u32>()
+    let r_ms = try { let _mp = create_multiset_pipeline(dev, noop_spirv().view_of(), empty_counts.view_of(), -1, 0)?; destroy_multiset_pipeline(move _mp); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_ms
+
+    // Invalid bind group / descriptor inputs.
+    let p0 = create_compute_pipeline(dev, noop_spirv().view_of(), 0, 0)?
+    let r_bg = try { let _g = create_bind_group(dev, p0)?; destroy_bind_group(move _g); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_bg
+    destroy_pipeline(move p0)
+    let mp = create_multiset_pipeline(dev, noop_spirv().view_of(), vec1_u32(1).view_of(), -1, 0)?
+    let r_bg2 = try { let _g = create_bind_group_for_set(dev, mp, 99, false)?; destroy_bind_group(move _g); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_bg2
+    destroy_multiset_pipeline(move mp)
+
+    // Invalid command/queue/timestamp/image/stream inputs.
+    let r_cb = try { let _b = create_command_batch_with_desc_capacity(dev, 0)?; destroy_command_batch(move _b); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_cb
+    let r_ts = try { let _t = create_timestamp_pool(dev, 0)?; destroy_timestamp_pool(move _t); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_ts
+    let r_sb = try { let _s = create_staging_belt(dev, 0)?; destroy_staging_belt(move _s); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_sb
+    let r_da = try { let _a = create_descriptor_arena(dev, 0)?; destroy_descriptor_arena(move _a); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_da
+    let r_img = try { let _i = create_storage_image_2d(dev, 0, 8, ImageFormat.RGBA8Unorm)?; destroy_image_2d(move _i); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
+    assert r_img
+    let r_cs = try { let _s = create_command_stream(dev, 0)?; destroy_command_stream(move _s); false } catch { VkError { kind: VkErrorKind.InvalidArgument, ..} => true, _ => false }
+    assert r_cs
+
+    // Valid creation smoke for remaining creation paths (must clean up).
+    let s1 = create_linear_sampler(dev)?
+    let s2 = create_nearest_sampler(dev)?
+    destroy_sampler(move s1)
+    destroy_sampler(move s2)
+    let pool = create_memory_pool(dev, 4096, BufferKind.HostVisible)?
+    destroy_memory_pool(move pool)
+    let belt = create_staging_belt(dev, 4096)?
+    destroy_staging_belt(move belt)
+    let arena = create_descriptor_arena(dev, 4)?
+    destroy_descriptor_arena(move arena)
+    let ts = create_timestamp_pool(dev, 4)?
+    destroy_timestamp_pool(move ts)
+    let cb = create_command_batch(dev)?
+    destroy_command_batch(move cb)
+    let cs = create_command_stream(dev, 2)?
+    destroy_command_stream(move cs)
+    let img = create_storage_image_2d(dev, 8, 8, ImageFormat.RGBA8Unorm)?
+    destroy_image_2d(move img)
+    let kr = create_kernel_registry(dev)?
+    destroy_kernel_registry(move kr)
+
+    let mc = create_multi_gpu_context(ctx)?
+    destroy_multi_gpu_context(move mc)
+
+    destroy_pipeline_cache(move cache)
+
+    let live1 = device_live_object_count(dev)
+    assert live1 == live0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+fn vec1_u32(v: u32) -> Vec<u32> {
+    let x: Vec<u32> = Vec.with_capacity<u32>(1)
+    x.push(v)
+    x
+}
+
+test "gate9 fault creation lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index9f("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_fault_creation(idx.to_u32())?
+    }
+    }
+}
+
+test "gate9 fault creation rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index9f("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_fault_creation(idx.to_u32())?
+    }
+    }
+}

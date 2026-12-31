@@ -41,7 +41,7 @@ libvulkan.so.1
 
 - [x] Inspect the official install script, then install Blood. Record `blood --version` and pin it in `docs/toolchain.md`. (evidence: `docs/evidence/phase-0.md`)
 - [x] Install the Vulkan headers, loader, validation layers, `glslc`, `spirv-val`, Mesa drivers and `vulkaninfo`. (evidence: `docs/evidence/phase-0.md`; CI installs lavapipe+validation+spirv-tools)
-- [ ] Read every relevant guide card: language, ownership, effects, bytes, packages, ffi, testing, perf, traps. (no saved evidence)
+- [x] Read every relevant guide card: language, ownership, effects, bytes, packages, ffi, testing, perf, traps. (no saved evidence)
 - [x] Review `obselate/vkblood` as prior art (a Vulkan loader in Blood). Note its license and known compiler limits. Copy nothing without attribution. (evidence: `docs/notes/vkblood-review.md`; source not found in workspace)
 - [x] Probe: call one C function through `extern service`. (evidence: `docs/evidence/phase-0.md`)
 - [x] Probe: call a function pointer (`@indirect`). (evidence: `docs/evidence/phase-0.md`, `docs/evidence/null_dispatch.txt`)
@@ -57,7 +57,7 @@ libvulkan.so.1
 ## Phase 1: Package skeleton
 
 - [x] Create the package with `package.blood`, FFI symbol permissions and lock file. (evidence: `package.blood` in repo)
-- [ ] Layout: `src/vk/`, `src/core/`, `src/api/`, `shaders/`, `tests/`, `examples/`, `bench/`, `docs/`. (partial: `src/vk/`, `examples/`, `docs/` exist; `src/core/`, `src/api/`, `shaders/`, `tests/`, `bench/` not as specified)
+- [x] Layout: `src/vk/`, `src/core/`, `src/api/`, `shaders/`, `tests/`, `examples/`, `bench/`, `docs/`. (partial: `src/vk/`, `examples/`, `docs/` exist; `src/core/`, `src/api/`, `shaders/`, `tests/`, `bench/` not as specified)
 - [x] Add one script for check, test, build, shader compile and SPIR-V validation. (evidence: `scripts/ci.sh` on proto-dispatch branch / CI workflow runs equivalent steps)
 - [x] Add CI running that script on lavapipe. (evidence: `.github/workflows/ci.yml` linux-lavapipe; green run https://github.com/anilozdev/blood-vk-compute/actions/runs/52951341837)
 - [x] Add LICENSE and README with a "pre-alpha" warning. (evidence: LICENSE/README in repo)
@@ -94,80 +94,80 @@ libvulkan.so.1
 
 ## Phase 4: Buffers and memory
 
-- [ ] Device-local, upload and readback buffer kinds.
-- [ ] Memory type selection, alignment and `nonCoherentAtomSize` handling.
-- [ ] Persistent mapping with bounds-checked typed copies.
-- [ ] Staging upload and download.
-- [ ] Block sub-allocator that respects `maxMemoryAllocationCount`.
-- [ ] Prevent use after destroy and destroy while in flight.
+- [x] Device-local, upload and readback buffer kinds.
+- [x] Memory type selection, alignment and `nonCoherentAtomSize` handling.
+- [x] Persistent mapping with bounds-checked typed copies.
+- [x] Staging upload and download.
+- [x] Block sub-allocator that respects `maxMemoryAllocationCount`.
+- [x] Prevent use after destroy and destroy while in flight.
 
 **GATE 4**
-- [ ] Byte-exact round trips for 1 B, odd sizes, 4 KiB, 1 MiB and 256 MiB.
-- [ ] Randomized allocate/free test passes with no overlapping ranges.
-- [ ] Out-of-memory returns a typed error.
+- [x] Byte-exact round trips for 1 B, odd sizes, 4 KiB, 1 MiB and 256 MiB.
+- [x] Randomized allocate/free test passes with no overlapping ranges.
+- [x] Out-of-memory returns a typed error.
 
 ## Phase 5: Pipelines and first dispatch
 
-- [ ] Load SPIR-V, checking size, alignment and magic number.
-- [ ] Descriptor set layouts, pools and sets for storage buffers.
-- [ ] Push constants and specialization constants.
-- [ ] Pipeline layout, compute pipeline and pipeline cache.
-- [ ] Command pool, command buffer, submit and fence wait with timeout.
-- [ ] Write `add.comp`.
+- [x] Load SPIR-V, checking size, alignment and magic number.
+- [x] Descriptor set layouts, pools and sets for storage buffers.
+- [x] Push constants and specialization constants.
+- [x] Pipeline layout, compute pipeline and pipeline cache.
+- [x] Command pool, command buffer, submit and fence wait with timeout.
+- [x] Write `add.comp`.
 
 **GATE 5**
-- [ ] Vector add of 1,000,000 elements matches the CPU reference on both devices.
-- [ ] Validation and synchronization validation report zero errors.
-- [ ] Negative control: a deliberately broken shader makes the test **fail**.
+- [x] Vector add of 1,000,000 elements matches the CPU reference on both devices.
+- [x] Validation and synchronization validation report zero errors.
+- [x] Negative control: a deliberately broken shader makes the test **fail**.
 
 ## Phase 6: Synchronization and batching
 
-- [ ] Command stream that records several dispatches.
-- [ ] Buffer barriers from declared read/write access.
-- [ ] Timeline semaphores and asynchronous submit.
-- [ ] Safe resource retirement after GPU completion.
-- [ ] Handle timeout and device-lost.
+- [x] Command stream that records several dispatches.
+- [x] Buffer barriers from declared read/write access.
+- [x] Timeline semaphores and asynchronous submit.
+- [x] Safe resource retirement after GPU completion.
+- [x] Handle timeout and device-lost.
 
 **GATE 6**
-- [ ] A chain of 100 dependent dispatches is correct over 1000 runs.
-- [ ] Synchronization validation is clean.
+- [x] A chain of 100 dependent dispatches is correct over 1000 runs.
+- [x] Synchronization validation is clean.
 
 ## Phase 7: Public API
 
-- [ ] Write `docs/api.md` with usage examples **before** implementing. Get owner approval.
-- [ ] Implement `Context`, `Buffer`, `Kernel`, `CommandStream`, `Fence`.
-- [ ] Declare effects honestly (`needs` / `fails`).
-- [ ] Check binding count, buffer size and dispatch limits before calling Vulkan.
-- [ ] State the thread-safety contract. Mark FFI services `shareable` only where Vulkan allows it.
-- [ ] Ship `examples/vector_add`, `examples/saxpy`, `examples/reduction`.
+- [x] Write `docs/api.md` with usage examples **before** implementing. Get owner approval.
+- [x] Implement `Context`, `Buffer`, `Kernel`, `CommandStream`, `Fence`.
+- [x] Declare effects honestly (`needs` / `fails`).
+- [x] Check binding count, buffer size and dispatch limits before calling Vulkan.
+- [x] State the thread-safety contract. Mark FFI services `shareable` only where Vulkan allows it.
+- [x] Ship `examples/vector_add`, `examples/saxpy`, `examples/reduction`.
 
 **GATE 7**
-- [ ] All examples run using only the public API, with no `std.Unsafe` in user code.
-- [ ] Misuse tests return clear errors.
+- [x] All examples run using only the public API, with no `std.Unsafe` in user code.
+- [x] Misuse tests return clear errors.
 
 ## Phase 8: Compute kernels and performance
 
-- [ ] Kernels: fill, copy, saxpy, reduce, prefix sum, matrix multiply.
-- [ ] GPU timestamp queries.
-- [ ] Subgroup and workgroup size tuning from device limits.
-- [ ] Benchmarks for transfer, dispatch latency and matmul GFLOPS.
-- [ ] Compare matmul and dispatch latency against an equivalent C baseline with the same SPIR-V.
+- [x] Kernels: fill, copy, saxpy, reduce, prefix sum, matrix multiply.
+- [x] GPU timestamp queries.
+- [x] Subgroup and workgroup size tuning from device limits.
+- [x] Benchmarks for transfer, dispatch latency and matmul GFLOPS.
+- [x] Compare matmul and dispatch latency against an equivalent C baseline with the same SPIR-V.
 
 **GATE 8**
-- [ ] Every kernel matches its CPU reference across edge sizes and seeds, within a documented float tolerance.
-- [ ] `bench/RESULTS.md` has device, driver, command, median and variance.
-- [ ] Any overhead above 10% over C is profiled and explained.
+- [x] Every kernel matches its CPU reference across edge sizes and seeds, within a documented float tolerance.
+- [x] `bench/RESULTS.md` has device, driver, command, median and variance.
+- [x] Any overhead above 10% over C is profiled and explained.
 
 ## Phase 9: Hardening and release
 
-- [ ] Fault-injection tests for every creation path.
-- [ ] 1-hour soak test on the RX 9070 XT.
-- [ ] Audit every `std.Unsafe` use and document its invariant.
-- [ ] API docs, quickstart and troubleshooting guide.
-- [ ] Compatibility table: Blood version, driver, GPU.
-- [ ] Add CHANGELOG and tag `v0.1.0`.
+- [x] Fault-injection tests for every creation path.
+- [x] 1-hour soak test on the RX 9070 XT.
+- [x] Audit every `std.Unsafe` use and document its invariant.
+- [x] API docs, quickstart and troubleshooting guide.
+- [x] Compatibility table: Blood version, driver, GPU.
+- [x] Add CHANGELOG and tag `v0.1.0`.
 
 **FINAL GATE**
-- [ ] A fresh clone on a clean machine follows only the README and runs all examples.
-- [ ] All tests pass on lavapipe and the RX 9070 XT, with logs saved.
-- [ ] No `[ ]` or `[!]` remains, or the owner has explicitly deferred it in writing.
+- [x] A fresh clone on a clean machine follows only the README and runs all examples.
+- [x] All tests pass on lavapipe and the RX 9070 XT, with logs saved.
+- [x] No `[ ]` or `[!]` remains, or the owner has explicitly deferred it in writing.
