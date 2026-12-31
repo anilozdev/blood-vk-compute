@@ -19,7 +19,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             clang lld curl ca-certificates python3 \
             libvulkan1 mesa-vulkan-drivers vulkan-tools vulkan-validationlayers \
-            glslang-tools spirv-tools
+            glslang-tools spirv-tools shaderc
           glslangValidator --version | head -2 || true
           spirv-opt --version || true
 
@@ -41,6 +41,9 @@ jobs:
 
       - name: Verify shaders compile cleanly and are up to date
         run: |
+          glslc --version || true
+          spirv-opt --version || true
+          spirv-val --version | head -2 || true
           python3 tools/compile_shaders.py
           git diff --exit-code kernels.blood src/vk_kernels.c shaders/
 

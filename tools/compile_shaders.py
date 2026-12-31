@@ -76,12 +76,12 @@ def compile_shader(stem: str, target_env: str) -> tuple[bytes, str, str]:
     spv = os.path.join(SHADERS_DIR, f"{stem}.spv")
     spv_tmp = spv + ".raw"
     r = subprocess.run(
-        ["glslangValidator", "-V", "--target-env", target_env, comp, "-o", spv_tmp],
+        ["glslc", f"--target-env={target_env}", "-O", comp, "-o", spv_tmp],
         capture_output=True,
         text=True,
     )
     if r.returncode != 0:
-        print(f"glslangValidator failed for {comp}:\n{r.stdout}{r.stderr}", file=sys.stderr)
+        print(f"glslc failed for {comp}:\n{r.stdout}{r.stderr}", file=sys.stderr)
         sys.exit(1)
 
     if HAS_SPIRV_OPT:

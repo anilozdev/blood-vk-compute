@@ -1631,7 +1631,7 @@ pub fn destroy_buffer(move buf: Buffer) needs { VulkanFFI } {
 }
 
 priv fn ensure_host_writable(buf: Buffer, byte_len: u64, offset: u64) -> () fails { VkError } {
-    if buf.mapped_ptr == 0 {
+    if buf.kind == BufferKind.DeviceLocal || buf.mapped_ptr == 0 {
         fail make_error(VkErrorKind.NotHostVisible)
     }
     if offset > buf.size || byte_len > buf.size - offset {
