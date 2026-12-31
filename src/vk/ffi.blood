@@ -84,7 +84,7 @@ pub const VK_STRUCTURE_TYPE_MEMORY_BARRIER_2: i32 = 1000314000
 pub const VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2: i32 = 1000314001
 pub const VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2: i32 = 1000314002
 pub const VK_STRUCTURE_TYPE_DEPENDENCY_INFO: i32 = 1000314003
-pub const VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES: i32 = 1000314004
+pub const VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES: i32 = 1000314007
 pub const VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO: i32 = 14
 pub const VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO: i32 = 15
 pub const VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO: i32 = 31
@@ -886,6 +886,10 @@ pub extern service VulkanHelpers {
     fn bv_xorshift64(state: u64) -> u64 = "bv_xorshift64"
     fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> () = "bv_print_roundtrip"
     fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> () = "bv_print_pool_result"
+    fn bv_write_u32_le(mut dst: [u8], off: u64, v: u32) -> () = "bv_write_u32_le"
+    fn bv_read_u32_le(src: [u8], off: u64) -> u32 = "bv_read_u32_le"
+    fn bv_print_vecadd_ok(label: [u8], n: u64) -> () = "bv_print_vecadd_ok"
+    fn bv_print_vecadd_mismatch(label: [u8], idx: u64, got: u32, exp: u32) -> () = "bv_print_vecadd_mismatch"
     fn bv_pd_max_mem_alloc_size(fp: u64, pd: u64) -> u64 = "bv_pd_max_mem_alloc_size"
     fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> () = "bv_print_oom"
     fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> () = "bv_print_kinds"
@@ -1080,6 +1084,10 @@ pub service VulkanFFI {
     fn bv_xorshift64(state: u64) -> u64
     fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> ()
     fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> ()
+    fn bv_write_u32_le(mut dst: [u8], off: u64, v: u32) -> ()
+    fn bv_read_u32_le(src: [u8], off: u64) -> u32
+    fn bv_print_vecadd_ok(label: [u8], n: u64) -> ()
+    fn bv_print_vecadd_mismatch(label: [u8], idx: u64, got: u32, exp: u32) -> ()
     fn bv_pd_max_mem_alloc_size(pd: u64) -> u64
     fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> ()
     fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> ()
@@ -1696,6 +1704,18 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
     }
     fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> () {
         VulkanHelpers.bv_print_pool_result(label, allocs, frees, overlaps)
+    }
+    fn bv_write_u32_le(mut dst: [u8], off: u64, v: u32) -> () {
+        VulkanHelpers.bv_write_u32_le(mut dst, off, v)
+    }
+    fn bv_read_u32_le(src: [u8], off: u64) -> u32 {
+        VulkanHelpers.bv_read_u32_le(src, off)
+    }
+    fn bv_print_vecadd_ok(label: [u8], n: u64) -> () {
+        VulkanHelpers.bv_print_vecadd_ok(label, n)
+    }
+    fn bv_print_vecadd_mismatch(label: [u8], idx: u64, got: u32, exp: u32) -> () {
+        VulkanHelpers.bv_print_vecadd_mismatch(label, idx, got, exp)
     }
     fn bv_pd_max_mem_alloc_size(pd: u64) -> u64 {
         VulkanHelpers.bv_pd_max_mem_alloc_size(dispatch.vkGetPhysicalDeviceProperties2, pd)

@@ -1,0 +1,227 @@
+namespace blood_vk_compute
+
+fn name_contains5(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index5(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains5(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index5(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index5(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+/// Criterion 1: SPIR-V validation (size multiple of 4, non-empty, magic 0x07230203); valid shader accepted.
+fn run_spirv_validation() fails { VkError } {
+    // empty
+    let empty: Vec<u8> = Vec.new<u8>()
+    let r0 = try { validate_spirv(empty.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r0
+    // misaligned length (3 bytes)
+    let mis = zero_bytes(3)
+    let r1 = try { validate_spirv(mis.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r1
+    // bad magic (first 4 bytes wrong)
+    let bad = zero_bytes(20)
+    let r2 = try { validate_spirv(bad.view_of())?; false } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert r2
+    // valid embedded add shader accepted
+    let spirv = kernel_add_u32_spirv()
+    validate_spirv(spirv.view_of())?
+}
+
+test "gate5 blood spirv_validation" {
+    run_spirv_validation()?
+}
+
+/// Criterion 2: descriptor set layout, pool and set for storage buffers; push constants; out-of-range binding fails.
+fn run_descriptors(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 16)?
+    assert pipeline_binding_count(pipe) == 3
+    assert pipeline_push_constant_bytes(pipe) == 16
+    // Bind group with 3 storage buffers
+    let buf = create_buffer(dev, 64, BufferKind.HostVisible, BufferUsage.Storage)?
+    let bg = create_bind_group(dev, pipe)?
+    bind_group_set_buffer(bg, 0, buf)?
+    bind_group_set_buffer(bg, 1, buf)?
+    bind_group_set_buffer(bg, 2, buf)?
+    // out-of-range binding must fail typed
+    let oor = try {
+        bind_group_set_buffer(bg, 99, buf)?
+        false
+    } catch { VkError { kind: VkErrorKind.BindingOutOfRange, .. } => true, _ => false }
+    assert oor
+    destroy_bind_group(move bg)
+    destroy_buffer(move buf)
+    destroy_pipeline(move pipe)
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate5 blood descriptors lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_descriptors(idx.to_u32())?
+    }
+    }
+}
+
+test "gate5 blood descriptors rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_descriptors(idx.to_u32())?
+    }
+    }
+}
+
+/// Criterion 3: compute pipeline + pipeline cache.
+fn run_pipeline_cache(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let spirv = kernel_add_u32_spirv()
+    // corrupted SPIR-V must fail typed
+    let bad = zero_bytes(20)
+    let corr = try {
+        let _p = create_compute_pipeline(dev, bad.view_of(), 3, 0)?
+        destroy_pipeline(move _p)
+        false
+    } catch { VkError { kind: VkErrorKind.InvalidSpirv, .. } => true, _ => false }
+    assert corr
+    // pipeline cache create + data + validate header + pipeline from cache
+    let cache = create_pipeline_cache(dev, zero_bytes(0).view_of())?
+    let pipe = create_compute_pipeline_cached(dev, cache, spirv.view_of(), 3, 0)?
+    let data = pipeline_cache_data(cache)?
+    assert data.len() == 0 || data.len() >= 32
+    if data.len() >= 32 {
+        assert validate_pipeline_cache_header(dev, data.view_of())
+    }
+    destroy_pipeline(move pipe)
+    destroy_pipeline_cache(move cache)
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate5 blood pipeline_cache lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_pipeline_cache(idx.to_u32())?
+    }
+    }
+}
+
+test "gate5 blood pipeline_cache rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_pipeline_cache(idx.to_u32())?
+    }
+    }
+}
+
+/// Criterion 4: command pool/buffer, submit, fence wait with timeout.
+fn run_command_timeout(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    let buf = create_buffer(dev, 64, BufferKind.HostVisible, BufferUsage.Storage)?
+    let bg = create_bind_group(dev, pipe)?
+    bind_group_set_buffer(bg, 0, buf)?
+    bind_group_set_buffer(bg, 1, buf)?
+    bind_group_set_buffer(bg, 2, buf)?
+    let batch = create_command_batch(dev)?
+    // submit without batch_end must fail InvalidState
+    let bad = try {
+        batch_submit(dev, mut batch)?
+        false
+    } catch { VkError { kind: VkErrorKind.InvalidState, .. } => true, _ => false }
+    assert bad
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_dispatch(batch, 1, 1, 1)
+    batch_end(mut batch)?
+    // timeout while in flight with 1 ns must fail typed Timeout
+    batch_submit(dev, mut batch)?
+    let to = try {
+        batch_wait(mut batch, 1)?
+        false
+    } catch { VkError { kind: VkErrorKind.Timeout, .. } => true, _ => false }
+    assert to
+    // full wait succeeds
+    batch_wait(mut batch, 18446744073709551615)?
+    destroy_command_batch(move batch)
+    destroy_bind_group(move bg)
+    destroy_buffer(move buf)
+    destroy_pipeline(move pipe)
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate5 blood command_timeout lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_command_timeout(idx.to_u32())?
+    }
+    }
+}
+
+test "gate5 blood command_timeout rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index5("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_command_timeout(idx.to_u32())?
+    }
+    }
+}

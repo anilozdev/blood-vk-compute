@@ -1,0 +1,113 @@
+namespace blood_vk_compute
+
+fn name_contains6(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index6(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains6(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index6(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index6(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+/// Criterion 5: vector add of 1,000,000 elements matches CPU reference; zero validation errors.
+fn run_vector_add(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 1000000
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let b_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(i * 3 + 7)
+        b_vec.push(i * 5 + 11)
+        out_vec.push(0)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    buffer_upload_u32(b, b_vec.view_of())?
+
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, b)
+    pipeline_bind_buffer(pipe, 2, c)
+
+    let batch = create_command_batch(dev)?
+    dispatch(dev, pipe, batch, 15625, 1, 1)?
+
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_u32(c, mut out_slice)?
+
+    let j: u64 = 0
+    while j < n {
+        let jj = j.to_u32()
+        let got = out_vec.view_of()[j]
+        let expected: u32 = (jj * 3 + 7) + (jj * 5 + 11)
+        if got != expected {
+            VulkanFFI.bv_print_vecadd_mismatch(std.bytes.of_str(needle).view_of(), j, got, expected)
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        j = j + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move b)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate5 blood vector_add lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index6("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_vector_add(idx.to_u32(), "vecadd_lavapipe")?
+    }
+    }
+}
+
+test "gate5 blood vector_add rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index6("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_vector_add(idx.to_u32(), "vecadd_rx9070xt")?
+    }
+    }
+}

@@ -21,6 +21,7 @@ HAS_SPIRV_OPT = shutil.which("spirv-opt") is not None
 
 # (stem, blood_fn_name, target_env, doc)
 SHADERS = [
+    ("add", "kernel_add_u32_spirv", "vulkan1.1", "Elementwise u32 vector add: c[i] = a[i] + b[i] (local_size_x=64)."),
     ("vector_add", "kernel_vector_add_u32_spirv", "vulkan1.1", "Elementwise u32 vector add: c[i] = a[i] + b[i] (local_size_x=64)."),
     ("saxpy", "kernel_saxpy_f32_spirv", "vulkan1.1", "f32 SAXPY: y[i] = alpha * x[i] + y[i] (push constants: alpha, n; spec id 0 = local_size_x)."),
     ("matmul", "kernel_matmul_f32_spirv", "vulkan1.1", "Bank-conflict-free 16x16 shared-memory f32 GEMM: C[M,N] = A[M,K] * B[K,N]."),

@@ -676,6 +676,31 @@ void bv_print_kinds(const uint8_t *label, size_t label_n, uint64_t atom_size, ui
     fflush(stderr);
 }
 
+void bv_write_u32_le(uint8_t *dst, uint64_t off, uint32_t v) {
+    dst[off] = (uint8_t)(v & 0xFFu);
+    dst[off+1] = (uint8_t)((v >> 8) & 0xFFu);
+    dst[off+2] = (uint8_t)((v >> 16) & 0xFFu);
+    dst[off+3] = (uint8_t)((v >> 24) & 0xFFu);
+}
+
+uint32_t bv_read_u32_le(const uint8_t *src, uint64_t off) {
+    return (uint32_t)src[off] | ((uint32_t)src[off+1] << 8) | ((uint32_t)src[off+2] << 16) | ((uint32_t)src[off+3] << 24);
+}
+
+void bv_print_vecadd_ok(const uint8_t *label, size_t label_n, uint64_t n) {
+    char lb[128]; size_t ln = label_n < sizeof(lb)-1 ? label_n : sizeof(lb)-1;
+    if (label && ln) memcpy(lb, label, ln); else ln = 0; lb[ln] = 0;
+    fprintf(stderr, "GATE5_VECADD label=%s elements=%llu result=OK\n", lb, (unsigned long long)n);
+    fflush(stderr);
+}
+
+void bv_print_vecadd_mismatch(const uint8_t *label, size_t label_n, uint64_t idx, uint32_t got, uint32_t exp) {
+    char lb[128]; size_t ln = label_n < sizeof(lb)-1 ? label_n : sizeof(lb)-1;
+    if (label && ln) memcpy(lb, label, ln); else ln = 0; lb[ln] = 0;
+    fprintf(stderr, "GATE5_VECADD label=%s mismatch at index=%llu got=%u expected=%u\n", lb, (unsigned long long)idx, got, exp);
+    fflush(stderr);
+}
+
 void bv_leak_bytes(uint64_t n) {
     /* Intentional leak for gate3 negative control only. */
     void *p = malloc((size_t)n);
