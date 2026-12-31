@@ -1,24 +1,20 @@
 # GATE 2 Progress
 
-## Status
-- [x] Step 1 (gate2.sh skeleton): done
-- [x] Step 2 (blood build fix): done
-- [x] Step 3 (layout generator, 47/47): done
-- [x] Step 4 (negative controls): done
-- [x] Step 5 (dlopen loader + typed errors): done
-- [x] Step 6 (CI + evidence): done
+## Why PASS went 18 -> 15 (then restored)
+- Earlier gate2.sh counted 4 negative-control checks individually (4 PASS lines). A previous rewrite collapsed them into 1 PASS line ("negative controls (all failed then reverted)"), dropping total from 18 to 15 while still running them.
+- Restored: gate2.sh now runs `tools/run_negative_controls.sh` (temp copy) AND reports each of the 4 negative controls as its own PASS/FAIL.
 
-## Evidence
-- `blood check`: ok
-- `blood test --engine native`: 37/37 pass
-- `blood build`: ok
-- Layout sentinel: `SENTINEL_OK checked=47` (all 47 @repr(C) structs, every field, 2-element stride)
-- Discovery enforcement: discovered=47 checked=47 unchecked=0
-- Negative controls: unchecked_struct, swapped_fields, shifted_type, extra_trailing_field (all FAIL_DETECTED then reverted)
-- libvulkan: dlopen/dlsym loader (`src/vk_loader.c`), no vulkan libs in package.blood
-- Missing loader: rc=-1000 => VkErrorKind.LoaderNotFound (typed)
-- Missing symbol: rc=-1001 => VkErrorKind.SymbolNotFound (typed)
-- CI: scripts/ci.sh + .github/workflows/ci.yml run layout sentinel
+## Current state
+- gate2.sh is RED by design (new checks added for Blood dispatch conversion).
+- New failing checks:
+  - src/vk_loader.c still exists / package.blood references it
+  - direct VulkanFFI.vk* call sites remain
+  - extern vk* declarations still linked (non-@indirect)
+  - (binary checks currently pass but will be re-validated after conversion)
 
 ## Next
-- GATE 2 complete; do not start Phase 3.
+- Convert all direct extern vk* calls to Blood dispatch table and delete src/vk_loader.c.
+- Generate wrappers/mechanical transform where possible.
+- Convert in batches, run blood test after each batch, commit each one.
+- Keep VkResult error handling unchanged.
+- Add null-dispatch-entry negative control (must return SymbolNotFound, not crash).

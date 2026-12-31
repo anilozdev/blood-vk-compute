@@ -4,6 +4,100 @@
 #include <stddef.h>
 #include <vulkan/vulkan.h>
 
+typedef struct VkDispatch {
+    uint64_t vkGetInstanceProcAddr;
+    uint64_t vkGetDeviceProcAddr;
+    uint64_t vkEnumerateInstanceVersion;
+    uint64_t vkEnumerateInstanceLayerProperties;
+    uint64_t vkEnumerateInstanceExtensionProperties;
+    uint64_t vkCreateInstance;
+    uint64_t vkDestroyInstance;
+    uint64_t vkEnumeratePhysicalDevices;
+    uint64_t vkGetPhysicalDeviceProperties;
+    uint64_t vkGetPhysicalDeviceProperties2;
+    uint64_t vkGetPhysicalDeviceFeatures2;
+    uint64_t vkEnumerateDeviceExtensionProperties;
+    uint64_t vkGetPhysicalDeviceQueueFamilyProperties;
+    uint64_t vkGetPhysicalDeviceMemoryProperties;
+    uint64_t vkGetPhysicalDeviceMemoryProperties2;
+    uint64_t vkCreateDevice;
+    uint64_t vkDestroyDevice;
+    uint64_t vkGetDeviceQueue;
+    uint64_t vkCreateBuffer;
+    uint64_t vkDestroyBuffer;
+    uint64_t vkGetBufferMemoryRequirements;
+    uint64_t vkGetBufferMemoryRequirements2;
+    uint64_t vkGetBufferDeviceAddress;
+    uint64_t vkAllocateMemory;
+    uint64_t vkFreeMemory;
+    uint64_t vkBindBufferMemory;
+    uint64_t vkMapMemory;
+    uint64_t vkUnmapMemory;
+    uint64_t vkFlushMappedMemoryRanges;
+    uint64_t vkInvalidateMappedMemoryRanges;
+    uint64_t vkCreateShaderModule;
+    uint64_t vkDestroyShaderModule;
+    uint64_t vkCreatePipelineCache;
+    uint64_t vkDestroyPipelineCache;
+    uint64_t vkGetPipelineCacheData;
+    uint64_t vkMergePipelineCaches;
+    uint64_t vkCreateDescriptorSetLayout;
+    uint64_t vkDestroyDescriptorSetLayout;
+    uint64_t vkCreatePipelineLayout;
+    uint64_t vkDestroyPipelineLayout;
+    uint64_t vkCreateComputePipelines;
+    uint64_t vkDestroyPipeline;
+    uint64_t vkCreateDescriptorPool;
+    uint64_t vkDestroyDescriptorPool;
+    uint64_t vkResetDescriptorPool;
+    uint64_t vkAllocateDescriptorSets;
+    uint64_t vkUpdateDescriptorSets;
+    uint64_t vkCreateImage;
+    uint64_t vkDestroyImage;
+    uint64_t vkGetImageMemoryRequirements;
+    uint64_t vkGetImageMemoryRequirements2;
+    uint64_t vkBindImageMemory;
+    uint64_t vkCreateImageView;
+    uint64_t vkDestroyImageView;
+    uint64_t vkCreateSampler;
+    uint64_t vkDestroySampler;
+    uint64_t vkCmdCopyBufferToImage;
+    uint64_t vkCmdCopyImageToBuffer;
+    uint64_t vkCreateCommandPool;
+    uint64_t vkDestroyCommandPool;
+    uint64_t vkAllocateCommandBuffers;
+    uint64_t vkResetCommandBuffer;
+    uint64_t vkBeginCommandBuffer;
+    uint64_t vkEndCommandBuffer;
+    uint64_t vkCmdBindPipeline;
+    uint64_t vkCmdBindDescriptorSets;
+    uint64_t vkCmdPushConstants;
+    uint64_t vkCmdDispatch;
+    uint64_t vkCmdDispatchIndirect;
+    uint64_t vkCmdFillBuffer;
+    uint64_t vkCmdUpdateBuffer;
+    uint64_t vkCmdCopyBuffer;
+    uint64_t vkCmdPipelineBarrier;
+    uint64_t vkCmdPipelineBarrier2;
+    uint64_t vkCreateQueryPool;
+    uint64_t vkDestroyQueryPool;
+    uint64_t vkCmdResetQueryPool;
+    uint64_t vkCmdWriteTimestamp;
+    uint64_t vkGetQueryPoolResults;
+    uint64_t vkCreateFence;
+    uint64_t vkDestroyFence;
+    uint64_t vkGetFenceStatus;
+    uint64_t vkWaitForFences;
+    uint64_t vkResetFences;
+    uint64_t vkCreateSemaphore;
+    uint64_t vkDestroySemaphore;
+    uint64_t vkGetSemaphoreCounterValue;
+    uint64_t vkWaitSemaphores;
+    uint64_t vkSignalSemaphore;
+    uint64_t vkQueueSubmit;
+    uint64_t vkDeviceWaitIdle;
+} VkDispatch;
+
 static int g_fail = 0;
 static void bad(const char *m){ fprintf(stderr, "BAD: %s\n", m); g_fail = 1; }
 
@@ -933,6 +1027,195 @@ int check_VkDebugUtilsObjectNameInfoEXT(const VkDebugUtilsObjectNameInfoEXT *arr
   { uint64_t v; memcpy(&v, (const uint8_t*)&a.pObjectName, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 4ULL)) bad("VkDebugUtilsObjectNameInfoEXT.p_object_name[0]"); }
   { uint64_t v; memcpy(&v, (const uint8_t*)&b.pObjectName, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 260ULL)) bad("VkDebugUtilsObjectNameInfoEXT.p_object_name[1]"); }
   if(!g_fail) printf("OK VkDebugUtilsObjectNameInfoEXT size=%zu\n", sizeof(VkDebugUtilsObjectNameInfoEXT));
+  return g_fail ? 1 : 0;
+}
+
+int check_VkDispatch(const VkDispatch *arr){
+  VkDispatch a; VkDispatch b; memcpy(&a, &arr[0], sizeof(a)); memcpy(&b, &arr[1], sizeof(b));
+  if(sizeof(VkDispatch) == 0) bad("VkDispatch.sizeof");
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetInstanceProcAddr, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 0ULL)) bad("VkDispatch.vkGetInstanceProcAddr[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetInstanceProcAddr, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 256ULL)) bad("VkDispatch.vkGetInstanceProcAddr[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetDeviceProcAddr, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 1ULL)) bad("VkDispatch.vkGetDeviceProcAddr[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetDeviceProcAddr, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 257ULL)) bad("VkDispatch.vkGetDeviceProcAddr[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEnumerateInstanceVersion, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 2ULL)) bad("VkDispatch.vkEnumerateInstanceVersion[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEnumerateInstanceVersion, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 258ULL)) bad("VkDispatch.vkEnumerateInstanceVersion[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEnumerateInstanceLayerProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 3ULL)) bad("VkDispatch.vkEnumerateInstanceLayerProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEnumerateInstanceLayerProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 259ULL)) bad("VkDispatch.vkEnumerateInstanceLayerProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEnumerateInstanceExtensionProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 4ULL)) bad("VkDispatch.vkEnumerateInstanceExtensionProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEnumerateInstanceExtensionProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 260ULL)) bad("VkDispatch.vkEnumerateInstanceExtensionProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateInstance, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 5ULL)) bad("VkDispatch.vkCreateInstance[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateInstance, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 261ULL)) bad("VkDispatch.vkCreateInstance[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyInstance, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 6ULL)) bad("VkDispatch.vkDestroyInstance[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyInstance, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 262ULL)) bad("VkDispatch.vkDestroyInstance[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEnumeratePhysicalDevices, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 7ULL)) bad("VkDispatch.vkEnumeratePhysicalDevices[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEnumeratePhysicalDevices, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 263ULL)) bad("VkDispatch.vkEnumeratePhysicalDevices[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 8ULL)) bad("VkDispatch.vkGetPhysicalDeviceProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 264ULL)) bad("VkDispatch.vkGetPhysicalDeviceProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceProperties2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 9ULL)) bad("VkDispatch.vkGetPhysicalDeviceProperties2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceProperties2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 265ULL)) bad("VkDispatch.vkGetPhysicalDeviceProperties2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceFeatures2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 10ULL)) bad("VkDispatch.vkGetPhysicalDeviceFeatures2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceFeatures2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 266ULL)) bad("VkDispatch.vkGetPhysicalDeviceFeatures2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEnumerateDeviceExtensionProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 11ULL)) bad("VkDispatch.vkEnumerateDeviceExtensionProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEnumerateDeviceExtensionProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 267ULL)) bad("VkDispatch.vkEnumerateDeviceExtensionProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceQueueFamilyProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 12ULL)) bad("VkDispatch.vkGetPhysicalDeviceQueueFamilyProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceQueueFamilyProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 268ULL)) bad("VkDispatch.vkGetPhysicalDeviceQueueFamilyProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceMemoryProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 13ULL)) bad("VkDispatch.vkGetPhysicalDeviceMemoryProperties[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceMemoryProperties, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 269ULL)) bad("VkDispatch.vkGetPhysicalDeviceMemoryProperties[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPhysicalDeviceMemoryProperties2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 14ULL)) bad("VkDispatch.vkGetPhysicalDeviceMemoryProperties2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPhysicalDeviceMemoryProperties2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 270ULL)) bad("VkDispatch.vkGetPhysicalDeviceMemoryProperties2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateDevice, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 15ULL)) bad("VkDispatch.vkCreateDevice[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateDevice, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 271ULL)) bad("VkDispatch.vkCreateDevice[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyDevice, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 16ULL)) bad("VkDispatch.vkDestroyDevice[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyDevice, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 272ULL)) bad("VkDispatch.vkDestroyDevice[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetDeviceQueue, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 17ULL)) bad("VkDispatch.vkGetDeviceQueue[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetDeviceQueue, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 273ULL)) bad("VkDispatch.vkGetDeviceQueue[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 18ULL)) bad("VkDispatch.vkCreateBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 274ULL)) bad("VkDispatch.vkCreateBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 19ULL)) bad("VkDispatch.vkDestroyBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 275ULL)) bad("VkDispatch.vkDestroyBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetBufferMemoryRequirements, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 20ULL)) bad("VkDispatch.vkGetBufferMemoryRequirements[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetBufferMemoryRequirements, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 276ULL)) bad("VkDispatch.vkGetBufferMemoryRequirements[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetBufferMemoryRequirements2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 21ULL)) bad("VkDispatch.vkGetBufferMemoryRequirements2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetBufferMemoryRequirements2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 277ULL)) bad("VkDispatch.vkGetBufferMemoryRequirements2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetBufferDeviceAddress, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 22ULL)) bad("VkDispatch.vkGetBufferDeviceAddress[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetBufferDeviceAddress, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 278ULL)) bad("VkDispatch.vkGetBufferDeviceAddress[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkAllocateMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 23ULL)) bad("VkDispatch.vkAllocateMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkAllocateMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 279ULL)) bad("VkDispatch.vkAllocateMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkFreeMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 24ULL)) bad("VkDispatch.vkFreeMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkFreeMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 280ULL)) bad("VkDispatch.vkFreeMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkBindBufferMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 25ULL)) bad("VkDispatch.vkBindBufferMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkBindBufferMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 281ULL)) bad("VkDispatch.vkBindBufferMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkMapMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 26ULL)) bad("VkDispatch.vkMapMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkMapMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 282ULL)) bad("VkDispatch.vkMapMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkUnmapMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 27ULL)) bad("VkDispatch.vkUnmapMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkUnmapMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 283ULL)) bad("VkDispatch.vkUnmapMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkFlushMappedMemoryRanges, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 28ULL)) bad("VkDispatch.vkFlushMappedMemoryRanges[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkFlushMappedMemoryRanges, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 284ULL)) bad("VkDispatch.vkFlushMappedMemoryRanges[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkInvalidateMappedMemoryRanges, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 29ULL)) bad("VkDispatch.vkInvalidateMappedMemoryRanges[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkInvalidateMappedMemoryRanges, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 285ULL)) bad("VkDispatch.vkInvalidateMappedMemoryRanges[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateShaderModule, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 30ULL)) bad("VkDispatch.vkCreateShaderModule[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateShaderModule, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 286ULL)) bad("VkDispatch.vkCreateShaderModule[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyShaderModule, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 31ULL)) bad("VkDispatch.vkDestroyShaderModule[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyShaderModule, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 287ULL)) bad("VkDispatch.vkDestroyShaderModule[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreatePipelineCache, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 32ULL)) bad("VkDispatch.vkCreatePipelineCache[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreatePipelineCache, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 288ULL)) bad("VkDispatch.vkCreatePipelineCache[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyPipelineCache, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 33ULL)) bad("VkDispatch.vkDestroyPipelineCache[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyPipelineCache, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 289ULL)) bad("VkDispatch.vkDestroyPipelineCache[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetPipelineCacheData, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 34ULL)) bad("VkDispatch.vkGetPipelineCacheData[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetPipelineCacheData, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 290ULL)) bad("VkDispatch.vkGetPipelineCacheData[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkMergePipelineCaches, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 35ULL)) bad("VkDispatch.vkMergePipelineCaches[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkMergePipelineCaches, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 291ULL)) bad("VkDispatch.vkMergePipelineCaches[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateDescriptorSetLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 36ULL)) bad("VkDispatch.vkCreateDescriptorSetLayout[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateDescriptorSetLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 292ULL)) bad("VkDispatch.vkCreateDescriptorSetLayout[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyDescriptorSetLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 37ULL)) bad("VkDispatch.vkDestroyDescriptorSetLayout[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyDescriptorSetLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 293ULL)) bad("VkDispatch.vkDestroyDescriptorSetLayout[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreatePipelineLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 38ULL)) bad("VkDispatch.vkCreatePipelineLayout[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreatePipelineLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 294ULL)) bad("VkDispatch.vkCreatePipelineLayout[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyPipelineLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 39ULL)) bad("VkDispatch.vkDestroyPipelineLayout[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyPipelineLayout, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 295ULL)) bad("VkDispatch.vkDestroyPipelineLayout[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateComputePipelines, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 40ULL)) bad("VkDispatch.vkCreateComputePipelines[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateComputePipelines, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 296ULL)) bad("VkDispatch.vkCreateComputePipelines[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyPipeline, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 41ULL)) bad("VkDispatch.vkDestroyPipeline[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyPipeline, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 297ULL)) bad("VkDispatch.vkDestroyPipeline[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 42ULL)) bad("VkDispatch.vkCreateDescriptorPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 298ULL)) bad("VkDispatch.vkCreateDescriptorPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 43ULL)) bad("VkDispatch.vkDestroyDescriptorPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 299ULL)) bad("VkDispatch.vkDestroyDescriptorPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkResetDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 44ULL)) bad("VkDispatch.vkResetDescriptorPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkResetDescriptorPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 300ULL)) bad("VkDispatch.vkResetDescriptorPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkAllocateDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 45ULL)) bad("VkDispatch.vkAllocateDescriptorSets[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkAllocateDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 301ULL)) bad("VkDispatch.vkAllocateDescriptorSets[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkUpdateDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 46ULL)) bad("VkDispatch.vkUpdateDescriptorSets[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkUpdateDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 302ULL)) bad("VkDispatch.vkUpdateDescriptorSets[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 47ULL)) bad("VkDispatch.vkCreateImage[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 303ULL)) bad("VkDispatch.vkCreateImage[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 48ULL)) bad("VkDispatch.vkDestroyImage[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 304ULL)) bad("VkDispatch.vkDestroyImage[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetImageMemoryRequirements, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 49ULL)) bad("VkDispatch.vkGetImageMemoryRequirements[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetImageMemoryRequirements, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 305ULL)) bad("VkDispatch.vkGetImageMemoryRequirements[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetImageMemoryRequirements2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 50ULL)) bad("VkDispatch.vkGetImageMemoryRequirements2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetImageMemoryRequirements2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 306ULL)) bad("VkDispatch.vkGetImageMemoryRequirements2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkBindImageMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 51ULL)) bad("VkDispatch.vkBindImageMemory[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkBindImageMemory, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 307ULL)) bad("VkDispatch.vkBindImageMemory[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateImageView, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 52ULL)) bad("VkDispatch.vkCreateImageView[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateImageView, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 308ULL)) bad("VkDispatch.vkCreateImageView[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyImageView, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 53ULL)) bad("VkDispatch.vkDestroyImageView[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyImageView, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 309ULL)) bad("VkDispatch.vkDestroyImageView[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateSampler, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 54ULL)) bad("VkDispatch.vkCreateSampler[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateSampler, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 310ULL)) bad("VkDispatch.vkCreateSampler[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroySampler, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 55ULL)) bad("VkDispatch.vkDestroySampler[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroySampler, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 311ULL)) bad("VkDispatch.vkDestroySampler[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdCopyBufferToImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 56ULL)) bad("VkDispatch.vkCmdCopyBufferToImage[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdCopyBufferToImage, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 312ULL)) bad("VkDispatch.vkCmdCopyBufferToImage[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdCopyImageToBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 57ULL)) bad("VkDispatch.vkCmdCopyImageToBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdCopyImageToBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 313ULL)) bad("VkDispatch.vkCmdCopyImageToBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateCommandPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 58ULL)) bad("VkDispatch.vkCreateCommandPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateCommandPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 314ULL)) bad("VkDispatch.vkCreateCommandPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyCommandPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 59ULL)) bad("VkDispatch.vkDestroyCommandPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyCommandPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 315ULL)) bad("VkDispatch.vkDestroyCommandPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkAllocateCommandBuffers, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 60ULL)) bad("VkDispatch.vkAllocateCommandBuffers[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkAllocateCommandBuffers, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 316ULL)) bad("VkDispatch.vkAllocateCommandBuffers[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkResetCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 61ULL)) bad("VkDispatch.vkResetCommandBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkResetCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 317ULL)) bad("VkDispatch.vkResetCommandBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkBeginCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 62ULL)) bad("VkDispatch.vkBeginCommandBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkBeginCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 318ULL)) bad("VkDispatch.vkBeginCommandBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkEndCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 63ULL)) bad("VkDispatch.vkEndCommandBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkEndCommandBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 319ULL)) bad("VkDispatch.vkEndCommandBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdBindPipeline, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 64ULL)) bad("VkDispatch.vkCmdBindPipeline[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdBindPipeline, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 320ULL)) bad("VkDispatch.vkCmdBindPipeline[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdBindDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 65ULL)) bad("VkDispatch.vkCmdBindDescriptorSets[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdBindDescriptorSets, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 321ULL)) bad("VkDispatch.vkCmdBindDescriptorSets[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdPushConstants, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 66ULL)) bad("VkDispatch.vkCmdPushConstants[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdPushConstants, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 322ULL)) bad("VkDispatch.vkCmdPushConstants[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdDispatch, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 67ULL)) bad("VkDispatch.vkCmdDispatch[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdDispatch, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 323ULL)) bad("VkDispatch.vkCmdDispatch[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdDispatchIndirect, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 68ULL)) bad("VkDispatch.vkCmdDispatchIndirect[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdDispatchIndirect, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 324ULL)) bad("VkDispatch.vkCmdDispatchIndirect[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdFillBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 69ULL)) bad("VkDispatch.vkCmdFillBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdFillBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 325ULL)) bad("VkDispatch.vkCmdFillBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdUpdateBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 70ULL)) bad("VkDispatch.vkCmdUpdateBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdUpdateBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 326ULL)) bad("VkDispatch.vkCmdUpdateBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdCopyBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 71ULL)) bad("VkDispatch.vkCmdCopyBuffer[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdCopyBuffer, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 327ULL)) bad("VkDispatch.vkCmdCopyBuffer[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdPipelineBarrier, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 72ULL)) bad("VkDispatch.vkCmdPipelineBarrier[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdPipelineBarrier, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 328ULL)) bad("VkDispatch.vkCmdPipelineBarrier[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdPipelineBarrier2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 73ULL)) bad("VkDispatch.vkCmdPipelineBarrier2[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdPipelineBarrier2, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 329ULL)) bad("VkDispatch.vkCmdPipelineBarrier2[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 74ULL)) bad("VkDispatch.vkCreateQueryPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 330ULL)) bad("VkDispatch.vkCreateQueryPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 75ULL)) bad("VkDispatch.vkDestroyQueryPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 331ULL)) bad("VkDispatch.vkDestroyQueryPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdResetQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 76ULL)) bad("VkDispatch.vkCmdResetQueryPool[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdResetQueryPool, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 332ULL)) bad("VkDispatch.vkCmdResetQueryPool[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCmdWriteTimestamp, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 77ULL)) bad("VkDispatch.vkCmdWriteTimestamp[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCmdWriteTimestamp, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 333ULL)) bad("VkDispatch.vkCmdWriteTimestamp[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetQueryPoolResults, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 78ULL)) bad("VkDispatch.vkGetQueryPoolResults[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetQueryPoolResults, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 334ULL)) bad("VkDispatch.vkGetQueryPoolResults[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateFence, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 79ULL)) bad("VkDispatch.vkCreateFence[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateFence, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 335ULL)) bad("VkDispatch.vkCreateFence[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroyFence, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 80ULL)) bad("VkDispatch.vkDestroyFence[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroyFence, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 336ULL)) bad("VkDispatch.vkDestroyFence[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetFenceStatus, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 81ULL)) bad("VkDispatch.vkGetFenceStatus[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetFenceStatus, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 337ULL)) bad("VkDispatch.vkGetFenceStatus[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkWaitForFences, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 82ULL)) bad("VkDispatch.vkWaitForFences[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkWaitForFences, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 338ULL)) bad("VkDispatch.vkWaitForFences[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkResetFences, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 83ULL)) bad("VkDispatch.vkResetFences[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkResetFences, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 339ULL)) bad("VkDispatch.vkResetFences[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkCreateSemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 84ULL)) bad("VkDispatch.vkCreateSemaphore[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkCreateSemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 340ULL)) bad("VkDispatch.vkCreateSemaphore[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDestroySemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 85ULL)) bad("VkDispatch.vkDestroySemaphore[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDestroySemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 341ULL)) bad("VkDispatch.vkDestroySemaphore[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkGetSemaphoreCounterValue, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 86ULL)) bad("VkDispatch.vkGetSemaphoreCounterValue[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkGetSemaphoreCounterValue, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 342ULL)) bad("VkDispatch.vkGetSemaphoreCounterValue[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkWaitSemaphores, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 87ULL)) bad("VkDispatch.vkWaitSemaphores[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkWaitSemaphores, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 343ULL)) bad("VkDispatch.vkWaitSemaphores[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkSignalSemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 88ULL)) bad("VkDispatch.vkSignalSemaphore[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkSignalSemaphore, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 344ULL)) bad("VkDispatch.vkSignalSemaphore[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkQueueSubmit, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 89ULL)) bad("VkDispatch.vkQueueSubmit[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkQueueSubmit, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 345ULL)) bad("VkDispatch.vkQueueSubmit[1]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&a.vkDeviceWaitIdle, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 90ULL)) bad("VkDispatch.vkDeviceWaitIdle[0]"); }
+  { uint64_t v; memcpy(&v, (const uint8_t*)&b.vkDeviceWaitIdle, sizeof(v)); if(v != (uint64_t)(0x1122334455660000ULL + 346ULL)) bad("VkDispatch.vkDeviceWaitIdle[1]"); }
+  if(!g_fail) printf("OK VkDispatch size=%zu\n", sizeof(VkDispatch));
   return g_fail ? 1 : 0;
 }
 

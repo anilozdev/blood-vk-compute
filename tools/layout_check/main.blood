@@ -484,6 +484,101 @@ pub struct VkDebugUtilsObjectNameInfoEXT {
     pub p_object_name: u64
 }
 
+@repr(C)
+pub struct VkDispatch {
+    pub vkGetInstanceProcAddr: u64
+    pub vkGetDeviceProcAddr: u64
+    pub vkEnumerateInstanceVersion: u64
+    pub vkEnumerateInstanceLayerProperties: u64
+    pub vkEnumerateInstanceExtensionProperties: u64
+    pub vkCreateInstance: u64
+    pub vkDestroyInstance: u64
+    pub vkEnumeratePhysicalDevices: u64
+    pub vkGetPhysicalDeviceProperties: u64
+    pub vkGetPhysicalDeviceProperties2: u64
+    pub vkGetPhysicalDeviceFeatures2: u64
+    pub vkEnumerateDeviceExtensionProperties: u64
+    pub vkGetPhysicalDeviceQueueFamilyProperties: u64
+    pub vkGetPhysicalDeviceMemoryProperties: u64
+    pub vkGetPhysicalDeviceMemoryProperties2: u64
+    pub vkCreateDevice: u64
+    pub vkDestroyDevice: u64
+    pub vkGetDeviceQueue: u64
+    pub vkCreateBuffer: u64
+    pub vkDestroyBuffer: u64
+    pub vkGetBufferMemoryRequirements: u64
+    pub vkGetBufferMemoryRequirements2: u64
+    pub vkGetBufferDeviceAddress: u64
+    pub vkAllocateMemory: u64
+    pub vkFreeMemory: u64
+    pub vkBindBufferMemory: u64
+    pub vkMapMemory: u64
+    pub vkUnmapMemory: u64
+    pub vkFlushMappedMemoryRanges: u64
+    pub vkInvalidateMappedMemoryRanges: u64
+    pub vkCreateShaderModule: u64
+    pub vkDestroyShaderModule: u64
+    pub vkCreatePipelineCache: u64
+    pub vkDestroyPipelineCache: u64
+    pub vkGetPipelineCacheData: u64
+    pub vkMergePipelineCaches: u64
+    pub vkCreateDescriptorSetLayout: u64
+    pub vkDestroyDescriptorSetLayout: u64
+    pub vkCreatePipelineLayout: u64
+    pub vkDestroyPipelineLayout: u64
+    pub vkCreateComputePipelines: u64
+    pub vkDestroyPipeline: u64
+    pub vkCreateDescriptorPool: u64
+    pub vkDestroyDescriptorPool: u64
+    pub vkResetDescriptorPool: u64
+    pub vkAllocateDescriptorSets: u64
+    pub vkUpdateDescriptorSets: u64
+    pub vkCreateImage: u64
+    pub vkDestroyImage: u64
+    pub vkGetImageMemoryRequirements: u64
+    pub vkGetImageMemoryRequirements2: u64
+    pub vkBindImageMemory: u64
+    pub vkCreateImageView: u64
+    pub vkDestroyImageView: u64
+    pub vkCreateSampler: u64
+    pub vkDestroySampler: u64
+    pub vkCmdCopyBufferToImage: u64
+    pub vkCmdCopyImageToBuffer: u64
+    pub vkCreateCommandPool: u64
+    pub vkDestroyCommandPool: u64
+    pub vkAllocateCommandBuffers: u64
+    pub vkResetCommandBuffer: u64
+    pub vkBeginCommandBuffer: u64
+    pub vkEndCommandBuffer: u64
+    pub vkCmdBindPipeline: u64
+    pub vkCmdBindDescriptorSets: u64
+    pub vkCmdPushConstants: u64
+    pub vkCmdDispatch: u64
+    pub vkCmdDispatchIndirect: u64
+    pub vkCmdFillBuffer: u64
+    pub vkCmdUpdateBuffer: u64
+    pub vkCmdCopyBuffer: u64
+    pub vkCmdPipelineBarrier: u64
+    pub vkCmdPipelineBarrier2: u64
+    pub vkCreateQueryPool: u64
+    pub vkDestroyQueryPool: u64
+    pub vkCmdResetQueryPool: u64
+    pub vkCmdWriteTimestamp: u64
+    pub vkGetQueryPoolResults: u64
+    pub vkCreateFence: u64
+    pub vkDestroyFence: u64
+    pub vkGetFenceStatus: u64
+    pub vkWaitForFences: u64
+    pub vkResetFences: u64
+    pub vkCreateSemaphore: u64
+    pub vkDestroySemaphore: u64
+    pub vkGetSemaphoreCounterValue: u64
+    pub vkWaitSemaphores: u64
+    pub vkSignalSemaphore: u64
+    pub vkQueueSubmit: u64
+    pub vkDeviceWaitIdle: u64
+}
+
 extern service SentinelCheck {
     fn check_VkApplicationInfo(@ptr arr: [VkApplicationInfo]) -> i32 = "check_VkApplicationInfo"
     fn check_VkInstanceCreateInfo(@ptr arr: [VkInstanceCreateInfo]) -> i32 = "check_VkInstanceCreateInfo"
@@ -532,6 +627,7 @@ extern service SentinelCheck {
     fn check_VkDependencyInfo(@ptr arr: [VkDependencyInfo]) -> i32 = "check_VkDependencyInfo"
     fn check_VkSamplerCreateInfo(@ptr arr: [VkSamplerCreateInfo]) -> i32 = "check_VkSamplerCreateInfo"
     fn check_VkDebugUtilsObjectNameInfoEXT(@ptr arr: [VkDebugUtilsObjectNameInfoEXT]) -> i32 = "check_VkDebugUtilsObjectNameInfoEXT"
+    fn check_VkDispatch(@ptr arr: [VkDispatch]) -> i32 = "check_VkDispatch"
 }
 
 pub fn main() -> () needs { std.sys.Stdio } {
@@ -772,8 +868,13 @@ pub fn main() -> () needs { std.sys.Stdio } {
         arr_VkDebugUtilsObjectNameInfoEXT.push(VkDebugUtilsObjectNameInfoEXT { s_type: -8448, p_next: 1234605616436478209, object_type: -8450, object_handle: 1234605616436478211, p_object_name: 1234605616436478212 })
         let r_VkDebugUtilsObjectNameInfoEXT = SentinelCheck.check_VkDebugUtilsObjectNameInfoEXT(arr_VkDebugUtilsObjectNameInfoEXT.view_of())
         if r_VkDebugUtilsObjectNameInfoEXT != 0 { fail = 1 }
+        let arr_VkDispatch: Vec<VkDispatch> = Vec.new<VkDispatch>()
+        arr_VkDispatch.push(VkDispatch { vkGetInstanceProcAddr: 1234605616436477952, vkGetDeviceProcAddr: 1234605616436477953, vkEnumerateInstanceVersion: 1234605616436477954, vkEnumerateInstanceLayerProperties: 1234605616436477955, vkEnumerateInstanceExtensionProperties: 1234605616436477956, vkCreateInstance: 1234605616436477957, vkDestroyInstance: 1234605616436477958, vkEnumeratePhysicalDevices: 1234605616436477959, vkGetPhysicalDeviceProperties: 1234605616436477960, vkGetPhysicalDeviceProperties2: 1234605616436477961, vkGetPhysicalDeviceFeatures2: 1234605616436477962, vkEnumerateDeviceExtensionProperties: 1234605616436477963, vkGetPhysicalDeviceQueueFamilyProperties: 1234605616436477964, vkGetPhysicalDeviceMemoryProperties: 1234605616436477965, vkGetPhysicalDeviceMemoryProperties2: 1234605616436477966, vkCreateDevice: 1234605616436477967, vkDestroyDevice: 1234605616436477968, vkGetDeviceQueue: 1234605616436477969, vkCreateBuffer: 1234605616436477970, vkDestroyBuffer: 1234605616436477971, vkGetBufferMemoryRequirements: 1234605616436477972, vkGetBufferMemoryRequirements2: 1234605616436477973, vkGetBufferDeviceAddress: 1234605616436477974, vkAllocateMemory: 1234605616436477975, vkFreeMemory: 1234605616436477976, vkBindBufferMemory: 1234605616436477977, vkMapMemory: 1234605616436477978, vkUnmapMemory: 1234605616436477979, vkFlushMappedMemoryRanges: 1234605616436477980, vkInvalidateMappedMemoryRanges: 1234605616436477981, vkCreateShaderModule: 1234605616436477982, vkDestroyShaderModule: 1234605616436477983, vkCreatePipelineCache: 1234605616436477984, vkDestroyPipelineCache: 1234605616436477985, vkGetPipelineCacheData: 1234605616436477986, vkMergePipelineCaches: 1234605616436477987, vkCreateDescriptorSetLayout: 1234605616436477988, vkDestroyDescriptorSetLayout: 1234605616436477989, vkCreatePipelineLayout: 1234605616436477990, vkDestroyPipelineLayout: 1234605616436477991, vkCreateComputePipelines: 1234605616436477992, vkDestroyPipeline: 1234605616436477993, vkCreateDescriptorPool: 1234605616436477994, vkDestroyDescriptorPool: 1234605616436477995, vkResetDescriptorPool: 1234605616436477996, vkAllocateDescriptorSets: 1234605616436477997, vkUpdateDescriptorSets: 1234605616436477998, vkCreateImage: 1234605616436477999, vkDestroyImage: 1234605616436478000, vkGetImageMemoryRequirements: 1234605616436478001, vkGetImageMemoryRequirements2: 1234605616436478002, vkBindImageMemory: 1234605616436478003, vkCreateImageView: 1234605616436478004, vkDestroyImageView: 1234605616436478005, vkCreateSampler: 1234605616436478006, vkDestroySampler: 1234605616436478007, vkCmdCopyBufferToImage: 1234605616436478008, vkCmdCopyImageToBuffer: 1234605616436478009, vkCreateCommandPool: 1234605616436478010, vkDestroyCommandPool: 1234605616436478011, vkAllocateCommandBuffers: 1234605616436478012, vkResetCommandBuffer: 1234605616436478013, vkBeginCommandBuffer: 1234605616436478014, vkEndCommandBuffer: 1234605616436478015, vkCmdBindPipeline: 1234605616436478016, vkCmdBindDescriptorSets: 1234605616436478017, vkCmdPushConstants: 1234605616436478018, vkCmdDispatch: 1234605616436478019, vkCmdDispatchIndirect: 1234605616436478020, vkCmdFillBuffer: 1234605616436478021, vkCmdUpdateBuffer: 1234605616436478022, vkCmdCopyBuffer: 1234605616436478023, vkCmdPipelineBarrier: 1234605616436478024, vkCmdPipelineBarrier2: 1234605616436478025, vkCreateQueryPool: 1234605616436478026, vkDestroyQueryPool: 1234605616436478027, vkCmdResetQueryPool: 1234605616436478028, vkCmdWriteTimestamp: 1234605616436478029, vkGetQueryPoolResults: 1234605616436478030, vkCreateFence: 1234605616436478031, vkDestroyFence: 1234605616436478032, vkGetFenceStatus: 1234605616436478033, vkWaitForFences: 1234605616436478034, vkResetFences: 1234605616436478035, vkCreateSemaphore: 1234605616436478036, vkDestroySemaphore: 1234605616436478037, vkGetSemaphoreCounterValue: 1234605616436478038, vkWaitSemaphores: 1234605616436478039, vkSignalSemaphore: 1234605616436478040, vkQueueSubmit: 1234605616436478041, vkDeviceWaitIdle: 1234605616436478042 })
+        arr_VkDispatch.push(VkDispatch { vkGetInstanceProcAddr: 1234605616436478208, vkGetDeviceProcAddr: 1234605616436478209, vkEnumerateInstanceVersion: 1234605616436478210, vkEnumerateInstanceLayerProperties: 1234605616436478211, vkEnumerateInstanceExtensionProperties: 1234605616436478212, vkCreateInstance: 1234605616436478213, vkDestroyInstance: 1234605616436478214, vkEnumeratePhysicalDevices: 1234605616436478215, vkGetPhysicalDeviceProperties: 1234605616436478216, vkGetPhysicalDeviceProperties2: 1234605616436478217, vkGetPhysicalDeviceFeatures2: 1234605616436478218, vkEnumerateDeviceExtensionProperties: 1234605616436478219, vkGetPhysicalDeviceQueueFamilyProperties: 1234605616436478220, vkGetPhysicalDeviceMemoryProperties: 1234605616436478221, vkGetPhysicalDeviceMemoryProperties2: 1234605616436478222, vkCreateDevice: 1234605616436478223, vkDestroyDevice: 1234605616436478224, vkGetDeviceQueue: 1234605616436478225, vkCreateBuffer: 1234605616436478226, vkDestroyBuffer: 1234605616436478227, vkGetBufferMemoryRequirements: 1234605616436478228, vkGetBufferMemoryRequirements2: 1234605616436478229, vkGetBufferDeviceAddress: 1234605616436478230, vkAllocateMemory: 1234605616436478231, vkFreeMemory: 1234605616436478232, vkBindBufferMemory: 1234605616436478233, vkMapMemory: 1234605616436478234, vkUnmapMemory: 1234605616436478235, vkFlushMappedMemoryRanges: 1234605616436478236, vkInvalidateMappedMemoryRanges: 1234605616436478237, vkCreateShaderModule: 1234605616436478238, vkDestroyShaderModule: 1234605616436478239, vkCreatePipelineCache: 1234605616436478240, vkDestroyPipelineCache: 1234605616436478241, vkGetPipelineCacheData: 1234605616436478242, vkMergePipelineCaches: 1234605616436478243, vkCreateDescriptorSetLayout: 1234605616436478244, vkDestroyDescriptorSetLayout: 1234605616436478245, vkCreatePipelineLayout: 1234605616436478246, vkDestroyPipelineLayout: 1234605616436478247, vkCreateComputePipelines: 1234605616436478248, vkDestroyPipeline: 1234605616436478249, vkCreateDescriptorPool: 1234605616436478250, vkDestroyDescriptorPool: 1234605616436478251, vkResetDescriptorPool: 1234605616436478252, vkAllocateDescriptorSets: 1234605616436478253, vkUpdateDescriptorSets: 1234605616436478254, vkCreateImage: 1234605616436478255, vkDestroyImage: 1234605616436478256, vkGetImageMemoryRequirements: 1234605616436478257, vkGetImageMemoryRequirements2: 1234605616436478258, vkBindImageMemory: 1234605616436478259, vkCreateImageView: 1234605616436478260, vkDestroyImageView: 1234605616436478261, vkCreateSampler: 1234605616436478262, vkDestroySampler: 1234605616436478263, vkCmdCopyBufferToImage: 1234605616436478264, vkCmdCopyImageToBuffer: 1234605616436478265, vkCreateCommandPool: 1234605616436478266, vkDestroyCommandPool: 1234605616436478267, vkAllocateCommandBuffers: 1234605616436478268, vkResetCommandBuffer: 1234605616436478269, vkBeginCommandBuffer: 1234605616436478270, vkEndCommandBuffer: 1234605616436478271, vkCmdBindPipeline: 1234605616436478272, vkCmdBindDescriptorSets: 1234605616436478273, vkCmdPushConstants: 1234605616436478274, vkCmdDispatch: 1234605616436478275, vkCmdDispatchIndirect: 1234605616436478276, vkCmdFillBuffer: 1234605616436478277, vkCmdUpdateBuffer: 1234605616436478278, vkCmdCopyBuffer: 1234605616436478279, vkCmdPipelineBarrier: 1234605616436478280, vkCmdPipelineBarrier2: 1234605616436478281, vkCreateQueryPool: 1234605616436478282, vkDestroyQueryPool: 1234605616436478283, vkCmdResetQueryPool: 1234605616436478284, vkCmdWriteTimestamp: 1234605616436478285, vkGetQueryPoolResults: 1234605616436478286, vkCreateFence: 1234605616436478287, vkDestroyFence: 1234605616436478288, vkGetFenceStatus: 1234605616436478289, vkWaitForFences: 1234605616436478290, vkResetFences: 1234605616436478291, vkCreateSemaphore: 1234605616436478292, vkDestroySemaphore: 1234605616436478293, vkGetSemaphoreCounterValue: 1234605616436478294, vkWaitSemaphores: 1234605616436478295, vkSignalSemaphore: 1234605616436478296, vkQueueSubmit: 1234605616436478297, vkDeviceWaitIdle: 1234605616436478298 })
+        let r_VkDispatch = SentinelCheck.check_VkDispatch(arr_VkDispatch.view_of())
+        if r_VkDispatch != 0 { fail = 1 }
         if fail == 0 {
-            std.sys.Stdio.eprintln("SENTINEL_OK checked=47")
+            std.sys.Stdio.eprintln("SENTINEL_OK checked=48")
         } else {
             std.sys.Stdio.eprintln("SENTINEL_FAIL")
         }
