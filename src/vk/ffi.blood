@@ -880,6 +880,7 @@ pub extern service VulkanHelpers {
     fn bv_vmrss_kb() -> i64 = "bv_vmrss_kb"
     fn bv_print_rss(r0: i64, r1: i64, r2: i64) -> () = "bv_print_rss"
     fn bv_leak_bytes(n: u64) -> () = "bv_leak_bytes"
+    fn bv_print_skip(label: [u8], reason: [u8]) -> () = "bv_print_skip"
     fn bv_fill_pattern(mut dst: [u8]) -> () = "bv_fill_pattern"
     fn bv_bytes_equal(a: [u8], b: [u8]) -> u32 = "bv_bytes_equal"
     fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64 = "bv_bytes_first_diff"
@@ -1078,6 +1079,7 @@ pub service VulkanFFI {
     fn bv_vmrss_kb() -> i64
     fn bv_print_rss(r0: i64, r1: i64, r2: i64) -> ()
     fn bv_leak_bytes(n: u64) -> ()
+    fn bv_print_skip(label: [u8], reason: [u8]) -> ()
     fn bv_fill_pattern(mut dst: [u8]) -> ()
     fn bv_bytes_equal(a: [u8], b: [u8]) -> u32
     fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64
@@ -1686,6 +1688,9 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
     }
     fn bv_leak_bytes(n: u64) -> () {
         VulkanHelpers.bv_leak_bytes(n)
+    }
+    fn bv_print_skip(label: [u8], reason: [u8]) -> () {
+        VulkanHelpers.bv_print_skip(label, reason)
     }
     fn bv_fill_pattern(mut dst: [u8]) -> () {
         VulkanHelpers.bv_fill_pattern(mut dst)

@@ -701,6 +701,16 @@ void bv_print_vecadd_mismatch(const uint8_t *label, size_t label_n, uint64_t idx
     fflush(stderr);
 }
 
+void bv_print_skip(const uint8_t *label, size_t label_n, const uint8_t *reason, size_t reason_n) {
+    char lb[128];
+    size_t ln = label_n < sizeof(lb) - 1 ? label_n : sizeof(lb) - 1;
+    if (label && ln) memcpy(lb, label, ln); else ln = 0;
+    lb[ln] = 0;
+    char rb[128]; size_t rn = reason_n < sizeof(rb)-1 ? reason_n : sizeof(rb)-1; if (reason && rn) memcpy(rb, reason, rn); else rn=0; rb[rn]=0;
+    fprintf(stderr, "GATE6_SKIP label=%s reason=%s\n", lb, rb);
+    fflush(stderr);
+}
+
 void bv_leak_bytes(uint64_t n) {
     /* Intentional leak for gate3 negative control only. */
     void *p = malloc((size_t)n);

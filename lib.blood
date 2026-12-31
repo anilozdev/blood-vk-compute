@@ -935,8 +935,8 @@ fn query_device_info(pd: u64, index: u32) -> DeviceInfo needs { VulkanFFI } {
         supports_8bit_storage = VulkanFFI.bv_read_u32(f12v, 24) != 0
         supports_f16 = VulkanFFI.bv_read_u32(f12v, 44) != 0
         supports_i8 = VulkanFFI.bv_read_u32(f12v, 48) != 0
-        supports_timeline = VulkanFFI.bv_read_u32(f12v, 152) != 0
-        supports_bda = VulkanFFI.bv_read_u32(f12v, 156) != 0
+        supports_timeline = VulkanFFI.bv_read_u32(f12v, 160) != 0
+        supports_bda = VulkanFFI.bv_read_u32(f12v, 164) != 0
     }
 
     let supports_coop_mat = has_device_extension(pd, "VK_KHR_cooperative_matrix")
@@ -1232,11 +1232,11 @@ pub fn create_compute_device_by_index(ctx: Context, device_index: u32, opts: Dev
         }
         if enable_timeline {
             let s = f12_buf.slice_mut(0, 256)
-            VulkanFFI.bv_write_u32(mut s, 152, 1)
+            VulkanFFI.bv_write_u32(mut s, 160, 1)
         }
         if enable_bda {
             let s = f12_buf.slice_mut(0, 256)
-            VulkanFFI.bv_write_u32(mut s, 156, 1)
+            VulkanFFI.bv_write_u32(mut s, 164, 1)
         }
         let f12_ptr = {
             let p = f12_buf.slice_mut(0, 256)

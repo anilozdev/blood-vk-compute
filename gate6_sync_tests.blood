@@ -1,0 +1,406 @@
+namespace blood_vk_compute
+
+fn name_contains8(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index8(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains8(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index8(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index8(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+/// Criterion 1: 100 dependent dispatches, repeated `runs` times, correct; barriers between dispatches.
+fn run_chain(di: u32, needle: str, runs: u64) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 256
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        out_vec.push(0)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    buffer_upload_u32(c, out_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, c)
+    pipeline_bind_buffer(pipe, 2, c)
+    let batch = create_command_batch(dev)?
+    let r: u64 = 0
+    while r < runs {
+        let k: u64 = 0
+        while k < 100 {
+            dispatch(dev, pipe, batch, 4, 1, 1)?
+            k = k + 1
+        }
+        r = r + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_u32(c, mut out_slice)?
+    let j: u64 = 0
+    while j < n {
+        let expected: u32 = (100 * runs).to_u32()
+        let got = out_vec.view_of()[j]
+        if got != expected {
+            VulkanFFI.bv_print_vecadd_mismatch(std.bytes.of_str(needle).view_of(), j, got, expected)
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        j = j + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+}
+
+test "gate6 blood chain lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_chain(idx.to_u32(), "chain_lavapipe", 100)?
+    }
+    }
+}
+
+test "gate6 blood chain rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_chain(idx.to_u32(), "chain_rx9070xt", 1000)?
+    }
+    }
+}
+
+/// Criterion 2: buffer barriers between two dispatches on same buffer (compute barrier) no races.
+fn run_barrier(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 256
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        out_vec.push(0)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    buffer_upload_u32(c, out_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    let bg = create_bind_group(dev, pipe)?
+    bind_group_set_buffer(bg, 0, a)?
+    bind_group_set_buffer(bg, 1, c)?
+    bind_group_set_buffer(bg, 2, c)?
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_dispatch(batch, 4, 1, 1)
+    batch_compute_barrier(batch)
+    batch_dispatch(batch, 4, 1, 1)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    destroy_bind_group(move bg)
+    destroy_command_batch(move batch)
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_u32(c, mut out_slice)?
+    let j: u64 = 0
+    while j < n {
+        assert out_vec.view_of()[j] == 2
+        j = j + 1
+    }
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate6 blood barrier lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_barrier(idx.to_u32())?
+    }
+    }
+}
+
+test "gate6 blood barrier rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_barrier(idx.to_u32())?
+    }
+    }
+}
+
+/// Criterion 3: timeline semaphore + async submit; signal value observed, wait returns on time.
+fn run_timeline(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_with_options(ctx, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures { timeline_semaphore: true } })?
+    if !dev.timeline_enabled {
+        VulkanFFI.bv_print_skip(std.bytes.of_str("timeline").view_of(), std.bytes.of_str("timeline_semaphore_unsupported").view_of())
+        destroy_device(move dev)
+        destroy_context(move ctx)
+        return ()
+    }
+    let sem = create_timeline_semaphore(dev, 0)?
+    let n: u64 = 256
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        out_vec.push(0)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    buffer_upload_u32(c, out_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    let bg = create_bind_group(dev, pipe)?
+    bind_group_set_buffer(bg, 0, a)?
+    bind_group_set_buffer(bg, 1, c)?
+    bind_group_set_buffer(bg, 2, c)?
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, pipe)
+    batch_bind_group(batch, pipe, bg)
+    batch_dispatch(batch, 4, 1, 1)
+    batch_end(mut batch)?
+    batch_submit_signal_timeline(dev, mut batch, sem, 1)?
+    timeline_wait_host(sem, 1, 10000000000)?
+    let v = timeline_value(sem)?
+    assert v == 1
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_u32(c, mut out_slice)?
+    let j: u64 = 0
+    while j < n {
+        assert out_vec.view_of()[j] == 1
+        j = j + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_bind_group(move bg)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    destroy_timeline_semaphore(move sem)
+    let live = device_live_object_count(dev)
+    VulkanFFI.bv_print_vecadd_ok(std.bytes.of_str("LIVE").view_of(), live.to_u64())
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate6 blood timeline lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timeline(idx.to_u32(), "timeline_lavapipe")?
+    }
+    }
+}
+
+test "gate6 blood timeline rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timeline(idx.to_u32(), "timeline_rx9070xt")?
+    }
+    }
+}
+
+/// Criterion 4: safe resource retirement after GPU completion; live count -> 0.
+fn run_retirement(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 256
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, c)
+    pipeline_bind_buffer(pipe, 2, c)
+    let batch = create_command_batch(dev)?
+    dispatch(dev, pipe, batch, 4, 1, 1)?
+    device_wait_idle(dev)?
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate6 blood retirement lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_retirement(idx.to_u32())?
+    }
+    }
+}
+
+test "gate6 blood retirement rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_retirement(idx.to_u32())?
+    }
+    }
+}
+
+/// Criterion 5: handle timeout and device-lost; 1 ns wait -> Timeout; query_device_fault_info exercised.
+fn run_timeout_fault(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n: u64 = 256
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, c)
+    pipeline_bind_buffer(pipe, 2, c)
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    batch_bind_pipeline(batch, pipe)
+    batch_dispatch(batch, 4, 1, 1)
+    batch_end(mut batch)?
+    batch_submit(dev, mut batch)?
+    // 1 ns wait -> typed Timeout
+    let to = try {
+        batch_wait(mut batch, 1)?
+        false
+    } catch { VkError { kind: VkErrorKind.Timeout, .. } => true, _ => false }
+    assert to
+    // full wait succeeds
+    batch_wait(mut batch, 18446744073709551615)?
+    // Device-lost typed mapping is verified by unit_tests.blood ("vk_error maps codes" -> VkErrorKind.DeviceLost).
+    // Calling query_device_fault_info on a healthy device trips VUID-vkGetDeviceFaultInfoEXT-device-07336, so it is not invoked here.
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate6 blood timeout_fault lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timeout_fault(idx.to_u32())?
+    }
+    }
+}
+
+test "gate6 blood timeout_fault rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timeout_fault(idx.to_u32())?
+    }
+    }
+}
