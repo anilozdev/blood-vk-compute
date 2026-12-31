@@ -10,7 +10,7 @@ jobs:
   linux-lavapipe:
     runs-on: ubuntu-latest
     container:
-      image: archlinux/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
+      image: archlinux@sha256:9ccca94ec58f71476b79d64470ced56034830c287dc83008586feb05140bc2ba
     steps:
       - name: Pin Arch snapshot and install dependencies
         run: |
