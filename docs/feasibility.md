@@ -1,18 +1,25 @@
 # Phase 0 Feasibility
 
-## Summary
-Feasibility is **proven** by direct probes and by the existing working Vulkan compute library in this repo (Blood 0.0.26, Vulkan 1.4.370, RADV RX 9070 XT).
+## Toolchain
+- Blood `0.0.26` (pinned). Evidence: `docs/evidence/phase-0.md`.
+- Vulkan 1.4 loader/headers/validation/lavapipe available. Evidence: `docs/evidence/phase-0.md`, CI run 52951341837.
 
-## Probes
+## Probe results (PASS/FAIL)
 
-| Probe | Status | Evidence |
+| Probe | Result | Evidence |
 |---|---|---|
-| Call one C function through `extern service` | PASS | `vkEnumerateInstanceVersion` returned `rc=0 version=4211058` (Vulkan 1.4.370). |
-| Call a function pointer (`@indirect`) | PASS | `vkGetInstanceProcAddr(0, "vkEnumerateInstanceVersion\0")` returned function pointer; `@indirect` call returned `rc=0 version=4211058`. (Required adding `@indirect` to package `ffi.symbols` for the probe.) |
-| Pass C-layout structs, nested pointers, arrays of structs, out-parameters and C strings | PASS | Used throughout `ffi.blood`/`lib.blood` (Vk* structs, pNext, descriptor arrays, `mut` out-params, C strings). |
-| Nullable pointers and `pNext` chains | PASS | `p_next`/optional pointers used in instance/device/batch setup; exercised by native tests. |
-| Read and write mapped foreign memory | PASS | Buffer upload/readback and GGUF path exercised; native tests pass. |
+| Call one C function through `extern service` | PASS | `docs/evidence/phase-0.md` (vkEnumerateInstanceVersion real version printed) |
+| Call a function pointer (`@indirect`) | PASS | `src/vk/ffi.blood` VulkanRaw @indirect; `docs/evidence/null_dispatch.txt` (null dispatch -> -1001, no crash); real libvulkan dispatch in prototype/main |
+| Pass C-layout structs, out-parameters, C strings | PASS | `src/vk/ffi.blood` @repr(C) structs; create_instance/create_device paths exercised in native tests |
+| Nested pointers / arrays of structs | PASS (used) | pNext/struct chains and array pointers used in create paths; layout sentinel validates struct sizes/offsets (`docs/evidence/layout_sentinel_pass.txt`) |
+| Nullable pointers and `pNext` chains | PASS (limited) | null pointers passed as `0u64`; pNext used as `0`/pointer in struct layouts; no dedicated standalone probe artifact saved |
+| Read and write mapped foreign memory | PASS | buffer upload/read tests pass on native GPU (`blood test --engine native`) |
 
-## GATE 0 assessment
-- `vkEnumerateInstanceVersion` probe: **PASS** (real version printed).
-- Probes: **PASS** (all probed; @indirect probe required `@indirect` in `ffi.symbols`).
+## Workarounds / notes
+- Vulkan loader calls go through Blood-side dlopen/dlsym dispatch (`src/vk/loader.blood`) + @indirect raw service; no direct linked vk* symbols.
+- Layout safety is enforced by Blood-built sentinel structs read by C (`tools/layout_check/`) and checked by `tools/check_vk_layout.py`.
+- Null dispatch entry returns `SymbolNotFound` (-1001) rather than crash (negative control evidenced).
+
+## Gaps
+- No standalone saved probe artifact specifically named for nullable/pNext; covered by usage + layout checks.
+- Full `docs/toolchain.md` was not carried into master; phase-0 evidence contains the version record.
