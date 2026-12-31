@@ -62,6 +62,11 @@ jobs:
           BV_VK_VALIDATION_LOG: /tmp/vk_validation.log
         run: bash tools/gate2.sh
 
+      - name: GATE 3 (lavapipe partial)
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: bash tools/gate3.sh lavapipe
+
       - name: Type-check package
         run: blood check
 

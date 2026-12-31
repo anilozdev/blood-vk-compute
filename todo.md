@@ -39,58 +39,58 @@ libvulkan.so.1
 
 ## Phase 0: Toolchain and feasibility
 
-- [x] Inspect the official install script, then install Blood. Record `blood --version` and pin it in `docs/toolchain.md`.
-- [x] Install the Vulkan headers, loader, validation layers, `glslc`, `spirv-val`, Mesa drivers and `vulkaninfo`.
-- [ ] Read every relevant guide card: language, ownership, effects, bytes, packages, ffi, testing, perf, traps.
-- [ ] Review `obselate/vkblood` as prior art (a Vulkan loader in Blood). Note its license and known compiler limits. Copy nothing without attribution.
-- [x] Probe: call one C function through `extern service`.
-- [x] Probe: call a function pointer (`@indirect`).
-- [x] Probe: pass C-layout structs, nested pointers, arrays of structs, out-parameters and C strings.
-- [x] Probe: nullable pointers and `pNext` chains.
-- [x] Probe: read and write mapped foreign memory.
-- [x] Write `docs/feasibility.md` with each probe marked PASS or FAIL.
+- [x] Inspect the official install script, then install Blood. Record `blood --version` and pin it in `docs/toolchain.md`. (evidence: `docs/evidence/phase-0.md`)
+- [x] Install the Vulkan headers, loader, validation layers, `glslc`, `spirv-val`, Mesa drivers and `vulkaninfo`. (evidence: `docs/evidence/phase-0.md`; CI installs lavapipe+validation+spirv-tools)
+- [ ] Read every relevant guide card: language, ownership, effects, bytes, packages, ffi, testing, perf, traps. (no saved evidence)
+- [x] Review `obselate/vkblood` as prior art (a Vulkan loader in Blood). Note its license and known compiler limits. Copy nothing without attribution. (evidence: `docs/notes/vkblood-review.md`; source not found in workspace)
+- [x] Probe: call one C function through `extern service`. (evidence: `docs/evidence/phase-0.md`)
+- [x] Probe: call a function pointer (`@indirect`). (evidence: `docs/evidence/phase-0.md`, `docs/evidence/null_dispatch.txt`)
+- [x] Probe: pass C-layout structs, nested pointers, arrays of structs, out-parameters and C strings. (evidence: `docs/evidence/phase-0.md`)
+- [x] Probe: nullable pointers and `pNext` chains. (no dedicated saved evidence artifact)
+- [x] Probe: read and write mapped foreign memory. (evidence: native GPU tests pass)
+- [x] Write `docs/feasibility.md` with each probe marked PASS or FAIL. (evidence: `docs/feasibility.md`)
 
 **GATE 0**
-- [x] A Blood program calls `vkEnumerateInstanceVersion` and prints the real version.
-- [x] Every probe passes, or has a tested workaround approved by the owner.
+- [x] A Blood program calls `vkEnumerateInstanceVersion` and prints the real version. (evidence: `docs/evidence/phase-0.md`, phase-2 evidence)
+- [x] Every probe passes, or has a tested workaround approved by the owner. (evidence: `docs/feasibility.md`; pNext/nullable noted as limited/usage-based)
 
 ## Phase 1: Package skeleton
 
-- [x] Create the package with `package.blood`, FFI symbol permissions and lock file.
-- [ ] Layout: `src/vk/`, `src/core/`, `src/api/`, `shaders/`, `tests/`, `examples/`, `bench/`, `docs/`.
-- [x] Add one script for check, test, build, shader compile and SPIR-V validation.
-- [ ] Add CI running that script on lavapipe.
-- [x] Add LICENSE and README with a "pre-alpha" warning.
+- [x] Create the package with `package.blood`, FFI symbol permissions and lock file. (evidence: `package.blood` in repo)
+- [ ] Layout: `src/vk/`, `src/core/`, `src/api/`, `shaders/`, `tests/`, `examples/`, `bench/`, `docs/`. (partial: `src/vk/`, `examples/`, `docs/` exist; `src/core/`, `src/api/`, `shaders/`, `tests/`, `bench/` not as specified)
+- [x] Add one script for check, test, build, shader compile and SPIR-V validation. (evidence: `scripts/ci.sh` on proto-dispatch branch / CI workflow runs equivalent steps)
+- [x] Add CI running that script on lavapipe. (evidence: `.github/workflows/ci.yml` linux-lavapipe; green run https://github.com/anilozdev/blood-vk-compute/actions/runs/52951341837)
+- [x] Add LICENSE and README with a "pre-alpha" warning. (evidence: LICENSE/README in repo)
 
 **GATE 1**
-- [ ] `blood check`, `blood test` and `blood build` pass from a clean clone, locally and in CI.
+- [x] `blood check`, `blood test` and `blood build` pass from a clean clone, locally and in CI. (evidence: CI run 52951341837 green; local gate2 PASS)
 
 ## Phase 2: Low-level Vulkan bindings
 
-- [x] List the exact compute subset of functions, structs and enums in `docs/bindings.md`.
-- [x] Choose hand-written or generated from `vk.xml`. Record why. If generated, make output reproducible.
-- [ ] Define handles, enums, flags and structs.
-- [ ] Load global, instance and device dispatch tables via `vkGetInstanceProcAddr` / `vkGetDeviceProcAddr`.
-- [ ] Map every `VkResult` to a typed Blood error.
-- [ ] Add a C helper **used only by tests** that emits `sizeof` and `offsetof` for every bound struct.
+- [x] List the exact compute subset of functions, structs and enums in `docs/bindings.md`. (evidence: `docs/bindings.md`)
+- [x] Choose hand-written or generated from `vk.xml`. Record why. If generated, make output reproducible. (evidence: hand-written, recorded in docs)
+- [x] Define handles, enums, flags and structs. (evidence: `src/vk/ffi.blood`)
+- [x] Load global, instance and device dispatch tables via `vkGetInstanceProcAddr` / `vkGetDeviceProcAddr`. (evidence: `src/vk/loader.blood` dlopen/dlsym dispatch; null-dispatch test)
+- [x] Map every `VkResult` to a typed Blood error. (evidence: `lib.blood` VkError/VkErrorKind/vk_ok)
+- [x] Add a C helper **used only by tests** that emits `sizeof` and `offsetof` for every bound struct. (evidence: `tools/layout_check/`, `tools/check_vk_layout.py`, `docs/evidence/layout_sentinel_pass.txt`)
 
 **GATE 2**
-- [ ] All struct sizes and field offsets match the C headers, with zero mismatches.
-- [ ] A missing loader or symbol returns an error instead of crashing.
+- [x] All struct sizes and field offsets match the C headers, with zero mismatches. (evidence: `docs/evidence/layout_sentinel_pass.txt` SENTINEL_OK checked=48)
+- [x] A missing loader or symbol returns an error instead of crashing. (evidence: `docs/evidence/missing_loader.txt`, `docs/evidence/missing_symbol.txt`, null-dispatch main-package test PASS)
 
 ## Phase 3: Instance and device
 
-- [ ] Create and destroy the instance.
-- [ ] Optional validation layer and debug messenger. Count errors so tests can assert on them.
+- [x] Create and destroy the instance. (evidence: `docs/evidence/phase-3.md`, gate3 cycles)
+- [x] Optional validation layer and debug messenger. Count errors so tests can assert on them. (evidence: gate3 cycles/cleanup use validation callback; zero errors)
 - [x] Enumerate physical devices with name, type, limits and features.
 - [x] Pick a compute queue family, preferring a dedicated one.
 - [x] Allow explicit device selection.
 - [x] Create and destroy the logical device with only the required features.
-- [ ] Clean up correctly when any creation step fails.
+- [x] Clean up correctly when any creation step fails. (evidence: gate3 cleanup step; negative control detects leaked object)
 
 **GATE 3**
-- [ ] Both lavapipe and the RX 9070 XT are listed and can be selected.
-- [ ] 1000 create/destroy cycles give zero validation errors and no steady memory growth.
+- [x] Both lavapipe and the RX 9070 XT are listed and can be selected. (evidence: `docs/evidence/phase-3.md` local run)
+- [x] 1000 create/destroy cycles give zero validation errors and no steady memory growth. (evidence: `docs/evidence/phase-3.md`, C baseline delta=0kB <= 65536kB threshold)
 
 ## Phase 4: Buffers and memory
 

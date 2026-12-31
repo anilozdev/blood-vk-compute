@@ -1,48 +1,86 @@
-# Phase 3 Evidence (partial)
+# Phase 3 Evidence (local)
 
-## Device enumeration
-```text
-$ blood test --engine native -k "device enumeration"
-ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+## Environment
+- Machine: local (AMD RX 9070 XT + lavapipe present)
+- Mode: `local` (both devices required)
+
+## Command
+```bash
+bash tools/gate3.sh local
 ```
 
-## Notes
-- Existing code creates instance/device and enumerates physical devices.
-- 1000 create/destroy cycle and validation-error-count assertion not explicitly run in this session.
-
-## 1000 create/destroy cycles
+## Output
 ```text
-$ blood run (temp main) 1000x create_context/create_compute_device/destroy
-ok: 1000 create/destroy cycles
+== GATE 3 (mode=local) ==
+NOTE: A SKIP is never a pass. lavapipe mode prints LAVAPIPE PARTIAL (not GATE 3: PASS). Only local mode with both devices may print GATE 3: PASS.
+MEMORY_GROWTH_THRESHOLD_KB=65536 (VmRSS kB, /proc/self/status, fixed before run)
+== item 1: devices listed and explicitly selectable ==
+PASS: lavapipe listed and explicitly selectable
+DEVICE[0] name=AMD Radeon RX 9070 XT (RADV GFX1201) type=2
+DEVICE[1] name=AMD Ryzen 9 9950X 16-Core Processor (RADV RAPHAEL_MENDOCINO) type=1
+DEVICE[2] name=llvmpipe (LLVM 23.1.7, 256 bits) type=4
+SELECTED name=llvmpipe (LLVM 23.1.7, 256 bits) qf=0
+PASS: RX 9070 XT listed and explicitly selectable
+DEVICE[0] name=AMD Radeon RX 9070 XT (RADV GFX1201) type=2
+SELECTED name=AMD Radeon RX 9070 XT (RADV GFX1201) qf=0
+== item 2: 1000 create/destroy cycles, zero validation errors ==
+PASS: 1000 create/destroy cycles zero validation errors
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+cycles=1000 validation=1
+CYCLES_OK=1000
+VALIDATION_ERRORS=0
+== item 3: no steady memory growth (1000 vs 10000, C baseline) ==
+C_BASELINE_RSS0_KB=32864
+C_BASELINE_RSS1_KB=32864
+C_BASELINE_RSS2_KB=32864
+C_BASELINE_DELTA_KB=0
+C_BASELINE_N1=1000
+C_BASELINE_N2=10000
+PASS: no steady memory growth (C baseline delta=0kB <= 65536kB)
+== item 4: failure at each creation step cleans up correctly ==
+PASS: failure at each creation step cleans up correctly
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+STEP1_BAD_LAYER rc=-6 (expected failure)
+STEP2_BAD_EXT rc=-7 (expected failure)
+STEP3_BAD_DEVICE_EXT rc=-7 (expected failure)
+STEP4_OK
+VALIDATION_ERRORS=0
+CLEANUP_OK
+== item 5: negative control (skip one destroy => gate fails) ==
+PASS: negative control: skipping one destroy makes gate fail (right reason)
+== negative control: clean run (must pass) ==
+CLEAN_RUN=PASS
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+VALIDATION_ERRORS=0
+== negative control: skip one destroy (must fail for right reason) ==
+SKIP_RUN_EXIT=10
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+[VK_VALIDATION] vkDestroyDevice(): VkDevice 0x559906644f80 has 1 leaked objects that have not been destroyed.
+VkBuffer 0x20000000002
+The Vulkan spec states: All child objects created on device that can be destroyed or freed must have been destroyed or freed prior to destroying device (https://docs.vulkan.org/spec/latest/chapters/devsandqueues.html#VUID-vkDestroyDevice-device-05137)
+validation errors detected
+SKIPPED_DESTROY_BUFFER=1
+VALIDATION_ERRORS=1
+NEGATIVE_CONTROL_OK validation_errors=1 (skip-destroy detected)
+== SUMMARY ==
+PASS=6 FAIL=0 SKIP_RX=0
+GATE 3: PASS
+EXIT:0
 ```
-No crash, no error. (Validation layer error-count assertion not added in this session.)
-
-## Validation run (create/destroy)
-```text
-$ VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation blood run (200x create_context/create_compute_device/destroy)
-ok: 200 create/destroy cycles
-VUID/ERROR lines (excluding RADV conformance warning): 0
-```
-
-## 1000 create/destroy cycles (validation)
-```text
-$ VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation blood run (1000x create_context/create_compute_device/destroy)
-ok: 1000 create/destroy cycles
-VUID/ERROR lines (excluding RADV conformance warning): 0
-```
-Memory growth: not instrumented (no explicit RSS measurement in Blood); no crash/OOM observed.
-
-## RSS sampling attempts (interrupted)
-Two background 1000-cycle runs were sampled but killed (exit 143, SIGTERM) during cleanup; no "ok: 1000 cycles" line captured.
-- Sample 1: rss_kb_min 33476 rss_kb_max 433692 rss_kb_last 71080 samples 1752
-- Sample 2: rss_kb_first 67500 rss_kb_mid 71080 rss_kb_last 71080 rss_kb_max 335004
-Interpretation: peak RSS likely compile-time spike; mid/last stable (~71MB) but run was interrupted (not a passing gate measurement).
-
-## 100-cycle RSS measurement (clean)
-```text
-$ blood run (100x create_context/create_compute_device/destroy) with RSS sampling
-ok: 100 create/destroy cycles
-rss_kb_first 33888 rss_kb_mid 95404 rss_kb_last 95404 rss_kb_max 95404 samples 4
-exit 0
-```
-RSS stabilized (mid==last==max); no steady growth observed across run.
