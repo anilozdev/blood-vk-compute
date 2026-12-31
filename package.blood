@@ -1,7 +1,7 @@
 Package {
     name: "blood_vk_compute"
     entry: "blood_vk_compute.main"
-    version: "1.0.0"
+    version: "0.1.0"
     ffi: Ffi {
         symbols: ["vk*", "bv_*", "dlopen", "dlsym", "dlclose", "@indirect"]
         common: Link { c_sources: ["src/vk_helpers.c", "src/vk_kernels.c"], include_dirs: ["src/vulkan_include"] }

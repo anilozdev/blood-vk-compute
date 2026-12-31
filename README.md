@@ -1,6 +1,6 @@
 # blood-vk-compute
 
-> **Pre-alpha:** Blood is pre-alpha. This library is experimental; APIs and behavior may change.
+> **Status:** `blood-vk-compute` `0.1.0` (Blood toolchain `0.0.26`). APIs remain subject to change until a stable release.
 
 General-purpose, headless Vulkan compute library for **Blood** (`v0.0.26`).
 
@@ -25,9 +25,15 @@ ai_ops.blood               # Compute/ML op kernels (general)
 kernels.blood              # Kernel dispatch helpers
 bench.blood                # Bench helpers
 examples/
+  vector_add.blood         # Minimal compute pipeline + buffer upload/readback
+  saxpy.blood              # SAXPY compute kernel dispatch
+  reduction.blood          # Reduction kernel dispatch
+  vision_pipeline.blood    # Image load/process pipeline example
+  llm_inference.blood      # LLM inference example
   llm_runner.blood         # GGUF/LLM runner example (built on core API)
   gguf_text_gen.blood      # GGUF text generation example
-  ...                      # Other examples
+  multi_gpu_bench.blood    # Multi-GPU benchmark example
+  vs_raw_vulkan_bench.blood # Blood vs raw Vulkan benchmark example
 src/
   vk_helpers.c             # C helpers
   vk_kernels.c             # C kernel helpers

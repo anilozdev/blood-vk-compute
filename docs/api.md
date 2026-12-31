@@ -1,8 +1,29 @@
-# blood-vk-compute Public API (v0.1, pre-alpha)
+# blood-vk-compute Public API (v0.1.0)
 
-This document is the public API contract for `blood_vk_compute` (Blood 0.0.26).
+This document is the public API contract for `blood_vk_compute` version `0.1.0` (Blood toolchain `0.0.26`).
 All examples and user code must use only the symbols listed here. `std.Unsafe` is
 never required in user code.
+
+## 0. Module scope and API counts
+
+Public API counts are taken from `pub fn` declarations in the source files at commit `75ebca218c08df747c0201f4e90903f0ce523c56`:
+
+| Module file | `pub fn` count | Stability in `0.1.0` |
+|---|---:|---|
+| `lib.blood` | 144 | Core stable API documented in sections 1-7 |
+| `runtime_ext.blood` | 41 | Experimental extension API |
+| `infra.blood` | 33 | Infrastructure / helper API |
+| `tensor.blood` | 29 | Tensor and graph API |
+| `ai_ops.blood` | 74 | AI/ML operation API |
+| `bench.blood` | 3 | Benchmark helper API |
+| `kernels.blood` | 48 | Generated SPIR-V accessor API |
+| `src/vk/loader.blood` | 3 | Loader API |
+| **Total** | **375** | 144 core + 231 non-core |
+
+Core `0.1.0` API sections below document the 144 functions in `lib.blood`. The
+remaining 231 functions are public but are not part of the minimal core contract;
+their signatures live in the corresponding source files and are subject to change
+in later releases.
 
 ## 1. Context
 

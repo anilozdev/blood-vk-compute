@@ -7,6 +7,12 @@
 - `clang`
 - Shader tools for shader changes: `glslangValidator`, `spirv-opt`, `spirv-val`
 
+## Bootstrap Vulkan headers
+
+```sh
+bash tools/ensure_vulkan_headers.sh
+```
+
 ## Check the package
 
 ```sh
@@ -47,5 +53,5 @@ bash tools/soak9.sh
 ## Build C helpers
 
 ```sh
-clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c
+clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
 ```
