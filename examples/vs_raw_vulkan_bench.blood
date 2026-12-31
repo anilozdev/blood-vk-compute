@@ -1,11 +1,8 @@
 namespace blood_vk_compute
 
 /// Standalone apples-to-apples benchmark comparing `blood-vk-compute` against raw C Vulkan.
-test "vs_raw_vulkan_bench" {
+pub fn vs_raw_vulkan_bench_main() -> () needs { VulkanFFI, std.sys.Stdio } {
     provide { std.sys.SystemStdio } {
-        let __vk_dispatch = provide { Dl } { vk_load_default() }
-        provide { std.Unsafe } {
-        provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
             let ok: i32 = try {
                 let ctx = create_context()?
                 defer destroy_context(move ctx)
@@ -201,5 +198,3 @@ test "vs_raw_vulkan_bench" {
             let _ = ok
         }
         }
-    }
-    }

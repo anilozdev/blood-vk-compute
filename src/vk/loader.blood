@@ -102,11 +102,37 @@ pub struct VkDispatch {
 }
 
 
-pub fn vk_load_default() -> VkDispatch needs { Dl } {
-    let path: Vec<u8> = Vec.new<u8>()
-    path.push(108u8); path.push(105u8); path.push(98u8); path.push(118u8); path.push(117u8); path.push(108u8); path.push(107u8); path.push(97u8); path.push(110u8); path.push(46u8); path.push(115u8); path.push(111u8); path.push(46u8); path.push(49u8); path.push(0u8)
+fn vk_try_load_path(path: Vec<u8>) -> VkDispatch needs { Dl } {
     let res = try { vk_load_dispatch(path.view_of())? } catch { VkError { .. } => vk_dispatch_null() }
     res
+}
+
+pub fn vk_load_default() -> VkDispatch needs { Dl } {
+    // Linux
+    let p1: Vec<u8> = Vec.new<u8>()
+    p1.push(108u8); p1.push(105u8); p1.push(98u8); p1.push(118u8); p1.push(117u8); p1.push(108u8); p1.push(107u8); p1.push(97u8); p1.push(110u8); p1.push(46u8); p1.push(115u8); p1.push(111u8); p1.push(46u8); p1.push(49u8); p1.push(0u8)
+    let d1 = vk_try_load_path(p1)
+    if d1.vkGetInstanceProcAddr != 0 { return d1 }
+
+    // macOS
+    let p2: Vec<u8> = Vec.new<u8>()
+    p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(118u8); p2.push(117u8); p2.push(108u8); p2.push(107u8); p2.push(97u8); p2.push(110u8); p2.push(46u8); p2.push(49u8); p2.push(46u8); p2.push(100u8); p2.push(121u8); p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(0u8)
+    let d2 = vk_try_load_path(p2)
+    if d2.vkGetInstanceProcAddr != 0 { return d2 }
+
+    // macOS (MoltenVK)
+    let p3: Vec<u8> = Vec.new<u8>()
+    p3.push(108u8); p3.push(105u8); p3.push(98u8); p3.push(77u8); p3.push(111u8); p3.push(108u8); p3.push(116u8); p3.push(101u8); p3.push(110u8); p3.push(86u8); p3.push(75u8); p3.push(46u8); p3.push(100u8); p3.push(121u8); p3.push(108u8); p3.push(105u8); p3.push(98u8); p3.push(0u8)
+    let d3 = vk_try_load_path(p3)
+    if d3.vkGetInstanceProcAddr != 0 { return d3 }
+
+    // Windows
+    let p4: Vec<u8> = Vec.new<u8>()
+    p4.push(118u8); p4.push(117u8); p4.push(108u8); p4.push(107u8); p4.push(97u8); p4.push(110u8); p4.push(45u8); p4.push(49u8); p4.push(46u8); p4.push(100u8); p4.push(108u8); p4.push(108u8); p4.push(0u8)
+    let d4 = vk_try_load_path(p4)
+    if d4.vkGetInstanceProcAddr != 0 { return d4 }
+
+    vk_dispatch_null()
 }
 pub fn vk_dispatch_null() -> VkDispatch {
     VkDispatch {
