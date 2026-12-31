@@ -43,7 +43,22 @@ test "blood loader missing symbol returns SymbolNotFound" {
                     let res2 = try { vk_load_dispatch(p2.view_of())? } catch { _e2 => {
                         let e2 = _e2
                         match e2.kind {
-                            VkErrorKind.SymbolNotFound => { () }
+                            VkErrorKind.SymbolNotFound => { return () }
+                            VkErrorKind.LoaderNotFound => {
+                                // macOS fallback: /usr/lib/libSystem.B.dylib
+                                let p3: Vec<u8> = Vec.new<u8>()
+                                for b3 in [47u8,117u8,115u8,114u8,47u8,108u8,105u8,98u8,47u8,108u8,105u8,98u8,83u8,121u8,115u8,116u8,101u8,109u8,46u8,66u8,46u8,100u8,121u8,108u8,105u8,98u8,0u8] { p3.push(b3) }
+                                let res3 = try { vk_load_dispatch(p3.view_of())? } catch { _e3 => {
+                                    let e3 = _e3
+                                    match e3.kind {
+                                        VkErrorKind.SymbolNotFound => { () }
+                                        _ => { fail e3 }
+                                    }
+                                    return ()
+                                } }
+                                let _ = res3
+                                fail vk_error(-1001)
+                            }
                             _ => { fail e2 }
                         }
                         return ()
