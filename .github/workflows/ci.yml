@@ -9,19 +9,26 @@ on:
 jobs:
   linux-lavapipe:
     runs-on: ubuntu-latest
+    container:
+      image: archlinux/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
     steps:
+      - name: Pin Arch snapshot and install dependencies
+        run: |
+          echo 'Server=https://archive.archlinux.org/repos/2026/12/17/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syy --noconfirm
+          pacman -S --noconfirm --needed \
+            base-devel clang lld git python curl ca-certificates nodejs \
+            shaderc spirv-tools glslang \
+            vulkan-icd-loader vulkan-swrast vulkan-tools vulkan-validation-layers mesa \
+            libx11 libxrandr unzip
+          echo "== pinned tool versions =="
+          pacman -Q shaderc spirv-tools glslang
+          glslc --version || true
+          spirv-opt --version || true
+          spirv-val --version | head -2 || true
+
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Install system dependencies (Clang, Vulkan loader, Validation Layers, Lavapipe, SPIR-V tools)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang lld curl ca-certificates python3 \
-            libvulkan1 mesa-vulkan-drivers vulkan-tools vulkan-validationlayers \
-            glslang-tools spirv-tools shaderc
-          glslangValidator --version | head -2 || true
-          spirv-opt --version || true
 
       - name: Install Blood v0.0.26
         run: |
@@ -29,6 +36,8 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
       - name: Show toolchain and Vulkan device info
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
         run: |
           blood --version
           vulkaninfo --summary
@@ -41,13 +50,12 @@ jobs:
 
       - name: Verify shaders compile cleanly and are up to date
         run: |
-          glslc --version || true
-          spirv-opt --version || true
-          spirv-val --version | head -2 || true
           python3 tools/compile_shaders.py
           git diff --exit-code kernels.blood src/vk_kernels.c shaders/
 
       - name: GATE 2
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
         run: bash tools/gate2.sh
 
       - name: Type-check package
@@ -57,4 +65,6 @@ jobs:
         run: blood test --engine vm -k vk_
 
       - name: Run native GPU integration tests on Lavapipe
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
         run: blood test --engine native
