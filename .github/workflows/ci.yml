@@ -59,6 +59,7 @@ jobs:
       - name: GATE 2
         env:
           VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+          BV_VK_VALIDATION_LOG: /tmp/vk_validation.log
         run: bash tools/gate2.sh
 
       - name: Type-check package
@@ -70,4 +71,13 @@ jobs:
       - name: Run native GPU integration tests on Lavapipe
         env:
           VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+          BV_VK_VALIDATION_LOG: /tmp/vk_validation.log
         run: blood test --engine native
+
+      - name: Upload validation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vk-validation-log
+          path: /tmp/vk_validation.log
+          if-no-files-found: ignore

@@ -525,10 +525,19 @@ static uint32_t bv_debug_messenger_callback(
     (void)user_data;
     if (severity & 0x00001000u) { /* VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT */
         __atomic_fetch_add(&g_bv_debug_errors, 1u, __ATOMIC_RELAXED);
+        const char *msg = (data != NULL && data->pMessage != NULL) ? data->pMessage : "(null)";
         fprintf(stderr, "[VK_VALIDATION] severity=0x%x type=0x%x msg=%s\n",
-            (unsigned)severity, (unsigned)message_types,
-            (data != NULL && data->pMessage != NULL) ? data->pMessage : "(null)");
+            (unsigned)severity, (unsigned)message_types, msg);
         fflush(stderr);
+        const char *log_path = getenv("BV_VK_VALIDATION_LOG");
+        if (log_path != NULL && log_path[0] != '\0') {
+            FILE *lf = fopen(log_path, "a");
+            if (lf != NULL) {
+                fprintf(lf, "[VK_VALIDATION] severity=0x%x type=0x%x msg=%s\n",
+                    (unsigned)severity, (unsigned)message_types, msg);
+                fclose(lf);
+            }
+        }
     }
     uint32_t idx = __atomic_fetch_add(&g_bv_debug_count, 1u, __ATOMIC_RELAXED);
     uint32_t slot = idx % BV_DEBUG_RING_CAP;
@@ -581,6 +590,16 @@ uint32_t bv_debug_msg_copy(uint32_t idx, uint8_t *dst, size_t dst_n) {
     uint32_t copy_n = m->len < (uint32_t)dst_n ? m->len : (uint32_t)dst_n;
     if (copy_n > 0) memcpy(dst, m->text, copy_n);
     return copy_n;
+}
+
+void bv_debug_print_all(void) {
+    uint32_t n = bv_debug_msg_count();
+    for (uint32_t i = 0; i < n; i++) {
+        const BvDebugMsg *m = &g_bv_debug_ring[i % BV_DEBUG_RING_CAP];
+        fprintf(stderr, "[VK_VALIDATION_RING] idx=%u sev=0x%x type=0x%x len=%u msg=%s\n",
+            (unsigned)i, (unsigned)m->severity, (unsigned)m->type, (unsigned)m->len, m->text);
+    }
+    fflush(stderr);
 }
 
 /*

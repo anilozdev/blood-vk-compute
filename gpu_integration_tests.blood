@@ -1263,7 +1263,11 @@ test "gpu v1 full kernel parity suite and p9-p15 gates" {
 
         // 8. Validation error gate
         if context_validation_enabled(ctx) {
-            assert validation_error_count() == 0
+            let errc = validation_error_count()
+            if errc != 0 {
+                VulkanFFI.bv_debug_print_all()
+            }
+            assert errc == 0
         }
     }
     }

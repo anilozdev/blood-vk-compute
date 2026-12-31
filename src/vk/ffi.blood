@@ -874,6 +874,7 @@ pub extern service VulkanHelpers {
     fn bv_debug_msg_severity(idx: u32) -> u32 = "bv_debug_msg_severity"
     fn bv_debug_msg_type(idx: u32) -> u32 = "bv_debug_msg_type"
     fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32 = "bv_debug_msg_copy"
+    fn bv_debug_print_all() -> () = "bv_debug_print_all"
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 = "bv_vk_create_debug_messenger"
     fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> () = "bv_vk_destroy_debug_messenger"
     fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32 = "bv_vk_set_object_name"
@@ -1054,6 +1055,7 @@ pub service VulkanFFI {
     fn bv_debug_msg_severity(idx: u32) -> u32
     fn bv_debug_msg_type(idx: u32) -> u32
     fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32
+    fn bv_debug_print_all() -> ()
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32
     fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> ()
     fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32
@@ -1634,6 +1636,9 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
     }
     fn bv_debug_msg_copy(idx: u32, mut dst: [u8]) -> u32 {
         VulkanHelpers.bv_debug_msg_copy(idx, mut dst)
+    }
+    fn bv_debug_print_all() -> () {
+        VulkanHelpers.bv_debug_print_all()
     }
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 {
         VulkanHelpers.bv_vk_create_debug_messenger(fp, instance, create_info_ptr, mut out_messenger)
