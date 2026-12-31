@@ -525,9 +525,10 @@ static uint32_t bv_debug_messenger_callback(
     (void)user_data;
     if (severity & 0x00001000u) { /* VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT */
         __atomic_fetch_add(&g_bv_debug_errors, 1u, __ATOMIC_RELAXED);
-        if (data != NULL && data->pMessage != NULL) {
-            fprintf(stderr, "[VK_VALIDATION] %s\n", data->pMessage);
-        }
+        fprintf(stderr, "[VK_VALIDATION] severity=0x%x type=0x%x msg=%s\n",
+            (unsigned)severity, (unsigned)message_types,
+            (data != NULL && data->pMessage != NULL) ? data->pMessage : "(null)");
+        fflush(stderr);
     }
     uint32_t idx = __atomic_fetch_add(&g_bv_debug_count, 1u, __ATOMIC_RELAXED);
     uint32_t slot = idx % BV_DEBUG_RING_CAP;
