@@ -49,7 +49,7 @@ The teardown `SIGABRT` finding (intentional skip-destroy leak) **remains out of 
 | NC5 | Remove `docs/unsafe-audit.md` | PASS (gate fails) | missing unsafe audit |
 
 ## Fresh-clone smoke test
-```text
+```
 ok: check
 ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
 ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
@@ -445,4 +445,5 @@ GATE 8: PASS
 The teardown SIGABRT finding remains documented and deferred; it is not reproducible in normal creation-failure paths.
 
 ## Final commit hash
-`COMMIT_HASH_TBD`
+Implementation commit tested: `abc714bdfae037c545f596ae291446e349e29920`
+Fresh-clone smoke was run on that commit; final evidence metadata is recorded in the commit that adds this file.
