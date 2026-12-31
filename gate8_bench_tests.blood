@@ -1,0 +1,63 @@
+namespace blood_vk_compute
+
+fn name_contains8b(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index8b(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains8b(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index8b(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index8b(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+fn run_bench(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let r1 = bench_matmul_f32(dev, 64, 5)?
+    let r2 = bench_bandwidth_h2d(dev, 1048576, 5)?
+    let j1 = benchmark_result_to_json("matmul_64", r1)
+    let j2 = benchmark_result_to_json("bandwidth_h2d_1MiB", r2)
+    VulkanFFI.bv_print_bench(std.bytes.of_str(needle).view_of(), j1, j2)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate8 blood bench lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8b("llvmpipe")?
+        assert idx >= 0
+        run_bench(idx.to_u32(), "bench_lavapipe")?
+    }
+    }
+}
+
+test "gate8 blood bench rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8b("9070")?
+        assert idx >= 0
+        run_bench(idx.to_u32(), "bench_rx9070xt")?
+    }
+    }
+}

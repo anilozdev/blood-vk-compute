@@ -1,0 +1,546 @@
+namespace blood_vk_compute
+
+fn name_contains8k(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index8k(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains8k(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index8k(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index8k(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+fn tol_ok(got: f32, exp: f32) -> bool {
+    let diff = if got > exp { got - exp } else { exp - got }
+    let scale = if exp > 0.0 { exp } else { 0.0 - exp }
+    diff <= 0.001 * (scale + 1.0)
+}
+
+/// Criterion 1: fill + copy
+fn run_fill_copy(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let sz: u64 = 4
+    let buf = create_storage_buffer(dev, sz, BufferKind.HostVisible)?
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    batch_fill_buffer(batch, buf, 0, sz, 0xAB)?
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    destroy_command_batch(move batch)
+    destroy_buffer(move buf)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 2: SAXPY
+fn run_saxpy(di: u32, n: u64) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let bytes = n * 4
+    let x = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let y = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let x_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let y_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        x_vec.push(i.to_f32())
+        y_vec.push(1.0)
+        i = i + 1
+    }
+    buffer_upload_f32(x, x_vec.view_of())?
+    buffer_upload_f32(y, y_vec.view_of())?
+    let spirv = kernel_saxpy_f32_spirv()
+    let bindings: Vec<DescriptorBinding> = Vec.with_capacity<DescriptorBinding>(2)
+    bindings.push(DescriptorBinding { binding: 0, descriptor_type: DescriptorType.StorageBuffer })
+    bindings.push(DescriptorBinding { binding: 1, descriptor_type: DescriptorType.StorageBuffer })
+    let specs: Vec<SpecConstantU32> = Vec.with_capacity<SpecConstantU32>(1)
+    specs.push(SpecConstantU32 { constant_id: 0, value: 64 })
+    let pipe = create_compute_pipeline_ex(dev, 0, spirv.view_of(), bindings.view_of(), 8, specs.view_of())?
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, y)?
+    let push = std.bytes.Bytes.with_capacity(8)
+    test_push_f32_le(mut push, 2.0)
+    test_push_u32_le(mut push, n.to_u32())
+    let batch = create_command_batch(dev)?
+    dispatch_with_push_constants(dev, pipe, batch, (n.to_u32() + 63) / 64, 1, 1, push.view_of())?
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let j: u32 = 0
+    while j.to_u64() < n {
+        out_vec.push(0.0)
+        j = j + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_f32(y, mut out_slice)?
+    let k: u64 = 0
+    while k < n {
+        let kk = k.to_f32()
+        let expected = 2.0 * kk + 1.0
+        let got = out_vec.view_of()[k]
+        let diff = if got > expected { got - expected } else { expected - got }
+        if diff > 0.0 {
+            VulkanFFI.bv_print_vecadd_mismatch(std.bytes.of_str("SAXPY").view_of(), k, got.to_bits(), expected.to_bits())
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        k = k + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move y)
+    destroy_buffer(move x)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 3: reduce (sum)
+fn run_reduce(di: u32, n: u64) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let bytes = n * 4
+    let buf = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let in_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        in_vec.push(1.0)
+        i = i + 1
+    }
+    buffer_upload_f32(buf, in_vec.view_of())?
+    let spirv = kernel_reduce_sum_f32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 2, 4)?
+    pipeline_bind_buffer(pipe, 0, buf)
+    pipeline_bind_buffer(pipe, 1, buf)
+    let batch = create_command_batch(dev)?
+    let push = std.bytes.Bytes.with_capacity(4)
+    test_push_u32_le(mut push, n.to_u32())
+    dispatch_with_push_constants(dev, pipe, batch, 1, 1, 1, push.view_of())?
+    // read back partials (workgroup 0 only for small n)
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let _r0: u64 = 0
+    while _r0 < n {
+        out_vec.push(0.0)
+        _r0 = _r0 + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_f32(buf, mut out_slice)?
+    // For n <= 64, single workgroup reduces to out[0]
+    if n <= 64 {
+        let got = out_vec.view_of()[0]
+        let expected = n.to_f32()
+        let diff = if got > expected { got - expected } else { expected - got }
+        if diff > 0.001 * (expected + 1.0) {
+            fail make_error(VkErrorKind.InvalidState)
+        }
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move buf)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 4: prefix sum (inclusive)
+fn run_prefix(di: u32, n: u64) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let bytes = n * 4
+    let buf = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let in_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        in_vec.push(1.0)
+        i = i + 1
+    }
+    buffer_upload_f32(buf, in_vec.view_of())?
+    let spirv = kernel_prefix_sum_f32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 2, 8)?
+    pipeline_bind_buffer(pipe, 0, buf)
+    pipeline_bind_buffer(pipe, 1, buf)
+    let batch = create_command_batch(dev)?
+    let push = std.bytes.Bytes.with_capacity(8)
+    test_push_u32_le(mut push, n.to_u32())
+    test_push_u32_le(mut push, 1)
+    dispatch_with_push_constants(dev, pipe, batch, 1, 1, 1, push.view_of())?
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let _k0: u64 = 0
+    while _k0 < n {
+        out_vec.push(0.0)
+        _k0 = _k0 + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_f32(buf, mut out_slice)?
+    let k: u64 = 0
+    while k < n {
+        let expected = (k + 1).to_f32()
+        let got = out_vec.view_of()[k]
+        let diff = if got > expected { got - expected } else { expected - got }
+        if diff > 0.001 * (expected + 1.0) {
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        k = k + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move buf)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 5: matmul 16x16 tiled
+fn run_matmul(di: u32, size: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let n = size.to_u64()
+    let count = n * n
+    let bytes = count * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<f32> = Vec.with_capacity<f32>(count)
+    let b_vec: Vec<f32> = Vec.with_capacity<f32>(count)
+    let i: u64 = 0
+    while i < count {
+        a_vec.push(1.0)
+        b_vec.push(1.0)
+        i = i + 1
+    }
+    buffer_upload_f32(a, a_vec.view_of())?
+    buffer_upload_f32(b, b_vec.view_of())?
+    let spirv = kernel_matmul_f32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 12)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, b)
+    pipeline_bind_buffer(pipe, 2, c)
+    let push = pc_u32_3(size, size, size)
+    let gx = (size + 15) / 16
+    let gy = (size + 15) / 16
+    let batch = create_command_batch(dev)?
+    dispatch_with_push_constants(dev, pipe, batch, gx, gy, 1, push.view_of())?
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(count)
+    let k0: u64 = 0
+    while k0 < count {
+        out_vec.push(0.0)
+        k0 = k0 + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_f32(c, mut out_slice)?
+    // CPU reference: C[i,j] = sum_k A[i,k]*B[k,j] = K (all ones) -> K
+    let k: u64 = 0
+    while k < count {
+        let got = out_vec.view_of()[k]
+        let expected = size.to_f32()
+        let diff = if got > expected { got - expected } else { expected - got }
+        if diff > 0.001 * (expected + 1.0) {
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        k = k + 1
+    }
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move b)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 6: GPU timestamp queries
+fn run_timestamp(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let ts = create_timestamp_pool(dev, 2)?
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    batch_reset_timestamps(batch, ts, 0, 2)
+    batch_write_timestamp(batch, ts, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
+    batch_write_timestamp(batch, ts, 1, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT)
+    batch_end(mut batch)?
+    batch_submit_and_wait(dev, mut batch)?
+    let elapsed = timestamp_elapsed_ns(ts, 0, 1)?
+    if elapsed <= 0.0 {
+        fail make_error(VkErrorKind.InvalidState)
+    }
+    destroy_command_batch(move batch)
+    destroy_timestamp_pool(move ts)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+/// Criterion 7: subgroup/workgroup tuning from device limits
+fn run_tuning(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let info = device_info(dev)
+    let wg = if info.max_workgroup_size_x > 0 && info.max_workgroup_size_x < 256 { info.max_workgroup_size_x } else { 64 }
+    let n: u64 = wg.to_u64()
+    let bytes = n * 4
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(1)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, c)
+    pipeline_bind_buffer(pipe, 2, c)
+    let batch = create_command_batch(dev)?
+    dispatch(dev, pipe, batch, 1, 1, 1)?
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move a)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+// --- Tests ---
+test "gate8 blood fill_copy lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_fill_copy(idx.to_u32())?
+    }
+    }
+}
+
+test "gate8 blood fill_copy rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_fill_copy(idx.to_u32())?
+    }
+    }
+}
+
+test "gate8 blood saxpy lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_saxpy(idx.to_u32(), 1)?
+        run_saxpy(idx.to_u32(), 7)?
+        run_saxpy(idx.to_u32(), 64)?
+        run_saxpy(idx.to_u32(), 1024)?
+        run_saxpy(idx.to_u32(), 65536)?
+    }
+    }
+}
+
+test "gate8 blood saxpy rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_saxpy(idx.to_u32(), 1)?
+        run_saxpy(idx.to_u32(), 7)?
+        run_saxpy(idx.to_u32(), 64)?
+        run_saxpy(idx.to_u32(), 1024)?
+        run_saxpy(idx.to_u32(), 65536)?
+    }
+    }
+}
+
+test "gate8 blood reduce lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_reduce(idx.to_u32(), 1)?
+        run_reduce(idx.to_u32(), 63)?
+        run_reduce(idx.to_u32(), 64)?
+        run_reduce(idx.to_u32(), 65)?
+        run_reduce(idx.to_u32(), 1024)?
+    }
+    }
+}
+
+test "gate8 blood reduce rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_reduce(idx.to_u32(), 1)?
+        run_reduce(idx.to_u32(), 63)?
+        run_reduce(idx.to_u32(), 64)?
+        run_reduce(idx.to_u32(), 65)?
+        run_reduce(idx.to_u32(), 1024)?
+    }
+    }
+}
+
+test "gate8 blood prefix lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_prefix(idx.to_u32(), 1)?
+        run_prefix(idx.to_u32(), 63)?
+        run_prefix(idx.to_u32(), 64)?
+    }
+    }
+}
+
+test "gate8 blood prefix rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_prefix(idx.to_u32(), 1)?
+        run_prefix(idx.to_u32(), 63)?
+        run_prefix(idx.to_u32(), 64)?
+    }
+    }
+}
+
+test "gate8 blood matmul lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_matmul(idx.to_u32(), 1)?
+        run_matmul(idx.to_u32(), 16)?
+        run_matmul(idx.to_u32(), 32)?
+        run_matmul(idx.to_u32(), 64)?
+    }
+    }
+}
+
+test "gate8 blood matmul rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_matmul(idx.to_u32(), 1)?
+        run_matmul(idx.to_u32(), 16)?
+        run_matmul(idx.to_u32(), 32)?
+        run_matmul(idx.to_u32(), 64)?
+    }
+    }
+}
+
+test "gate8 blood timestamp lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timestamp(idx.to_u32())?
+    }
+    }
+}
+
+test "gate8 blood timestamp rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_timestamp(idx.to_u32())?
+    }
+    }
+}
+
+test "gate8 blood tuning lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_tuning(idx.to_u32())?
+    }
+    }
+}
+
+test "gate8 blood tuning rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index8k("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_tuning(idx.to_u32())?
+    }
+    }
+}

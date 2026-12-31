@@ -711,6 +711,13 @@ void bv_print_skip(const uint8_t *label, size_t label_n, const uint8_t *reason, 
     fflush(stderr);
 }
 
+void bv_print_bench(const uint8_t *label, size_t label_n, const uint8_t *j1, size_t j1n, const uint8_t *j2, size_t j2n) {
+    char lb[128];
+    size_t ln = label_n < sizeof(lb)-1 ? label_n : sizeof(lb)-1;
+    if (label && ln) memcpy(lb, label, ln); else ln = 0; lb[ln] = 0;
+    fprintf(stderr, "GATE8_BENCH label=%s json1=%.*s json2=%.*s\n", lb, (int)j1n, j1 ? (const char*)j1 : "", (int)j2n, j2 ? (const char*)j2 : "");
+    fflush(stderr);
+}
 void bv_leak_bytes(uint64_t n) {
     /* Intentional leak for gate3 negative control only. */
     void *p = malloc((size_t)n);
