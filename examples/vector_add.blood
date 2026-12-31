@@ -1,0 +1,58 @@
+namespace blood_vk_compute
+
+pub fn example_vector_add_main() needs { VulkanFFI } fails { VkError } {
+    let ctx = create_context()?
+    let dev = create_compute_device(ctx)?
+    let n: u64 = 1000000
+    let bytes = n * 4
+
+    let a = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let b = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let c = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let b_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(i * 3 + 7)
+        b_vec.push(i * 5 + 11)
+        i = i + 1
+    }
+    buffer_upload_u32(a, a_vec.view_of())?
+    buffer_upload_u32(b, b_vec.view_of())?
+
+    let spirv = kernel_add_u32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    pipeline_bind_buffer(pipe, 0, a)
+    pipeline_bind_buffer(pipe, 1, b)
+    pipeline_bind_buffer(pipe, 2, c)
+
+    let batch = create_command_batch(dev)?
+    dispatch(dev, pipe, batch, 15625, 1, 1)?
+
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let j: u32 = 0
+    while j.to_u64() < n {
+        out_vec.push(0)
+        j = j + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_u32(c, mut out_slice)?
+
+    let k: u64 = 0
+    while k < n {
+        let kk = k.to_u32()
+        let expected: u32 = (kk * 3 + 7) + (kk * 5 + 11)
+        assert out_vec.view_of()[k] == expected
+        k = k + 1
+    }
+
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move c)
+    destroy_buffer(move b)
+    destroy_buffer(move a)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+    ()
+}

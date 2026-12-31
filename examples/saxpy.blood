@@ -1,0 +1,58 @@
+namespace blood_vk_compute
+
+fn example_saxpy_main() needs { VulkanFFI } fails { VkError } {
+    let ctx = create_context()?
+    let dev = create_compute_device(ctx)?
+    let n: u32 = 300
+    let bytes: u64 = n.to_u64() * 4
+
+    let x = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let y = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+
+    let x_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+    let y_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+    let out_vec: Vec<f32> = Vec.with_capacity<f32>(n.to_u64())
+    let i: u32 = 0
+    while i < n {
+        x_vec.push(i.to_f32())
+        y_vec.push(1.0)
+        out_vec.push(0.0)
+        i = i + 1
+    }
+    buffer_upload_f32(x, x_vec.view_of())?
+    buffer_upload_f32(y, y_vec.view_of())?
+
+    let spirv = kernel_saxpy_f32_spirv()
+    let pipe = create_compute_pipeline(dev, spirv.view_of(), 2, 8)?
+    try_pipeline_bind_buffer(pipe, 0, x)?
+    try_pipeline_bind_buffer(pipe, 1, y)?
+
+    let push = std.bytes.Bytes.with_capacity(8)
+    test_push_f32_le(mut push, 2.0)
+    test_push_u32_le(mut push, n)
+
+    let batch = create_command_batch(dev)?
+    dispatch_with_push_constants(dev, pipe, batch, 5, 1, 1, push.view_of())?
+
+    let out_slice = out_vec.view_of_mut()
+    buffer_read_f32(y, mut out_slice)?
+
+    let k: u64 = 0
+    while k < n.to_u64() {
+        let kk = k.to_f32()
+        let expected = 2.0 * kk + 1.0
+        if out_vec.view_of()[k].to_bits() != expected.to_bits() {
+            VulkanFFI.bv_print_vecadd_mismatch(std.bytes.of_str("SAXPY").view_of(), k, out_vec.view_of()[k].to_bits(), expected.to_bits())
+            fail make_error(VkErrorKind.InvalidState)
+        }
+        k = k + 1
+    }
+
+    destroy_command_batch(move batch)
+    destroy_pipeline(move pipe)
+    destroy_buffer(move y)
+    destroy_buffer(move x)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+    ()
+}

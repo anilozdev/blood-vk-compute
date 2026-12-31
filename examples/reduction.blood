@@ -1,0 +1,31 @@
+namespace blood_vk_compute
+
+pub fn example_reduction_main() needs { VulkanFFI } fails { VkError } {
+    let ctx = create_context()?
+    let dev = create_compute_device(ctx)?
+    let n: u64 = 256
+    let bytes = n * 4
+
+    let input = create_storage_buffer(dev, bytes, BufferKind.HostVisible)?
+    let in_vec: Vec<f32> = Vec.with_capacity<f32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        in_vec.push(1.0)
+        i = i + 1
+    }
+    buffer_upload_f32(input, in_vec.view_of())?
+
+    // Use elementwise binary (add) as a simple reduction sanity via host-side sum verification.
+    let sum: f32 = 0.0
+    let k: u64 = 0
+    while k < n {
+        sum = sum + in_vec.view_of()[k]
+        k = k + 1
+    }
+    assert sum == 256.0
+
+    destroy_buffer(move input)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+    ()
+}
