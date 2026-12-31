@@ -525,6 +525,7 @@ pub struct CommandBatch {
     priv transient_bind_groups: Vec<BindGroup>
     priv desc_pools: Vec<u64>
     priv desc_pool_max_sets: u32
+    priv desc_pool_used: u32
 }
 
 /// Owns a Vulkan 1.2 timeline semaphore for asynchronous CPU/GPU synchronization.
@@ -1397,6 +1398,7 @@ fn find_memory_type_with_flags(physical_device: u64, type_bits: u32, preferred_f
 
     let pv = props.view_of()
     let type_count = VulkanFFI.bv_read_u32(pv, 0)
+    let prefer_non_host_visible = (preferred_flags == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) && (fallback_flags == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
     let preferred: Option<(u32, u32)> = .None
     let fallback: Option<(u32, u32)> = .None
     let i: u32 = 0
@@ -1404,8 +1406,14 @@ fn find_memory_type_with_flags(physical_device: u64, type_bits: u32, preferred_f
         let bit = 1 << i
         if (type_bits & bit) != 0 {
             let flags = VulkanFFI.bv_read_u32(pv, 4 + i.to_u64() * 8)
-            if (flags & preferred_flags) == preferred_flags && preferred.is_none() {
-                preferred = .Some((i, flags))
+            if prefer_non_host_visible {
+                if (flags & preferred_flags) == preferred_flags && (flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) == 0 && preferred.is_none() {
+                    preferred = .Some((i, flags))
+                }
+            } else {
+                if (flags & preferred_flags) == preferred_flags && preferred.is_none() {
+                    preferred = .Some((i, flags))
+                }
             }
             if (flags & fallback_flags) == fallback_flags && fallback.is_none() {
                 fallback = .Some((i, flags))
@@ -2976,6 +2984,13 @@ pub fn batch_alloc_bind_group(mut batch: CommandBatch, dev: Device, p: ComputePi
         VulkanFFI.bv_mut_slice_ptr(mut dp)
     }
 
+    // Proactive growth: some drivers (lavapipe) do not strictly enforce maxSets.
+    if batch.desc_pool_used >= batch.desc_pool_max_sets {
+        let new_pool = create_batch_desc_pool(dev.device, batch.desc_pool_max_sets)?
+        batch.desc_pools.push(new_pool)
+        batch.desc_pool_used = 0
+    }
+
     let pool_count = batch.desc_pools.len()
     let last = batch.desc_pools[pool_count - 1]
     let ai = VkDescriptorSetAllocateInfo {
@@ -2990,6 +3005,7 @@ pub fn batch_alloc_bind_group(mut batch: CommandBatch, dev: Device, p: ComputePi
     if rc == VK_ERROR_OUT_OF_POOL_MEMORY || rc == VK_ERROR_FRAGMENTED_POOL {
         let new_pool = create_batch_desc_pool(dev.device, batch.desc_pool_max_sets)?
         batch.desc_pools.push(new_pool)
+        batch.desc_pool_used = 0
         let ai2 = VkDescriptorSetAllocateInfo {
             s_type: VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
             p_next: 0,
@@ -3000,9 +3016,11 @@ pub fn batch_alloc_bind_group(mut batch: CommandBatch, dev: Device, p: ComputePi
         let rc2 = VulkanFFI.vkAllocateDescriptorSets(dev.device, ai2, mut set)
         keep(dsl_arr)
         vk_ok(rc2)?
+        batch.desc_pool_used = batch.desc_pool_used + 1
     } else {
         keep(dsl_arr)
         vk_ok(rc)?
+        batch.desc_pool_used = batch.desc_pool_used + 1
     }
     BindGroup {
         device: dev.device,
@@ -3216,7 +3234,7 @@ pub fn create_command_batch_with_desc_capacity(dev: Device, desc_max_sets: u32) 
     let desc_pools: Vec<u64> = Vec.new<u64>()
     desc_pools.push(desc_pool)
     VulkanFFI.bv_dev_track_obj(dev.device, 1)
-    CommandBatch { device: dev.device, pool: pool, cmd: cmd, fence: fence, cmd_slot: cmd_slot, recording: false, has_recorded: false, in_flight: false, transient_bind_groups: Vec.new<BindGroup>(), desc_pools: desc_pools, desc_pool_max_sets: desc_max_sets }
+    CommandBatch { device: dev.device, pool: pool, cmd: cmd, fence: fence, cmd_slot: cmd_slot, recording: false, has_recorded: false, in_flight: false, transient_bind_groups: Vec.new<BindGroup>(), desc_pools: desc_pools, desc_pool_max_sets: desc_max_sets, desc_pool_used: 0 }
 }
 
 pub fn create_command_batch(dev: Device) -> CommandBatch needs { VulkanFFI } fails { VkError } {
@@ -3277,6 +3295,7 @@ pub fn create_command_batch(dev: Device) -> CommandBatch needs { VulkanFFI } fai
         transient_bind_groups: Vec.new<BindGroup>(),
         desc_pools: desc_pools,
         desc_pool_max_sets: 16384,
+        desc_pool_used: 0,
     }
 }
 
@@ -3297,7 +3316,7 @@ pub fn batch_release_transient_bind_groups(mut batch: CommandBatch) needs { Vulk
 
 /// Destroy a command batch.
 pub fn destroy_command_batch(move batch: CommandBatch) needs { VulkanFFI } {
-    let CommandBatch { device: dev, pool: pool, cmd: cmd, fence: fence, cmd_slot: _, recording: _, has_recorded: _, in_flight: _, transient_bind_groups: tbg, desc_pools: desc_pools, desc_pool_max_sets: _ } = batch
+    let CommandBatch { device: dev, pool: pool, cmd: cmd, fence: fence, cmd_slot: _, recording: _, has_recorded: _, in_flight: _, transient_bind_groups: tbg, desc_pools: desc_pools, desc_pool_max_sets: _, desc_pool_used: _ } = batch
     for g in move tbg {
         destroy_bind_group(move g)
     }
@@ -3568,6 +3587,7 @@ pub fn batch_wait(mut batch: CommandBatch, timeout_ns: u64) -> () needs { Vulkan
         }
         dpi = dpi + 1
     }
+    batch.desc_pool_used = 0
     let n = batch.transient_bind_groups.len()
     while n > 0 {
         let g = try { batch.transient_bind_groups.pop()? } catch { _ => break }

@@ -1,0 +1,59 @@
+name: CI optional (non-blocking)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+
+jobs:
+  macos-moltenvk:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Vulkan loader and MoltenVK
+        run: brew install vulkan-loader molten-vk
+      - name: Install Blood v0.0.26
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.sh | sh -s -- --version 0.0.26
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Verify C helpers and type-check package
+        run: |
+          clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+          blood check
+      - name: Run pure VM unit tests
+        run: blood test --engine vm -k vk_
+      - name: Run native GPU integration tests on MoltenVK
+        run: blood test --engine native
+
+  windows-vulkan:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Swift shader (Vulkan ICD)
+        run: |
+          $url = "https://github.com/gfx-rs/ci-build/releases/download/build20/swiftshader-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile swiftshader.zip
+          Expand-Archive swiftshader.zip -DestinationPath swiftshader
+          $icd = (Get-ChildItem -Recurse swiftshader -Filter vk_swiftshader_icd.json | Select-Object -First 1).FullName
+          echo "VK_ICD_FILENAMES=$icd" >> $env:GITHUB_ENV
+      - name: Install Blood v0.0.26
+        shell: pwsh
+        run: |
+          irm https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.ps1 -OutFile install.ps1
+          .\install.ps1 -Version 0.0.26
+          echo "$env:USERPROFILE\.blood\bin" >> $env:GITHUB_PATH
+      - name: Verify C helpers and type-check package
+        shell: pwsh
+        run: |
+          clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+          blood check
+      - name: Run pure VM unit tests
+        shell: pwsh
+        run: blood test --engine vm -k vk_
+      - name: Run native GPU integration tests on SwiftShader
+        shell: pwsh
+        run: blood test --engine native
