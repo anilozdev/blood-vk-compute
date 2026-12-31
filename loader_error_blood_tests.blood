@@ -26,14 +26,31 @@ test "blood loader missing path returns LoaderNotFound" {
 
 test "blood loader missing symbol returns SymbolNotFound" {
     provide { Dl } {
+        // Try common libc paths (exists but has no vkGetInstanceProcAddr)
         let p: Vec<u8> = Vec.new<u8>()
-        p.push(47u8); p.push(108u8); p.push(105u8); p.push(98u8); p.push(54u8); p.push(52u8)
-        p.push(47u8); p.push(108u8); p.push(105u8); p.push(98u8); p.push(99u8); p.push(46u8)
-        p.push(115u8); p.push(111u8); p.push(46u8); p.push(54u8); p.push(0u8)
+        // /lib/x86_64-linux-gnu/libc.so.6
+        for b in [47u8,108u8,105u8,98u8,47u8,120u8,56u8,54u8,95u8,54u8,52u8,45u8,108u8,105u8,110u8,117u8,120u8,45u8,103u8,110u8,117u8,47u8,108u8,105u8,98u8,99u8,46u8,115u8,111u8,46u8,54u8,0u8] { p.push(b) }
         let res = try { vk_load_dispatch(p.view_of())? } catch { _e => {
             let e = _e
             match e.kind {
-                VkErrorKind.SymbolNotFound => { () }
+                VkErrorKind.SymbolNotFound => { return () }
+                VkErrorKind.LoaderNotFound => {
+                    // fallback: /lib64/libc.so.6
+                    let p2: Vec<u8> = Vec.new<u8>()
+                    p2.push(47u8); p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(54u8); p2.push(52u8)
+                    p2.push(47u8); p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(99u8); p2.push(46u8)
+                    p2.push(115u8); p2.push(111u8); p2.push(46u8); p2.push(54u8); p2.push(0u8)
+                    let res2 = try { vk_load_dispatch(p2.view_of())? } catch { _e2 => {
+                        let e2 = _e2
+                        match e2.kind {
+                            VkErrorKind.SymbolNotFound => { () }
+                            _ => { fail e2 }
+                        }
+                        return ()
+                    } }
+                    let _ = res2
+                    fail vk_error(-1001)
+                }
                 _ => { fail e }
             }
             return ()

@@ -114,17 +114,28 @@ pub fn vk_load_default() -> VkDispatch needs { Dl } {
     let d1 = vk_try_load_path(p1)
     if d1.vkGetInstanceProcAddr != 0 { return d1 }
 
-    // macOS
+    // macOS (Homebrew)
     let p2: Vec<u8> = Vec.new<u8>()
     p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(118u8); p2.push(117u8); p2.push(108u8); p2.push(107u8); p2.push(97u8); p2.push(110u8); p2.push(46u8); p2.push(49u8); p2.push(46u8); p2.push(100u8); p2.push(121u8); p2.push(108u8); p2.push(105u8); p2.push(98u8); p2.push(0u8)
     let d2 = vk_try_load_path(p2)
     if d2.vkGetInstanceProcAddr != 0 { return d2 }
+
+    let p2b: Vec<u8> = Vec.new<u8>()
+    p2b.push(108u8); p2b.push(105u8); p2b.push(98u8); p2b.push(118u8); p2b.push(117u8); p2b.push(108u8); p2b.push(107u8); p2b.push(97u8); p2b.push(110u8); p2b.push(46u8); p2b.push(100u8); p2b.push(121u8); p2b.push(108u8); p2b.push(105u8); p2b.push(98u8); p2b.push(0u8)
+    let d2b = vk_try_load_path(p2b)
+    if d2b.vkGetInstanceProcAddr != 0 { return d2b }
 
     // macOS (MoltenVK)
     let p3: Vec<u8> = Vec.new<u8>()
     p3.push(108u8); p3.push(105u8); p3.push(98u8); p3.push(77u8); p3.push(111u8); p3.push(108u8); p3.push(116u8); p3.push(101u8); p3.push(110u8); p3.push(86u8); p3.push(75u8); p3.push(46u8); p3.push(100u8); p3.push(121u8); p3.push(108u8); p3.push(105u8); p3.push(98u8); p3.push(0u8)
     let d3 = vk_try_load_path(p3)
     if d3.vkGetInstanceProcAddr != 0 { return d3 }
+
+    // macOS Homebrew absolute paths
+    let p3b: Vec<u8> = Vec.new<u8>()
+    for b in [47u8,111u8,112u8,116u8,47u8,104u8,111u8,109u8,101u8,98u8,114u8,101u8,119u8,47u8,108u8,105u8,98u8,47u8,108u8,105u8,98u8,118u8,117u8,108u8,107u8,97u8,110u8,46u8,49u8,46u8,100u8,121u8,108u8,105u8,98u8,0u8] { p3b.push(b) }
+    let d3b = vk_try_load_path(p3b)
+    if d3b.vkGetInstanceProcAddr != 0 { return d3b }
 
     // Windows
     let p4: Vec<u8> = Vec.new<u8>()
