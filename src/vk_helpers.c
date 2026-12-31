@@ -592,6 +592,90 @@ uint32_t bv_debug_msg_copy(uint32_t idx, uint8_t *dst, size_t dst_n) {
     return copy_n;
 }
 
+/* Read VkPhysicalDeviceMaintenance3Properties::maxMemoryAllocationSize via vkGetPhysicalDeviceProperties2
+ * without depending on vulkan.h. Layout: VkPhysicalDeviceProperties2 (sType=1000059001, pNext at +8,
+ * properties at +16 of 824 bytes) -> VkPhysicalDeviceMaintenance3Properties (sType=1000168000,
+ * maxMemoryAllocationSize at +24).
+ */
+uint64_t bv_pd_max_mem_alloc_size(uint64_t fp, uint64_t pd) {
+    if (!fp) return 0;
+    uint8_t buf[840 + 32];
+    memset(buf, 0, sizeof(buf));
+    uint32_t st = 1000059001u;
+    memcpy(buf, &st, 4);
+    uint64_t m3_off = 840;
+    uint8_t *m3 = buf + m3_off;
+    memcpy(buf + 8, &m3, 8);
+    uint32_t m3_st = 1000168000u;
+    memcpy(m3, &m3_st, 4);
+    void (*get_props2)(uint64_t, uint64_t, uint8_t *) = (void (*)(uint64_t, uint64_t, uint8_t *))(uintptr_t)fp;
+    get_props2(pd, (uint64_t)(uintptr_t)buf, buf);
+    uint64_t max_alloc = 0;
+    memcpy(&max_alloc, m3 + 24, 8);
+    return max_alloc;
+}
+
+void bv_fill_pattern(uint8_t *dst, size_t n) {
+    for (uint64_t i = 0; i < n; i++) dst[i] = (uint8_t)((i * 131u + 7u) & 0xFFu);
+}
+
+uint32_t bv_bytes_equal(const uint8_t *a, size_t a_n, const uint8_t *b, size_t b_n) {
+    return (a_n == b_n && memcmp(a, b, a_n) == 0) ? 1u : 0u;
+}
+
+uint64_t bv_bytes_first_diff(const uint8_t *a, size_t a_n, const uint8_t *b, size_t b_n) {
+    size_t n = a_n < b_n ? a_n : b_n;
+    for (size_t i = 0; i < n; i++) if (a[i] != b[i]) return (uint64_t)i;
+    return (uint64_t)n;
+}
+
+uint64_t bv_xorshift64(uint64_t state) {
+    state ^= state << 13;
+    state ^= state >> 7;
+    state ^= state << 17;
+    return state;
+}
+
+void bv_print_roundtrip(const uint8_t *label, size_t label_n, uint64_t size, uint32_t ok, uint64_t first_diff) {
+    char lb[128];
+    size_t n = label_n < sizeof(lb) - 1 ? label_n : sizeof(lb) - 1;
+    if (label && n) memcpy(lb, label, n); else n = 0;
+    lb[n] = 0;
+    fprintf(stderr, "GATE4_ROUNDTRIP label=%s size=%llu ok=%u first_diff=%llu\\n",
+        lb, (unsigned long long)size, ok, (unsigned long long)first_diff);
+    fflush(stderr);
+}
+
+void bv_print_pool_result(const uint8_t *label, size_t label_n, uint64_t allocs, uint64_t frees, uint64_t overlaps) {
+    char lb[128];
+    size_t n = label_n < sizeof(lb) - 1 ? label_n : sizeof(lb) - 1;
+    if (label && n) memcpy(lb, label, n); else n = 0;
+    lb[n] = 0;
+    fprintf(stderr, "GATE4_POOL label=%s allocs=%llu frees=%llu overlaps=%llu\\n",
+        lb, (unsigned long long)allocs, (unsigned long long)frees, (unsigned long long)overlaps);
+    fflush(stderr);
+}
+
+void bv_print_oom(const uint8_t *label, size_t label_n, uint64_t request, uint64_t max_alloc) {
+    char lb[128];
+    size_t n = label_n < sizeof(lb) - 1 ? label_n : sizeof(lb) - 1;
+    if (label && n) memcpy(lb, label, n); else n = 0;
+    lb[n] = 0;
+    fprintf(stderr, "GATE4_OOM label=%s request=%llu max_alloc=%llu typed_error=OutOfDeviceMemory\n",
+        lb, (unsigned long long)request, (unsigned long long)max_alloc);
+    fflush(stderr);
+}
+
+void bv_print_kinds(const uint8_t *label, size_t label_n, uint64_t atom_size, uint64_t ssbo_align) {
+    char lb[128];
+    size_t n = label_n < sizeof(lb) - 1 ? label_n : sizeof(lb) - 1;
+    if (label && n) memcpy(lb, label, n); else n = 0;
+    lb[n] = 0;
+    fprintf(stderr, "GATE4_KINDS label=%s non_coherent_atom_size=%llu min_ssbo_align=%llu kinds=4 bounds=ok in_flight=ok\n",
+        lb, (unsigned long long)atom_size, (unsigned long long)ssbo_align);
+    fflush(stderr);
+}
+
 void bv_leak_bytes(uint64_t n) {
     /* Intentional leak for gate3 negative control only. */
     void *p = malloc((size_t)n);

@@ -880,6 +880,15 @@ pub extern service VulkanHelpers {
     fn bv_vmrss_kb() -> i64 = "bv_vmrss_kb"
     fn bv_print_rss(r0: i64, r1: i64, r2: i64) -> () = "bv_print_rss"
     fn bv_leak_bytes(n: u64) -> () = "bv_leak_bytes"
+    fn bv_fill_pattern(mut dst: [u8]) -> () = "bv_fill_pattern"
+    fn bv_bytes_equal(a: [u8], b: [u8]) -> u32 = "bv_bytes_equal"
+    fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64 = "bv_bytes_first_diff"
+    fn bv_xorshift64(state: u64) -> u64 = "bv_xorshift64"
+    fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> () = "bv_print_roundtrip"
+    fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> () = "bv_print_pool_result"
+    fn bv_pd_max_mem_alloc_size(fp: u64, pd: u64) -> u64 = "bv_pd_max_mem_alloc_size"
+    fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> () = "bv_print_oom"
+    fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> () = "bv_print_kinds"
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 = "bv_vk_create_debug_messenger"
     fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> () = "bv_vk_destroy_debug_messenger"
     fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32 = "bv_vk_set_object_name"
@@ -1065,6 +1074,15 @@ pub service VulkanFFI {
     fn bv_vmrss_kb() -> i64
     fn bv_print_rss(r0: i64, r1: i64, r2: i64) -> ()
     fn bv_leak_bytes(n: u64) -> ()
+    fn bv_fill_pattern(mut dst: [u8]) -> ()
+    fn bv_bytes_equal(a: [u8], b: [u8]) -> u32
+    fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64
+    fn bv_xorshift64(state: u64) -> u64
+    fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> ()
+    fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> ()
+    fn bv_pd_max_mem_alloc_size(pd: u64) -> u64
+    fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> ()
+    fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> ()
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32
     fn bv_vk_destroy_debug_messenger(fp: u64, instance: u64, messenger: u64) -> ()
     fn bv_vk_set_object_name(fp: u64, device: u64, name_info_ptr: u64) -> i32
@@ -1660,6 +1678,33 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
     }
     fn bv_leak_bytes(n: u64) -> () {
         VulkanHelpers.bv_leak_bytes(n)
+    }
+    fn bv_fill_pattern(mut dst: [u8]) -> () {
+        VulkanHelpers.bv_fill_pattern(mut dst)
+    }
+    fn bv_bytes_equal(a: [u8], b: [u8]) -> u32 {
+        VulkanHelpers.bv_bytes_equal(a, b)
+    }
+    fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64 {
+        VulkanHelpers.bv_bytes_first_diff(a, b)
+    }
+    fn bv_xorshift64(state: u64) -> u64 {
+        VulkanHelpers.bv_xorshift64(state)
+    }
+    fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> () {
+        VulkanHelpers.bv_print_roundtrip(label, size, ok, first_diff)
+    }
+    fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> () {
+        VulkanHelpers.bv_print_pool_result(label, allocs, frees, overlaps)
+    }
+    fn bv_pd_max_mem_alloc_size(pd: u64) -> u64 {
+        VulkanHelpers.bv_pd_max_mem_alloc_size(dispatch.vkGetPhysicalDeviceProperties2, pd)
+    }
+    fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> () {
+        VulkanHelpers.bv_print_oom(label, request, max_alloc)
+    }
+    fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> () {
+        VulkanHelpers.bv_print_kinds(label, atom_size, ssbo_align)
     }
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 {
         VulkanHelpers.bv_vk_create_debug_messenger(fp, instance, create_info_ptr, mut out_messenger)

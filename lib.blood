@@ -348,6 +348,7 @@ pub struct DeviceInfo {
     pub max_uniform_buffer_range: u32
     pub max_push_constants_size: u32
     pub max_memory_allocation_count: u32
+    pub max_memory_allocation_size: u64
     pub min_storage_buffer_offset_alignment: u64
     pub min_uniform_buffer_offset_alignment: u64
     pub non_coherent_atom_size: u64
@@ -960,6 +961,7 @@ fn query_device_info(pd: u64, index: u32) -> DeviceInfo needs { VulkanFFI } {
         max_uniform_buffer_range: VulkanFFI.bv_pd_max_uniform_buffer_range(pv),
         max_push_constants_size: VulkanFFI.bv_pd_max_push_constants_size(pv),
         max_memory_allocation_count: VulkanFFI.bv_pd_max_memory_allocation_count(pv),
+        max_memory_allocation_size: VulkanFFI.bv_pd_max_mem_alloc_size(pd),
         min_storage_buffer_offset_alignment: VulkanFFI.bv_pd_min_ssbo_align(pv),
         min_uniform_buffer_offset_alignment: VulkanFFI.bv_pd_min_ubo_align(pv),
         non_coherent_atom_size: VulkanFFI.bv_pd_non_coherent_atom_size(pv),
@@ -1474,6 +1476,9 @@ pub fn create_uniform_buffer(dev: Device, size: u64) -> Buffer needs { VulkanFFI
 pub fn create_buffer(dev: Device, size: u64, kind: BufferKind, usage: BufferUsage) -> Buffer needs { VulkanFFI } fails { VkError } {
     if size == 0 {
         fail make_error(VkErrorKind.InvalidArgument)
+    }
+    if dev.info.max_memory_allocation_size > 0 && size > dev.info.max_memory_allocation_size {
+        fail VkError { code: VK_ERROR_OUT_OF_DEVICE_MEMORY, kind: VkErrorKind.OutOfDeviceMemory }
     }
     let base_usage = match usage {
         BufferUsage.Storage => VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
@@ -2033,6 +2038,10 @@ pub fn create_memory_pool(dev: Device, block_size: u64, kind: BufferKind) -> Mem
 priv fn create_raw_storage_buffer(device: u64, physical_device: u64, non_coherent_atom_size: u64, bda_enabled: bool, size: u64, kind: BufferKind) -> Buffer needs { VulkanFFI } fails { VkError } {
     if size == 0 {
         fail make_error(VkErrorKind.InvalidArgument)
+    }
+    let max_alloc = VulkanFFI.bv_pd_max_mem_alloc_size(physical_device)
+    if max_alloc > 0 && size > max_alloc {
+        fail VkError { code: VK_ERROR_OUT_OF_DEVICE_MEMORY, kind: VkErrorKind.OutOfDeviceMemory }
     }
     let base_usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT
     let bda_flag = if bda_enabled { VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT } else { 0 }

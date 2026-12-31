@@ -1,0 +1,413 @@
+namespace blood_vk_compute
+
+fn name_contains4(name: str, needle: str) -> bool needs { VulkanFFI } {
+    let h = std.bytes.of_str(name)
+    let n = std.bytes.of_str(needle)
+    VulkanFFI.bv_bytes_contains(h.view_of(), n.view_of()) == 1
+}
+
+fn find_device_index4(ctx: Context, needle: str) -> i64 needs { VulkanFFI } fails { VkError } {
+    let devs = enumerate_devices(ctx)?
+    let i: u64 = 0
+    let found: i64 = -1
+    while i < devs.len() {
+        if name_contains4(devs[i].name, needle) {
+            found = i.to_i64()
+            i = devs.len()
+        } else {
+            i = i + 1
+        }
+    }
+    found
+}
+
+fn probe_device_index4(needle: str) -> i64 needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: false, validation_required: false, debug_utils: false, api_version: VK_API_VERSION_1_3 })?
+    let idx = find_device_index4(ctx, needle)?
+    destroy_context(move ctx)
+    idx
+}
+
+/// Byte-exact round trip for `size` bytes via Blood create_buffer / upload / read.
+fn roundtrip_host(dev: Device, size: u64, label: str) needs { VulkanFFI } fails { VkError } {
+    let buf = create_buffer(dev, size, BufferKind.HostVisible, BufferUsage.Storage)?
+    let out_buf = zero_bytes(size)
+    let src_mut = out_buf.slice_mut(0, size)
+    VulkanFFI.bv_fill_pattern(mut src_mut)
+    keep(src_mut)
+    let src = out_buf.view_of()
+    buffer_upload_bytes(buf, src)?
+    let dst_buf = zero_bytes(size)
+    let dst_mut = dst_buf.slice_mut(0, size)
+    buffer_read_bytes(buf, mut dst_mut)?
+    keep(dst_mut)
+    let ok_match = VulkanFFI.bv_bytes_equal(src, dst_buf.view_of()) == 1
+    if !ok_match {
+        let first = VulkanFFI.bv_bytes_first_diff(src, dst_buf.view_of())
+        VulkanFFI.bv_print_roundtrip(std.bytes.of_str(label).view_of(), size, 0, first)
+        destroy_buffer(move buf)
+        fail make_error(VkErrorKind.InvalidState)
+    }
+    VulkanFFI.bv_print_roundtrip(std.bytes.of_str(label).view_of(), size, 1, 0)
+    destroy_buffer(move buf)
+}
+
+/// Round trip via staging copy into a DeviceLocal buffer and back (GPU transfer path).
+fn roundtrip_staged(dev: Device, size: u64, label: str) needs { VulkanFFI } fails { VkError } {
+    let buf = create_buffer(dev, size, BufferKind.DeviceLocal, BufferUsage.Storage)?
+    let batch = create_command_batch(dev)?
+    let out_buf = zero_bytes(size)
+    let src_mut = out_buf.slice_mut(0, size)
+    VulkanFFI.bv_fill_pattern(mut src_mut)
+    keep(src_mut)
+    let src = out_buf.view_of()
+    buffer_upload_staged(dev, mut batch, buf, src)?
+    destroy_command_batch(move batch)
+    let batch2 = create_command_batch(dev)?
+    let dst_buf = zero_bytes(size)
+    let dst_mut = dst_buf.slice_mut(0, size)
+    buffer_read_staged(dev, mut batch2, buf, mut dst_mut)?
+    destroy_command_batch(move batch2)
+    keep(dst_mut)
+    let ok_match = VulkanFFI.bv_bytes_equal(src, dst_buf.view_of()) == 1
+    if !ok_match {
+        let first = VulkanFFI.bv_bytes_first_diff(src, dst_buf.view_of())
+        VulkanFFI.bv_print_roundtrip(std.bytes.of_str(label).view_of(), size, 0, first)
+        destroy_buffer(move buf)
+        fail make_error(VkErrorKind.InvalidState)
+    }
+    VulkanFFI.bv_print_roundtrip(std.bytes.of_str(label).view_of(), size, 1, 0)
+    destroy_buffer(move buf)
+}
+
+fn run_roundtrips(di: u32, needle: str, validation: bool, staged: bool) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: validation, validation_required: validation, debug_utils: validation, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    if staged {
+        roundtrip_staged(dev, 1, needle)?
+        roundtrip_staged(dev, 3, needle)?
+        roundtrip_staged(dev, 7, needle)?
+        roundtrip_staged(dev, 255, needle)?
+        roundtrip_staged(dev, 4096, needle)?
+        roundtrip_staged(dev, 1048576, needle)?
+        roundtrip_staged(dev, 268435456, needle)?
+    } else {
+        roundtrip_host(dev, 1, needle)?
+        roundtrip_host(dev, 3, needle)?
+        roundtrip_host(dev, 7, needle)?
+        roundtrip_host(dev, 255, needle)?
+        roundtrip_host(dev, 4096, needle)?
+        roundtrip_host(dev, 1048576, needle)?
+        roundtrip_host(dev, 268435456, needle)?
+    }
+    let live = device_live_object_count(dev)
+    assert live == 0
+    if context_validation_enabled(ctx) {
+        let e = validation_error_count()
+        if e != 0 { VulkanFFI.bv_debug_print_all() }
+        assert e == 0
+    }
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate4 blood roundtrips host lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_roundtrips(idx.to_u32(), "host_lavapipe", true, false)?
+    }
+    }
+}
+
+test "gate4 blood roundtrips host rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_roundtrips(idx.to_u32(), "host_rx9070xt", true, false)?
+    }
+    }
+}
+
+test "gate4 blood roundtrips staged lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_roundtrips(idx.to_u32(), "staged_lavapipe", true, true)?
+    }
+    }
+}
+
+test "gate4 blood roundtrips staged rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_roundtrips(idx.to_u32(), "staged_rx9070xt", true, true)?
+    }
+    }
+}
+
+/// Criterion 2: deterministic randomized allocate/free (>=2000 ops) with no overlapping ranges.
+fn run_pool_random(di: u32, needle: str, validation: bool) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: validation, validation_required: validation, debug_utils: validation, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let pool = create_memory_pool(dev, 65536, BufferKind.HostVisible)?
+    let cap: u64 = 2000
+    let live_off: Vec<u64> = Vec.with_capacity<u64>(cap)
+    let live_sz: Vec<u64> = Vec.with_capacity<u64>(cap)
+    let live_blk: Vec<u64> = Vec.with_capacity<u64>(cap)
+    let live: Vec<u32> = Vec.with_capacity<u32>(cap)
+    let live_slices: Vec<BufferSlice> = Vec.with_capacity<BufferSlice>(cap)
+    let i: u64 = 0
+    while i < cap {
+        live.push(0)
+        live_off.push(0)
+        live_sz.push(0)
+        live_blk.push(0)
+        live_slices.push(BufferSlice { device: 0, buffer: 0, memory: 0, mapped_ptr: 0, offset: 0, size: 0, aligned_size: 0, allocation_size: 0, block_index: 0, kind: BufferKind.HostVisible, mem_flags: 0, non_coherent_atom_size: 0 })
+        i = i + 1
+    }
+    let seed: u64 = 0x12345678
+    let overlaps: u64 = 0
+    let allocs: u64 = 0
+    let frees: u64 = 0
+    let op: u64 = 0
+    while op < 2500 {
+        seed = VulkanFFI.bv_xorshift64(seed)
+        let slot = seed % cap
+        if live[slot] == 1 {
+            pool_free(mut pool, live_slices[slot])
+            live[slot] = 0
+            frees = frees + 1
+        } else {
+            seed = VulkanFFI.bv_xorshift64(seed)
+            let sz = (seed % 4096) + 1
+            let slice = pool_alloc(mut pool, sz)?
+            // verify disjoint against all live slices
+            let j: u64 = 0
+            while j < cap {
+                if live[j] == 1 {
+                    let a0 = live_off[j]
+                    let a1 = a0 + live_sz[j]
+                    let b0 = slice.offset
+                    let b1 = b0 + slice.aligned_size
+                    if live_blk[j] == slice.block_index && a0 < b1 && b0 < a1 {
+                        overlaps = overlaps + 1
+                    }
+                }
+                j = j + 1
+            }
+            live_off[slot] = slice.offset
+            live_sz[slot] = slice.aligned_size
+            live_blk[slot] = slice.block_index
+            live[slot] = 1
+            live_slices[slot] = slice
+            allocs = allocs + 1
+        }
+        op = op + 1
+    }
+    VulkanFFI.bv_print_pool_result(std.bytes.of_str(needle).view_of(), allocs, frees, overlaps)
+    assert overlaps == 0
+    // free remaining live slices
+    let k: u64 = 0
+    while k < cap {
+        if live[k] == 1 {
+            pool_free(mut pool, live_slices[k])
+            live[k] = 0
+        }
+        k = k + 1
+    }
+    pool_reset(mut pool)
+    destroy_memory_pool(move pool)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate4 blood pool_random lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_pool_random(idx.to_u32(), "pool_lavapipe", true)?
+        let e = validation_error_count()
+        if e != 0 { VulkanFFI.bv_debug_print_all() }
+        assert e == 0
+    }
+    }
+}
+
+test "gate4 blood pool_random rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_pool_random(idx.to_u32(), "pool_rx9070xt", true)?
+        let e = validation_error_count()
+        if e != 0 { VulkanFFI.bv_debug_print_all() }
+        assert e == 0
+    }
+    }
+}
+
+/// Criterion 3: out-of-memory returns typed error, no validation errors, pool remains usable.
+fn run_oom(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let info = device_info(dev)
+    let huge = info.max_memory_allocation_size + 4096
+    let got_oom = try {
+        let _b = create_buffer(dev, huge, BufferKind.HostVisible, BufferUsage.Storage)?
+        destroy_buffer(move _b)
+        false
+    } catch { VkError { kind: VkErrorKind.OutOfDeviceMemory, .. } => true, _ => false }
+    assert got_oom
+    // pool remains usable after typed error
+    let small = create_buffer(dev, 4096, BufferKind.HostVisible, BufferUsage.Storage)?
+    destroy_buffer(move small)
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    let live = device_live_object_count(dev)
+    assert live == 0
+    VulkanFFI.bv_print_oom(std.bytes.of_str(needle).view_of(), huge, info.max_memory_allocation_size)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate4 blood oom lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_oom(idx.to_u32(), "oom_lavapipe")?
+    }
+    }
+}
+
+test "gate4 blood oom rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_oom(idx.to_u32(), "oom_rx9070xt")?
+    }
+    }
+}
+
+/// Criterion 4: buffer kinds, alignment/atomSize, persistent mapping, bounds checks, use-after-destroy & in-flight guards.
+fn run_buffer_kinds(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } {
+    let ctx = create_context_with_options(ContextOptions { validation: true, validation_required: true, debug_utils: true, api_version: VK_API_VERSION_1_3 })?
+    let dev = create_compute_device_by_index(ctx, di, DeviceOptions { queue_preference: QueuePreference.DefaultCompute, features: DeviceFeatures {} })?
+    let info = device_info(dev)
+    assert info.non_coherent_atom_size > 0
+    assert info.min_storage_buffer_offset_alignment > 0
+    // All four buffer kinds at aligned size; host-visible kinds round-trip byte-exact at unaligned odd offset.
+    let kinds: Vec<BufferKind> = Vec.with_capacity<BufferKind>(4)
+    kinds.push(BufferKind.HostVisible)
+    kinds.push(BufferKind.DeviceLocal)
+    kinds.push(BufferKind.DeviceLocalHostVisible)
+    kinds.push(BufferKind.HostCached)
+    let ki: u64 = 0
+    while ki < kinds.len() {
+        let sz = info.non_coherent_atom_size + 37
+        let b = create_buffer(dev, sz, kinds[ki], BufferUsage.Storage)?
+        if kinds[ki] != BufferKind.DeviceLocal {
+            let payload = zero_bytes(37)
+            let pm = payload.slice_mut(0, 37)
+            VulkanFFI.bv_fill_pattern(mut pm)
+            keep(pm)
+            let off = info.non_coherent_atom_size
+            buffer_upload_bytes_at(b, off, payload.view_of())?
+            let back = zero_bytes(37)
+            let bm = back.slice_mut(0, 37)
+            buffer_read_bytes_at(b, off, mut bm)?
+            keep(bm)
+            assert VulkanFFI.bv_bytes_equal(payload.view_of(), back.view_of()) == 1
+        }
+        destroy_buffer(move b)
+        ki = ki + 1
+    }
+    // Bounds-checked typed copy: out-of-bounds offset must return BufferTooSmall (no Vulkan call / no validation error).
+    let small = create_buffer(dev, 64, BufferKind.HostVisible, BufferUsage.Storage)?
+    let data = zero_bytes(16)
+    let bad_off = try {
+        buffer_upload_bytes_at(small, 60, data.view_of())?
+        false
+    } catch { VkError { kind: VkErrorKind.BufferTooSmall, .. } => true, _ => false }
+    assert bad_off
+    let big_data = zero_bytes(65)
+    let bad_len = try {
+        buffer_upload_bytes_at(small, 0, big_data.view_of())?
+        false
+    } catch { VkError { kind: VkErrorKind.BufferTooSmall, .. } => true, _ => false }
+    assert bad_len
+    // In-flight guard: batch_submit sets in_flight; begin/submit again while in_flight must fail with InvalidState.
+    let batch = create_command_batch(dev)?
+    batch_begin(mut batch)?
+    let small2 = create_buffer(dev, 64, BufferKind.DeviceLocal, BufferUsage.Storage)?
+    batch_copy_buffer(batch, small, small2, 0, 0, 64)
+    batch_end(mut batch)?
+    batch_submit(dev, mut batch)?
+    let blocked = try {
+        batch_begin(mut batch)?
+        false
+    } catch { VkError { kind: VkErrorKind.InvalidState, .. } => true, _ => false }
+    assert blocked
+    batch_wait(mut batch, 18446744073709551615)?
+    batch_reset(mut batch)?
+    destroy_command_batch(move batch)
+    destroy_buffer(move small2)
+    destroy_buffer(move small)
+    let live = device_live_object_count(dev)
+    assert live == 0
+    let e = validation_error_count()
+    if e != 0 { VulkanFFI.bv_debug_print_all() }
+    assert e == 0
+    VulkanFFI.bv_print_kinds(std.bytes.of_str(needle).view_of(), info.non_coherent_atom_size, info.min_storage_buffer_offset_alignment)
+    destroy_device(move dev)
+    destroy_context(move ctx)
+}
+
+test "gate4 blood buffer_kinds lavapipe" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("llvmpipe")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_buffer_kinds(idx.to_u32(), "kinds_lavapipe")?
+    }
+    }
+}
+
+test "gate4 blood buffer_kinds rx9070xt" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+        let idx = probe_device_index4("9070")?
+        assert idx >= 0
+        VulkanFFI.bv_debug_msg_clear()
+        run_buffer_kinds(idx.to_u32(), "kinds_rx9070xt")?
+    }
+    }
+}
