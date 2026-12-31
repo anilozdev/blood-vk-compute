@@ -31,7 +31,7 @@ pub fn query_memory_budget(dev: Device) -> MemoryBudgetInfo needs { VulkanFFI } 
             VulkanFFI.bv_mut_slice_ptr(mut p)
         }
         let s0 = p2_buf.slice_mut(0, p2_buf.len())
-        VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2.to_u32())
+        VulkanFFI.bv_write_u32(mut s0, 0, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2.to_u32())
         let s1 = p2_buf.slice_mut(0, p2_buf.len())
         VulkanFFI.bv_write_u64(mut s1, 8, b_ptr)
         let p2_ptr = {
