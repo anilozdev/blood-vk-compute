@@ -592,6 +592,46 @@ uint32_t bv_debug_msg_copy(uint32_t idx, uint8_t *dst, size_t dst_n) {
     return copy_n;
 }
 
+void bv_leak_bytes(uint64_t n) {
+    /* Intentional leak for gate3 negative control only. */
+    void *p = malloc((size_t)n);
+    if (p) memset(p, 0xA5, (size_t)n);
+    /* leak: no free */
+}
+
+void bv_print_rss(int64_t r0, int64_t r1, int64_t r2) {
+    char buf[256];
+    snprintf(buf, sizeof(buf), "BLOOD_RSS0_KB=%lld\nBLOOD_RSS1_KB=%lld\nBLOOD_RSS2_KB=%lld\nBLOOD_DELTA_KB=%lld\n",
+        (long long)r0,(long long)r1,(long long)r2,(long long)(r2-r1));
+    fprintf(stderr, "%s", buf);
+    fflush(stderr);
+    fprintf(stdout, "%s", buf);
+    fflush(stdout);
+    FILE *f = fopen("/tmp/gate3_blood_rss.txt", "w");
+    if (f) { fputs(buf, f); fclose(f); }
+}
+
+int64_t bv_vmrss_kb(void) {
+    FILE *f = fopen("/proc/self/status", "r");
+    if (!f) return -1;
+    char line[256];
+    long v = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, "VmRSS:", 6) == 0) { v = strtol(line + 6, NULL, 10); break; }
+    }
+    fclose(f);
+    return (int64_t)v;
+}
+
+uint32_t bv_bytes_contains(const uint8_t *hay, size_t hay_n, const uint8_t *needle, size_t needle_n) {
+    if (needle_n == 0) return 1;
+    if (needle_n > hay_n) return 0;
+    for (size_t i = 0; i + needle_n <= hay_n; i++) {
+        if (memcmp(hay + i, needle, needle_n) == 0) return 1;
+    }
+    return 0;
+}
+
 void bv_debug_print_all(void) {
     uint32_t n = bv_debug_msg_count();
     for (uint32_t i = 0; i < n; i++) {
