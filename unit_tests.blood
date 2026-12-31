@@ -259,6 +259,9 @@ test "vk_fp8_e4m3_roundtrip_and_fnv1a" {
 }
 
 test "vk_safetensors_and_gguf_fuzz_hardening" {
+    let __vk_dispatch = provide { Dl } { vk_load_default() }
+    provide { std.Unsafe } {
+    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
         // 1. Valid safetensors header with two non-overlapping tensors
         let json = "{\"w0\":{\"dtype\":\"F32\",\"data_offsets\":[0,16]},\"w1\":{\"dtype\":\"F32\",\"data_offsets\":[16,32]}}"
         let jb = std.bytes.of_str(json)
@@ -306,6 +309,8 @@ test "vk_safetensors_and_gguf_fuzz_hardening" {
             _ => false,
         }
         assert rej_gguf
+    }
+    }
 }
 test "gguf tokenizer byte fallback and vocab decode" {
     let tok = LlmTokenizer {
