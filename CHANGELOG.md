@@ -11,6 +11,7 @@
 ### Fixed
 
 - Stopped the GPU kernel parity test from calling `query_device_fault_info` on a healthy device. `vkGetDeviceFaultInfoEXT` is valid only after `VK_ERROR_DEVICE_LOST`.
+- Made lavapipe CI run the native tests that do not require an RX 9070 XT. Gate 2 now prints the full native-test log when that step fails.
 
 ### Changed
 

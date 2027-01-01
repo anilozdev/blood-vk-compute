@@ -45,8 +45,8 @@ echo "== test (vm) =="
   -k "vk_tensor_strides" \
   -k "vk_validate_spirv"
 
-echo "== test (native) =="
-"$BLOOD" test --engine native
+echo "== test (native, lavapipe) =="
+bash tools/test_native_lavapipe.sh
 
 echo "== build =="
 "$BLOOD" build

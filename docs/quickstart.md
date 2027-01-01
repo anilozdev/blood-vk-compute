@@ -41,7 +41,10 @@ Tests live under `tests/`.
   -k "vk_tensor_strides" \
   -k "vk_validate_spirv"
 
-# All native tests
+# Native tests that can run on lavapipe. RX 9070 XT tests and the soak need that GPU.
+bash tools/test_native_lavapipe.sh
+
+# All native tests, including RX 9070 XT tests and the one-hour soak
 ~/.blood/toolchains/v0.0.26/blood test --engine native
 
 # Gate 9 fault-injection tests on lavapipe

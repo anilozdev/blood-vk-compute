@@ -93,7 +93,7 @@ jobs:
         env:
           VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
           BV_VK_VALIDATION_LOG: /tmp/vk_validation.log
-        run: blood test --engine native
+        run: bash tools/test_native_lavapipe.sh
 
       - name: Upload validation log
         if: always()

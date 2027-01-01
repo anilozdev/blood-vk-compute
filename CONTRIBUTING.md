@@ -35,6 +35,8 @@ bash tools/ensure_vulkan_headers.sh
   -k "vk_validate_spirv"
 # `vk_safetensors_and_gguf_fuzz_hardening` needs native execution.
 clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+# Lavapipe CI native tests. RX 9070 XT coverage stays in the local gate runners.
+bash tools/test_native_lavapipe.sh
 ```
 
 ## Running gates

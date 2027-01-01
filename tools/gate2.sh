@@ -14,7 +14,7 @@ echo "== item 1: no root ffi.blood; build/check/test =="
 if [ -f ffi.blood ]; then bad "root ffi.blood still exists"; else ok "no root ffi.blood"; fi
 if grep -q '"ffi.blood"' package.blood; then bad "package.blood excludes ffi.blood"; else ok "no ffi.blood exclude in package.blood"; fi
 "$BLOOD" check && ok "blood check" || bad "blood check"
-"$BLOOD" test --engine native >/tmp/gate2_test.txt 2>&1 && tail -1 /tmp/gate2_test.txt && ok "blood test --engine native" || { tail -5 /tmp/gate2_test.txt; bad "blood test --engine native"; }
+bash tools/test_native_lavapipe.sh >/tmp/gate2_test.txt 2>&1 && tail -1 /tmp/gate2_test.txt && ok "blood test --engine native" || { cat /tmp/gate2_test.txt; bad "blood test --engine native"; }
 "$BLOOD" build >/tmp/gate2_build.txt 2>&1 && tail -1 /tmp/gate2_build.txt && ok "blood build" || { tail -10 /tmp/gate2_build.txt; bad "blood build"; }
 
 echo "== item 2+3: auto-discover + sentinel+stride for every struct =="
