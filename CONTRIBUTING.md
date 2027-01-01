@@ -1,22 +1,56 @@
 # Contributing to blood-vk-compute
 
-Thank you for contributing!
+## Prerequisites
 
-## Rules
-1. **Language Policy**: All code, comments, shaders, scripts, tests, and documentation must be written in **English**.
-2. **Header-Free C**: `src/vk_helpers.c` and `src/vk_kernels.c` must not `#include <vulkan/vulkan.h>` or OS-specific headers.
-3. **FFI Lifetimes**: Always call `keep(...)` after Vulkan FFI calls that consume raw addresses extracted via `bv_slice_ptr`, `bv_mut_slice_ptr`, or `bv_u32_slice_ptr`.
-4. **Effect Boundaries**: Never mix `extern service VulkanFFI` with regular services (such as `std.sys.SystemFs`) in the same `provide { ... }` block; nest them instead.
-5. **Backward Compatibility**: Do not break existing `pub fn` signatures without a major version bump.
+- Blood toolchain `0.0.26` at `~/.blood/toolchains/v0.0.26/blood`
+- `clang`, `glslangValidator`, `spirv-opt`, `spirv-val`
+- Vulkan loader + a driver (lavapipe for CI, or a real GPU)
 
-## Verification Checklist
-Before submitting a pull request, verify:
+## Setup
+
+```sh
+git clone https://github.com/anilozdev/blood-vk-compute.git
+cd blood-vk-compute
+bash tools/ensure_vulkan_headers.sh
+```
+
+## Required checks (must pass before PR)
+
+```sh
+~/.blood/toolchains/v0.0.26/blood check
+clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
+```
+
+## Running gates
+
+```sh
+bash tools/gate3.sh local
+bash tools/gate4.sh local
+bash tools/gate5.sh local
+bash tools/gate6.sh local
+bash tools/gate7.sh local
+bash tools/gate8.sh local
+bash tools/gate9.sh local
+```
+
+All must report `PASS` with `FAIL=0`.
+
+## Shader regeneration
 
 ```sh
 python3 tools/compile_shaders.py
-clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
-clang -Wall -Wextra -Werror -fsanitize=address,undefined src/vk_helpers.c tools/test_c_helpers.c -o /tmp/test_vk_helpers && /tmp/test_vk_helpers
-blood check
-blood test --engine vm -k vk_
-blood test --engine native
+git diff --exit-code -- shaders/manifest.sha256 kernels.blood src/vk_kernels.c
 ```
+
+## Submitting hardware compatibility reports
+
+Use the `hardware_report` issue template with your `gate7`/`gate8` output,
+GPU model, driver version, and Vulkan version. Untested GPUs: NVIDIA, Intel,
+Windows, macOS/MoltenVK.
+
+## Rules
+
+- Do not add `std.Unsafe` to `src/` or `examples/`.
+- Do not modify Gates 3–9 tests or thresholds.
+- Keep all files/comments in English.
+- Keep `blood check` and clang warning-free.
