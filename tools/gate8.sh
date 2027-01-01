@@ -152,7 +152,7 @@ rm -rf "$TMP"
 cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('batch_fill_buffer(batch, buf, 0, sz, 0xAB)?','batch_fill_buffer(batch, buf, 0, 1, 0xAB)?',1)
 open(p,'w').write(s)
@@ -171,7 +171,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('test_push_f32_le(mut push, 2.0)','test_push_f32_le(mut push, 3.0)',1)
 open(p,'w').write(s)
@@ -190,7 +190,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('        in_vec.push(1.0)','        in_vec.push(2.0)',1)
 open(p,'w').write(s)
@@ -209,7 +209,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('        let expected = (k + 1).to_f32()','        let expected = k.to_f32()',1)
 open(p,'w').write(s)
@@ -228,7 +228,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('        let expected = size.to_f32()','        let expected = (size * size).to_f32()',1)
 open(p,'w').write(s)
@@ -247,7 +247,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('    batch_submit_and_wait(dev, mut batch)?\n    let elapsed = timestamp_elapsed_ns(ts, 0, 1)?',
             '    let elapsed = timestamp_elapsed_ns(ts, 0, 1)?\n    batch_submit_and_wait(dev, mut batch)?',1)
@@ -267,7 +267,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate8_kernel_tests.blood'
+p=sys.argv[1]+'/tests/gate8_kernel_tests.blood'
 s=open(p).read()
 s=s.replace('    dispatch(dev, pipe, batch, 1, 1, 1)?',
             '    dispatch(dev, pipe, batch, 999999, 1, 1)?',1)

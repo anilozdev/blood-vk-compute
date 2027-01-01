@@ -184,7 +184,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate7_api_tests.blood'
+p=sys.argv[1]+'/tests/gate7_api_tests.blood'
 s=open(p).read()
 old='''    let r1 = try { buffer_upload_bytes(buf, data.view_of())?; false } catch { VkError { kind: VkErrorKind.BufferTooSmall, .. } => true, _ => false }
     assert r1'''

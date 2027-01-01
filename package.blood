@@ -7,8 +7,8 @@ Package {
         common: Link { c_sources: ["src/vk_helpers.c"], include_dirs: ["src/vulkan_include"] }
     }
     batches: [
-        Batch { name: "tests", marks: [.Test, .Leaf], include: ["*_tests.blood"] }
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["tests/*_tests.blood"] }
         Batch { name: "examples", marks: [.Leaf], include: ["examples/*"] }
-        Batch { name: "default", include: ["*.blood", "src/vk/*.blood"], exclude: ["*_tests.blood", "examples/*"] }
+        Batch { name: "default", include: ["*.blood", "src/vk/*.blood"], exclude: ["tests/*_tests.blood", "examples/*"] }
     ]
 }

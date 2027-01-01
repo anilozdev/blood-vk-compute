@@ -128,7 +128,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate6_sync_tests.blood'
+p=sys.argv[1]+'/tests/gate6_sync_tests.blood'
 s=open(p).read()
 old='''    batch_dispatch(batch, 4, 1, 1)
     batch_compute_barrier(batch)
@@ -153,7 +153,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate6_sync_tests.blood'
+p=sys.argv[1]+'/tests/gate6_sync_tests.blood'
 s=open(p).read()
 old='''    batch_submit_signal_timeline(dev, mut batch, sem, 1)?'''
 assert old in s
@@ -173,7 +173,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate6_sync_tests.blood'
+p=sys.argv[1]+'/tests/gate6_sync_tests.blood'
 s=open(p).read()
 old='''    destroy_command_batch(move batch)
     destroy_pipeline(move pipe)
@@ -215,7 +215,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate6_sync_tests.blood'
+p=sys.argv[1]+'/tests/gate6_sync_tests.blood'
 s=open(p).read()
 old='''    let to = try {
         batch_wait(mut batch, 1)?

@@ -97,7 +97,7 @@ rm -rf "$TMP"
 cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate9_fault_injection_tests.blood'
+p=sys.argv[1]+'/tests/gate9_fault_injection_tests.blood'
 s=open(p).read()
 s=s.replace('create_compute_pipeline(dev, bad_spv.view_of(), 1, 0)?','create_compute_pipeline(dev, kernel_add_u32_spirv().view_of(), 1, 0)?',1)
 open(p,'w').write(s)
@@ -116,7 +116,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PYEOF'
 import sys
-p=sys.argv[1]+'/gate9_fault_injection_tests.blood'
+p=sys.argv[1]+'/tests/gate9_fault_injection_tests.blood'
 s=open(p).read()
 old='''    let r_buf0 = try { let _b = create_storage_buffer(dev, 0, BufferKind.HostVisible)?; destroy_buffer(move _b); false } catch { VkError { kind: VkErrorKind.InvalidArgument, .. } => true, _ => false }
     assert r_buf0

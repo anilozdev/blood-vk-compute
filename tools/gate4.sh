@@ -112,7 +112,7 @@ rm -rf "$TMP"
 cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PY'
 import sys
-p=sys.argv[1]+'/gate4_buffer_tests.blood'
+p=sys.argv[1]+'/tests/gate4_buffer_tests.blood'
 s=open(p).read()
 s=s.replace('let ok_match = VulkanFFI.bv_bytes_equal(src, dst_buf.view_of()) == 1',
             'let ok_match = VulkanFFI.bv_bytes_equal(std.bytes.of_str("X").view_of(), dst_buf.view_of()) == 1',1)
@@ -132,7 +132,7 @@ fi
 rm -rf "$TMP"; cp -R "$ROOT" "$TMP"
 python3 - "$TMP" << 'PY'
 import sys
-p=sys.argv[1]+'/gate4_buffer_tests.blood'
+p=sys.argv[1]+'/tests/gate4_buffer_tests.blood'
 s=open(p).read()
 s=s.replace('if live_blk[j] == slice.block_index && a0 < b1 && b0 < a1 {',
             'if (live_blk[j] == slice.block_index || live_blk[j] == 0) && a0 < b1 && b0 < a1 {',1)
