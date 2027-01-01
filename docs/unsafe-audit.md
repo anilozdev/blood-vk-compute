@@ -9,10 +9,10 @@ grep -R "std.Unsafe" -n . --include=*.blood
 ## Result
 
 - Library source (`lib.blood`, `runtime_ext.blood`, `infra.blood`, `tensor.blood`,
-  `ai_ops.blood`, `bench.blood`, `kernels.blood`, `ffi.blood`, `loader.blood`):
+  `ai_ops.blood`, `bench.blood`, `kernels.blood`, `src/vk/ffi.blood`, `src/vk/loader.blood`):
   **0 uses**.
 - Examples (`examples/*.blood`): **0 uses**.
-- All `std.Unsafe` uses occur in `*_tests.blood` test harnesses, where they are
+- All `std.Unsafe` uses occur in `tests/*_tests.blood` harnesses, where they are
   required to provide the dynamically loaded `Dl`, `VulkanRaw`, `VulkanHelpers`, and
   `VulkanFFI` services.
 
@@ -20,19 +20,19 @@ Total test-harness `provide { std.Unsafe }` blocks: **84**.
 
 | File | Blocks | Purpose of the unsafe capability |
 |---|---:|---|
-| `unit_tests.blood` | 1 | VM-level unit tests that exercise FFI-shaped helpers. |
-| `gpu_integration_tests.blood` | 21 | GPU integration tests using the Vulkan FFI. |
-| `gate3_blood_tests.blood` | 5 | Instance/device creation and cleanup tests. |
-| `gate4_buffer_tests.blood` | 10 | Buffer allocation, mapping, upload, and readback tests. |
-| `gate5_vector_add_tests.blood` | 2 | Vector-add pipeline and dispatch tests. |
-| `gate5_sync2_tests.blood` | 2 | Synchronization2 feature tests. |
-| `gate5_pipeline_tests.blood` | 6 | Pipeline, descriptor, and command-batch tests. |
-| `gate6_sync_tests.blood` | 10 | Barriers, timeline semaphores, and retirement tests. |
-| `gate7_api_tests.blood` | 8 | Public API and misuse tests. |
-| `gate8_kernel_tests.blood` | 14 | Kernel correctness and timestamp tests. |
-| `gate8_bench_tests.blood` | 2 | Benchmark tests. |
-| `gate9_fault_injection_tests.blood` | 2 | Fault-injection creation tests. |
-| `gate9_soak_tests.blood` | 1 | One-hour soak test. |
+| `tests/unit_tests.blood` | 1 | VM-level unit tests that exercise FFI-shaped helpers. |
+| `tests/gpu_integration_tests.blood` | 21 | GPU integration tests using the Vulkan FFI. |
+| `tests/gate3_blood_tests.blood` | 5 | Instance/device creation and cleanup tests. |
+| `tests/gate4_buffer_tests.blood` | 10 | Buffer allocation, mapping, upload, and readback tests. |
+| `tests/gate5_vector_add_tests.blood` | 2 | Vector-add pipeline and dispatch tests. |
+| `tests/gate5_sync2_tests.blood` | 2 | Synchronization2 feature tests. |
+| `tests/gate5_pipeline_tests.blood` | 6 | Pipeline, descriptor, and command-batch tests. |
+| `tests/gate6_sync_tests.blood` | 10 | Barriers, timeline semaphores, and retirement tests. |
+| `tests/gate7_api_tests.blood` | 8 | Public API and misuse tests. |
+| `tests/gate8_kernel_tests.blood` | 14 | Kernel correctness and timestamp tests. |
+| `tests/gate8_bench_tests.blood` | 2 | Benchmark tests. |
+| `tests/gate9_fault_injection_tests.blood` | 2 | Fault-injection creation tests. |
+| `tests/gate9_soak_tests.blood` | 1 | One-hour soak test. |
 
 ## Invariants
 

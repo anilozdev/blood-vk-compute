@@ -6,7 +6,7 @@ never required in user code.
 
 ## 0. Module scope and API counts
 
-Public API counts are taken from `pub fn` declarations in the source files at commit `75ebca218c08df747c0201f4e90903f0ce523c56`:
+Public API counts are taken from current `pub fn` declarations in the `0.1.0` tree. The Phase 9 evidence commit was `75ebca218c08df747c0201f4e90903f0ce523c56`; later `main` commits did not change these module totals:
 
 | Module file | `pub fn` count | Stability in `0.1.0` |
 |---|---:|---|

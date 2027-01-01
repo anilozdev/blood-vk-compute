@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Ported selected C helpers toward Blood and kept remaining ABI shims in `src/vk_helpers.c`.
+- Dropped `src/vk_kernels.c` from the Blood library build; it remains for C baseline tools and CI.
+- Added Vulkan 1.1/1.2 fallbacks for timeline semaphores and synchronization2.
+- Moved test files into `tests/` and updated package batches.
+- Published the public README, contributing guide, issue templates, and expanded `docs/api.md`.
+
+### Documentation
+
+- Living docs now describe package version `0.1.0`, `src/vk/` FFI paths, 48 shaders, and the `tests/` layout.
+- CI and local scripts run the VM-capable unit-test suite instead of a single VM test.
+
 ## v0.1.0
 
 ### Added

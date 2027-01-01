@@ -1,20 +1,13 @@
-# GATE 2 Progress
+# GATE 2 Progress (historical)
 
-## Why PASS went 18 -> 15 (then restored)
-- Earlier gate2.sh counted 4 negative-control checks individually (4 PASS lines). A previous rewrite collapsed them into 1 PASS line ("negative controls (all failed then reverted)"), dropping total from 18 to 15 while still running them.
-- Restored: gate2.sh now runs `tools/run_negative_controls.sh` (temp copy) AND reports each of the 4 negative controls as its own PASS/FAIL.
+This file records an intermediate Gate 2 state from the dispatch-conversion work.
+It is not the current project status.
+
+## Historical note
+- Earlier `gate2.sh` counted 4 negative-control checks individually. A rewrite collapsed them into 1 PASS line, then restored per-control reporting.
+- At that time Gate 2 was treated as RED while Blood dispatch conversion was unfinished (`src/vk_loader.c`, direct `VulkanFFI.vk*` call sites, non-`@indirect` vk externs).
 
 ## Current state
-- gate2.sh is RED by design (new checks added for Blood dispatch conversion).
-- New failing checks:
-  - src/vk_loader.c still exists / package.blood references it
-  - direct VulkanFFI.vk* call sites remain
-  - extern vk* declarations still linked (non-@indirect)
-  - (binary checks currently pass but will be re-validated after conversion)
-
-## Next
-- Convert all direct extern vk* calls to Blood dispatch table and delete src/vk_loader.c.
-- Generate wrappers/mechanical transform where possible.
-- Convert in batches, run blood test after each batch, commit each one.
-- Keep VkResult error handling unchanged.
-- Add null-dispatch-entry negative control (must return SymbolNotFound, not crash).
+- Dispatch conversion is complete. `src/vk/loader.blood` loads Vulkan at runtime.
+- Living project status: Gates 2–9 have recorded PASS evidence under `docs/evidence/`.
+- See `docs/evidence/phase-2.md` through `docs/evidence/phase-9.md` for frozen command output.

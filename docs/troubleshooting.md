@@ -4,6 +4,7 @@
 
 - Run from the repository root.
 - Ensure the Blood toolchain is `0.0.26`.
+- Confirm tests are under `tests/` and the package batches in `package.blood` still include `tests/*_tests.blood`.
 - Do not edit generated files by hand; regenerate shaders with
   `python3 tools/compile_shaders.py`.
 

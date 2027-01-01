@@ -1,12 +1,12 @@
 # obselate/vkblood review note
 
 ## Status
-- `obselate/vkblood` source was **not found** in this workspace (`/home/anilo/projects` search) at audit time.
-- No code was copied.
+- The completed prior-art review lives in `docs/prior_art_vkblood.md`.
+- No code was copied from `obselate/vkblood`.
 
-## What is known / to verify (from TODO context)
-- Prior art: Vulkan loader in Blood (per TODO). License and compiler limits must be confirmed before reuse.
-- Known risk areas relevant to this project: Blood pre-alpha FFI syntax/ABI, `@indirect`/extern service behavior, struct layout/padding, and effect/service wiring.
+## What this note recorded
+- At an earlier audit, `obselate/vkblood` source was not present in the local workspace.
+- License and compiler limits had to be confirmed before any reuse.
 
-## Action
-- If/when `obselate/vkblood` is available, record: repo/commit, license, what it implemented (loader/dispatch/bindings), compiler version constraints, and any code reused (with attribution).
+## Current pointer
+Use `docs/prior_art_vkblood.md` for the reviewed repository URL, Blood version notes, and takeaways relevant to this compute-only library.

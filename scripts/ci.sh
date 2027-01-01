@@ -12,7 +12,7 @@ vulkaninfo --summary 2>/dev/null | head -5 || true
 glslc --version | head -1 || true
 spirv-val --version | head -1 || true
 
-echo "== vulkan headers ==
+echo "== vulkan headers =="
 bash tools/ensure_vulkan_headers.sh
 
 echo "== C helpers =="
@@ -27,7 +27,23 @@ echo "== check =="
 "$BLOOD" check
 
 echo "== test (vm) =="
-"$BLOOD" test --engine vm -k vk_
+# `vk_safetensors_and_gguf_fuzz_hardening` needs native host effects and is
+# covered by the native test step below.
+"$BLOOD" test --engine vm tests/unit_tests.blood \
+  -k "gguf tokenizer" \
+  -k "vk_align_up" \
+  -k "vk_checked_mul" \
+  -k "vk_device_scoring" \
+  -k "vk_error maps" \
+  -k "vk_f16_and_bf16" \
+  -k "vk_fp8" \
+  -k "vk_gguf_q8" \
+  -k "vk_graph_fusion" \
+  -k "vk_ok accepts" \
+  -k "vk_quantize" \
+  -k "vk_reflect_spirv" \
+  -k "vk_tensor_strides" \
+  -k "vk_validate_spirv"
 
 echo "== test (native) =="
 "$BLOOD" test --engine native

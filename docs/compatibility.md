@@ -3,8 +3,8 @@
 | Component | Supported / Tested |
 |---|---|
 | Blood | `0.0.26` (`#9278c48e`, store vintage `#33f2e756`) |
-| Package version | `1.0.0` |
-| Vulkan API | 1.3 baseline; uses 1.2 timeline semaphores and synchronization2 where available |
+| Package version | `0.1.0` |
+| Vulkan API | 1.3 baseline; 1.2/1.1 KHR fallbacks for timeline semaphores and synchronization2 where available |
 | OS | Linux x86-64 |
 | CI GPU | Mesa lavapipe (`llvmpipe (LLVM 23.1.7, 256 bits)`), Mesa `26.3.3-arch3.1`, Vulkan `1.4.363` |
 | Primary GPU | AMD Radeon RX 9070 XT (`RADV GFX1201`), Mesa `26.3.3-arch3.1`, Vulkan `1.4.363` |

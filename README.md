@@ -14,7 +14,7 @@
 `blood-vk-compute` wraps the Vulkan compute API behind a typed Blood API with no raw
 pointers in public signatures. It covers buffer/pipeline/command-batch workflows:
 staging uploads, SSBO storage, push constants, barriers, fences, timeline semaphores,
-timestamp pools, and 40 ready-to-dispatch SPIR-V compute kernels.
+timestamp pools, and 48 ready-to-dispatch SPIR-V compute kernels.
 
 ## What it is NOT
 
@@ -32,7 +32,7 @@ timestamp pools, and 40 ready-to-dispatch SPIR-V compute kernels.
   pipeline cache validation/merge.
 - **Sync & profiling:** Sync2 (with 1.3/1.2/1.1 KHR fallback), timeline semaphores,
   fences, `TimestampPool`.
-- **Kernels (40):** `fill`, `copy`, `saxpy`, `reduce`, `prefix_sum`, `matmul` (16x16 tiled),
+- **Kernels (48):** `fill`, `copy`, `saxpy`, `reduce`, `prefix_sum`, `matmul` (16x16 tiled),
   quantization packers (Q8_0, Q4_0, BitNet b1.58), GGUF/SafeTensors loaders, and more.
 - **Multi-GPU:** `MultiGpuContext` all-reduce.
 - **Safety:** zero `std.Unsafe` in `src/` and `examples/`; all public paths return typed
@@ -77,12 +77,16 @@ See [docs/compatibility.md](docs/compatibility.md) for driver/GPU/Vulkan version
 ## Documentation map
 
 - [docs/api.md](docs/api.md) — public API (144 core + 231 non-core functions)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module layout and loader design
+- [docs/KERNELS.md](docs/KERNELS.md) — 48 compute kernels
 - [docs/quickstart.md](docs/quickstart.md) — setup and first run
 - [docs/troubleshooting.md](docs/troubleshooting.md) — common issues
 - [docs/compatibility.md](docs/compatibility.md) — verified hardware/drivers
 - [docs/unsafe-audit.md](docs/unsafe-audit.md) — `std.Unsafe` audit (84 test blocks, 0 in src/examples)
+- [docs/SAFETY_AND_SECURITY.md](docs/SAFETY_AND_SECURITY.md) — input hardening and memory safety
 - [bench/RESULTS.md](bench/RESULTS.md) — benchmark results
 - [CHANGELOG.md](CHANGELOG.md) — release history
+- Tests live under `tests/` (unit, loader, GPU integration, and Gate 3–9).
 
 ## Known limitations & deferred items
 
