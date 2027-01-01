@@ -43,7 +43,7 @@ fn run_bench(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers }
 test "gate8 blood bench lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8b("llvmpipe")?
         assert idx >= 0
         run_bench(idx.to_u32(), "bench_lavapipe")?
@@ -54,7 +54,7 @@ test "gate8 blood bench lavapipe" {
 test "gate8 blood bench rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8b("9070")?
         assert idx >= 0
         run_bench(idx.to_u32(), "bench_rx9070xt")?

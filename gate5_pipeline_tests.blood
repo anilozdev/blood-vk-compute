@@ -84,7 +84,7 @@ fn run_descriptors(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails 
 test "gate5 blood descriptors lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -96,7 +96,7 @@ test "gate5 blood descriptors lavapipe" {
 test "gate5 blood descriptors rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -138,7 +138,7 @@ fn run_pipeline_cache(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fai
 test "gate5 blood pipeline_cache lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -150,7 +150,7 @@ test "gate5 blood pipeline_cache lavapipe" {
 test "gate5 blood pipeline_cache rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -205,7 +205,7 @@ fn run_command_timeout(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fa
 test "gate5 blood command_timeout lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -217,7 +217,7 @@ test "gate5 blood command_timeout lavapipe" {
 test "gate5 blood command_timeout rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index5("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

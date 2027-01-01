@@ -21,7 +21,7 @@ namespace blood_vk_compute
 test "gate3 blood negative mem_leak lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index("llvmpipe")?
         assert idx >= 0
         let di = idx.to_u32()

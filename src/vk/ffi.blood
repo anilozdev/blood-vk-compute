@@ -1121,7 +1121,7 @@ pub service VulkanFFI {
 }
 
 /// Provider holds the loaded dispatch table and calls through @indirect.
-pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, VulkanHelpers } {
+pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, VulkanHelpers, LibC } {
     fn vkGetInstanceProcAddr(instance: u64, p_name: [u8]) -> u64 {
         if dispatch.vkGetInstanceProcAddr == 0 { return 0 }
         VulkanRaw.vkGetInstanceProcAddr(dispatch.vkGetInstanceProcAddr, instance, p_name)
@@ -1716,16 +1716,82 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         VulkanHelpers.bv_vmrss_kb()
     }
     fn bv_print_rss(r0: i64, r1: i64, r2: i64) -> () {
-        VulkanHelpers.bv_print_rss(r0, r1, r2)
+        let delta = r2 - r1
+        let msg = "BLOOD_RSS0_KB=${r0}\nBLOOD_RSS1_KB=${r1}\nBLOOD_RSS2_KB=${r2}\nBLOOD_DELTA_KB=${delta}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_leak_bytes(n: u64) -> () {
         VulkanHelpers.bv_leak_bytes(n)
     }
     fn bv_print_bench(label: [u8], j1: [u8], j2: [u8]) -> () {
-        VulkanHelpers.bv_print_bench(label, j1, j2)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let b1 = std.bytes.Bytes.with_capacity(j1.len())
+        let a: u64 = 0
+        while a < j1.len() {
+            b1.push_byte(j1[a])
+            a = a + 1
+        }
+        let j1str = b1.into_str_lossy()
+        let b2 = std.bytes.Bytes.with_capacity(j2.len())
+        let c: u64 = 0
+        while c < j2.len() {
+            b2.push_byte(j2[c])
+            c = c + 1
+        }
+        let j2str = b2.into_str_lossy()
+        let msg = "GATE8_BENCH label=${lstr} json1=${j1str} json2=${j2str}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_print_skip(label: [u8], reason: [u8]) -> () {
-        VulkanHelpers.bv_print_skip(label, reason)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let rb = std.bytes.Bytes.with_capacity(128)
+        let k: u64 = 0
+        while k < reason.len() && k < 127 && reason[k] != 0 {
+            rb.push_byte(reason[k])
+            k = k + 1
+        }
+        let rstr = rb.into_str_lossy()
+        let msg = "GATE6_SKIP label=${lstr} reason=${rstr}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_fill_pattern(mut dst: [u8]) -> () {
         let i: u64 = 0
@@ -1760,10 +1826,44 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         s
     }
     fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> () {
-        VulkanHelpers.bv_print_roundtrip(label, size, ok, first_diff)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE4_ROUNDTRIP label=${lstr} size=${size} ok=${ok} first_diff=${first_diff}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_print_pool_result(label: [u8], allocs: u64, frees: u64, overlaps: u64) -> () {
-        VulkanHelpers.bv_print_pool_result(label, allocs, frees, overlaps)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE4_POOL label=${lstr} allocs=${allocs} frees=${frees} overlaps=${overlaps}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_write_u32_le(mut dst: [u8], off: u64, v: u32) -> () {
         VulkanHelpers.bv_write_u32_le(mut dst, off, v)
@@ -1772,19 +1872,87 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         VulkanHelpers.bv_read_u32_le(src, off)
     }
     fn bv_print_vecadd_ok(label: [u8], n: u64) -> () {
-        VulkanHelpers.bv_print_vecadd_ok(label, n)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE5_VECADD label=${lstr} elements=${n} result=OK"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_print_vecadd_mismatch(label: [u8], idx: u64, got: u32, exp: u32) -> () {
-        VulkanHelpers.bv_print_vecadd_mismatch(label, idx, got, exp)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE5_VECADD label=${lstr} mismatch at index=${idx} got=${got} expected=${exp}"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_pd_max_mem_alloc_size(pd: u64) -> u64 {
         VulkanHelpers.bv_pd_max_mem_alloc_size(dispatch.vkGetPhysicalDeviceProperties2, pd)
     }
     fn bv_print_oom(label: [u8], request: u64, max_alloc: u64) -> () {
-        VulkanHelpers.bv_print_oom(label, request, max_alloc)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE4_OOM label=${lstr} request=${request} max_alloc=${max_alloc} typed_error=OutOfDeviceMemory"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_print_kinds(label: [u8], atom_size: u64, ssbo_align: u64) -> () {
-        VulkanHelpers.bv_print_kinds(label, atom_size, ssbo_align)
+        let lb = std.bytes.Bytes.with_capacity(128)
+        let i: u64 = 0
+        while i < label.len() && i < 127 && label[i] != 0 {
+            lb.push_byte(label[i])
+            i = i + 1
+        }
+        let lstr = lb.into_str_lossy()
+        let msg = "GATE4_KINDS label=${lstr} non_coherent_atom_size=${atom_size} min_ssbo_align=${ssbo_align} kinds=4 bounds=ok in_flight=ok"
+        let mb = std.bytes.of_str(msg)
+        let out = std.bytes.Bytes.with_capacity(mb.len() + 1)
+        let j: u64 = 0
+        while j < mb.len() {
+            out.push_byte(mb.view_of()[j])
+            j = j + 1
+        }
+        out.push_byte(0)
+        let _ = LibC.puts(out.view_of())
+        let _ = LibC.fflush(0)
     }
     fn bv_vk_create_debug_messenger(fp: u64, instance: u64, create_info_ptr: u64, mut out_messenger: u64) -> i32 {
         VulkanHelpers.bv_vk_create_debug_messenger(fp, instance, create_info_ptr, mut out_messenger)

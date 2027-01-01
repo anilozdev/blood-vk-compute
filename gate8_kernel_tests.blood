@@ -354,7 +354,7 @@ fn run_tuning(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkE
 test "gate8 blood fill_copy lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -366,7 +366,7 @@ test "gate8 blood fill_copy lavapipe" {
 test "gate8 blood fill_copy rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -378,7 +378,7 @@ test "gate8 blood fill_copy rx9070xt" {
 test "gate8 blood saxpy lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -394,7 +394,7 @@ test "gate8 blood saxpy lavapipe" {
 test "gate8 blood saxpy rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -410,7 +410,7 @@ test "gate8 blood saxpy rx9070xt" {
 test "gate8 blood reduce lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -426,7 +426,7 @@ test "gate8 blood reduce lavapipe" {
 test "gate8 blood reduce rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -442,7 +442,7 @@ test "gate8 blood reduce rx9070xt" {
 test "gate8 blood prefix lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -456,7 +456,7 @@ test "gate8 blood prefix lavapipe" {
 test "gate8 blood prefix rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -470,7 +470,7 @@ test "gate8 blood prefix rx9070xt" {
 test "gate8 blood matmul lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -485,7 +485,7 @@ test "gate8 blood matmul lavapipe" {
 test "gate8 blood matmul rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -500,7 +500,7 @@ test "gate8 blood matmul rx9070xt" {
 test "gate8 blood timestamp lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -512,7 +512,7 @@ test "gate8 blood timestamp lavapipe" {
 test "gate8 blood timestamp rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -524,7 +524,7 @@ test "gate8 blood timestamp rx9070xt" {
 test "gate8 blood tuning lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -536,7 +536,7 @@ test "gate8 blood tuning lavapipe" {
 test "gate8 blood tuning rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index8k("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

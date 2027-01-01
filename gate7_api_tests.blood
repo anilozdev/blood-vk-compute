@@ -44,7 +44,7 @@ fn run_example_reduction() needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails {
 test "gate7 example vector_add lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         run_example_vector_add()?
     }
     }
@@ -53,7 +53,7 @@ test "gate7 example vector_add lavapipe" {
 test "gate7 example saxpy lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         run_example_saxpy()?
     }
     }
@@ -62,7 +62,7 @@ test "gate7 example saxpy lavapipe" {
 test "gate7 example reduction lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         run_example_reduction()?
     }
     }
@@ -71,7 +71,7 @@ test "gate7 example reduction lavapipe" {
 test "gate7 example vector_add rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index9("9070")?
         assert idx >= 0
         // examples use create_compute_device (default device); run on default device is lavapipe-only.
@@ -84,7 +84,7 @@ test "gate7 example vector_add rx9070xt" {
 test "gate7 example saxpy rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         run_example_saxpy()?
     }
     }
@@ -93,7 +93,7 @@ test "gate7 example saxpy rx9070xt" {
 test "gate7 example reduction rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         run_example_reduction()?
     }
     }
@@ -148,7 +148,7 @@ fn run_misuse() needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails { VkError } 
 test "gate7 blood misuse lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index9("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -160,7 +160,7 @@ test "gate7 blood misuse lavapipe" {
 test "gate7 blood misuse rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index9("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

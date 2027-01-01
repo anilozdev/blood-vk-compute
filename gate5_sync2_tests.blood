@@ -48,7 +48,7 @@ fn run_all_features(di: u32) needs { VulkanFFI, VulkanRaw, VulkanHelpers } fails
 test "gate5 blood sync2 lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index7("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -70,7 +70,7 @@ test "gate5 blood sync2 lavapipe" {
 test "gate5 blood sync2 rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index7("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

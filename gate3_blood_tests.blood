@@ -43,7 +43,7 @@ fn run_cycles_ctx_device(di: u32, cycles: u32, validation: bool) needs { VulkanF
 test "gate3 blood create_destroy_1000 lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index("llvmpipe")?
         assert idx >= 0
         let di = idx.to_u32()
@@ -59,7 +59,7 @@ test "gate3 blood create_destroy_1000 lavapipe" {
 test "gate3 blood create_destroy_1000 rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index("9070")?
         assert idx >= 0
         let di = idx.to_u32()
@@ -75,7 +75,7 @@ test "gate3 blood create_destroy_1000 rx9070xt" {
 test "gate3 blood mem_growth_1000_10000 lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index("llvmpipe")?
         assert idx >= 0
         let di = idx.to_u32()
@@ -94,7 +94,7 @@ test "gate3 blood mem_growth_1000_10000 lavapipe" {
 test "gate3 blood mem_growth_1000_10000 rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index("9070")?
         assert idx >= 0
         let di = idx.to_u32()
@@ -113,7 +113,7 @@ test "gate3 blood mem_growth_1000_10000 rx9070xt" {
 test "gate3 blood cleanup_creation_failure" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         VulkanFFI.bv_debug_msg_clear()
         // Instance creation failure cleanup: bad layer name must fail, then a clean create/destroy must succeed with zero validation errors.
         let bad_layer = try {

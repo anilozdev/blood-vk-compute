@@ -91,7 +91,7 @@ fn run_vector_add(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelp
 test "gate5 blood vector_add lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index6("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -103,7 +103,7 @@ test "gate5 blood vector_add lavapipe" {
 test "gate5 blood vector_add rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index6("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

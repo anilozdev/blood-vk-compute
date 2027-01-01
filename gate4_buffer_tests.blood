@@ -114,7 +114,7 @@ fn run_roundtrips(di: u32, needle: str, validation: bool, staged: bool) needs { 
 test "gate4 blood roundtrips host lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -126,7 +126,7 @@ test "gate4 blood roundtrips host lavapipe" {
 test "gate4 blood roundtrips host rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -138,7 +138,7 @@ test "gate4 blood roundtrips host rx9070xt" {
 test "gate4 blood roundtrips staged lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -150,7 +150,7 @@ test "gate4 blood roundtrips staged lavapipe" {
 test "gate4 blood roundtrips staged rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -238,7 +238,7 @@ fn run_pool_random(di: u32, needle: str, validation: bool) needs { VulkanFFI, Vu
 test "gate4 blood pool_random lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -253,7 +253,7 @@ test "gate4 blood pool_random lavapipe" {
 test "gate4 blood pool_random rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -293,7 +293,7 @@ fn run_oom(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHelpers } f
 test "gate4 blood oom lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -305,7 +305,7 @@ test "gate4 blood oom lavapipe" {
 test "gate4 blood oom rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -391,7 +391,7 @@ fn run_buffer_kinds(di: u32, needle: str) needs { VulkanFFI, VulkanRaw, VulkanHe
 test "gate4 blood buffer_kinds lavapipe" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("llvmpipe")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()
@@ -403,7 +403,7 @@ test "gate4 blood buffer_kinds lavapipe" {
 test "gate4 blood buffer_kinds rx9070xt" {
     let __vk_dispatch = provide { Dl } { vk_load_default() }
     provide { std.Unsafe } {
-    provide { VulkanRaw, VulkanHelpers, VulkanFFI.Loaded(__vk_dispatch) } {
+    provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
         let idx = probe_device_index4("9070")?
         assert idx >= 0
         VulkanFFI.bv_debug_msg_clear()

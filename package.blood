@@ -3,7 +3,7 @@ Package {
     entry: "blood_vk_compute.main"
     version: "0.1.0"
     ffi: Ffi {
-        symbols: ["vk*", "bv_*", "dlopen", "dlsym", "dlclose", "@indirect"]
+        symbols: ["vk*", "bv_*", "dlopen", "dlsym", "dlclose", "puts", "fflush", "@indirect"]
         common: Link { c_sources: ["src/vk_helpers.c"], include_dirs: ["src/vulkan_include"] }
     }
     batches: [

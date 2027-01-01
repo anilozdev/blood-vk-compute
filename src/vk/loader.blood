@@ -3150,3 +3150,8 @@ pub fn vk_load_dispatch(path: [u8]) -> VkDispatch needs { Dl } fails { VkError }
     }
     d
 }
+
+extern service LibC {
+    fn puts(@ptr s: [u8]) -> i32 = "puts"
+    fn fflush(stream: u64) -> i32 = "fflush"
+}
