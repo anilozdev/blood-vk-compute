@@ -1,5 +1,16 @@
 namespace blood_vk_compute
 
+fn saxpy_push_u32_le(mut b: std.bytes.Bytes, v: u32) {
+    b.push_byte((v & 255).to_u8())
+    b.push_byte(((v >> 8) & 255).to_u8())
+    b.push_byte(((v >> 16) & 255).to_u8())
+    b.push_byte(((v >> 24) & 255).to_u8())
+}
+
+fn saxpy_push_f32_le(mut b: std.bytes.Bytes, v: f32) {
+    saxpy_push_u32_le(mut b, v.to_bits())
+}
+
 fn example_saxpy_main() needs { VulkanFFI } fails { VkError } {
     let ctx = create_context()?
     let dev = create_compute_device(ctx)?
@@ -28,8 +39,8 @@ fn example_saxpy_main() needs { VulkanFFI } fails { VkError } {
     try_pipeline_bind_buffer(pipe, 1, y)?
 
     let push = std.bytes.Bytes.with_capacity(8)
-    test_push_f32_le(mut push, 2.0)
-    test_push_u32_le(mut push, n)
+    saxpy_push_f32_le(mut push, 2.0)
+    saxpy_push_u32_le(mut push, n)
 
     let batch = create_command_batch(dev)?
     dispatch_with_push_constants(dev, pipe, batch, 5, 1, 1, push.view_of())?

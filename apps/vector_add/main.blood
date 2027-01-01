@@ -1,0 +1,79 @@
+namespace vector_add
+
+fn run_vector_add() -> () needs { blood_vk_compute.VulkanFFI } fails { blood_vk_compute.VkError } {
+    let ctx = blood_vk_compute.create_context()?
+    let dev = blood_vk_compute.create_compute_device(ctx)?
+    let n: u64 = 1024
+    let bytes = n * 4
+
+    let a = blood_vk_compute.create_storage_buffer(dev, bytes, blood_vk_compute.BufferKind.HostVisible)?
+    let b = blood_vk_compute.create_storage_buffer(dev, bytes, blood_vk_compute.BufferKind.HostVisible)?
+    let c = blood_vk_compute.create_storage_buffer(dev, bytes, blood_vk_compute.BufferKind.HostVisible)?
+
+    let a_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let b_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let i: u32 = 0
+    while i.to_u64() < n {
+        a_vec.push(i * 3 + 7)
+        b_vec.push(i * 5 + 11)
+        i = i + 1
+    }
+    blood_vk_compute.buffer_upload_u32(a, a_vec.view_of())?
+    blood_vk_compute.buffer_upload_u32(b, b_vec.view_of())?
+
+    let spirv = blood_vk_compute.kernel_add_u32_spirv()
+    let pipe = blood_vk_compute.create_compute_pipeline(dev, spirv.view_of(), 3, 0)?
+    blood_vk_compute.pipeline_bind_buffer(pipe, 0, a)
+    blood_vk_compute.pipeline_bind_buffer(pipe, 1, b)
+    blood_vk_compute.pipeline_bind_buffer(pipe, 2, c)
+
+    let batch = blood_vk_compute.create_command_batch(dev)?
+    // add.comp uses local_size_x = 64, so 1024 elements need 16 groups.
+    blood_vk_compute.dispatch(dev, pipe, batch, 16, 1, 1)?
+
+    let out_vec: Vec<u32> = Vec.with_capacity<u32>(n)
+    let j: u32 = 0
+    while j.to_u64() < n {
+        out_vec.push(0)
+        j = j + 1
+    }
+    let out_slice = out_vec.view_of_mut()
+    blood_vk_compute.buffer_read_u32(c, mut out_slice)?
+
+    let k: u64 = 0
+    while k < n {
+        let kk = k.to_u32()
+        let expected: u32 = (kk * 3 + 7) + (kk * 5 + 11)
+        assert out_vec.view_of()[k] == expected
+        k = k + 1
+    }
+
+    blood_vk_compute.destroy_command_batch(move batch)
+    blood_vk_compute.destroy_pipeline(move pipe)
+    blood_vk_compute.destroy_buffer(move c)
+    blood_vk_compute.destroy_buffer(move b)
+    blood_vk_compute.destroy_buffer(move a)
+    blood_vk_compute.destroy_device(move dev)
+    blood_vk_compute.destroy_context(move ctx)
+    ()
+}
+
+pub fn main() -> () needs { std.sys.Stdio } {
+    let dispatch = provide { blood_vk_compute.Dl } { blood_vk_compute.vk_load_default() }
+    let r: i32 = try {
+        provide { std.Unsafe } {
+            provide { blood_vk_compute.VulkanRaw, blood_vk_compute.VulkanHelpers, blood_vk_compute.LibC, blood_vk_compute.VulkanFFI.Loaded(dispatch) } {
+                run_vector_add()?
+            }
+        }
+        1
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(blood_vk_compute.vk_error_message(e))
+            0
+        },
+    }
+    if r == 1 {
+        std.sys.Stdio.eprintln("vector_add: OK")
+    }
+}

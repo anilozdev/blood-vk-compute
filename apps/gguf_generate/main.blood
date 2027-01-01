@@ -1,0 +1,78 @@
+namespace gguf_generate
+
+fn usage() -> () needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("usage: gguf_generate <model.gguf> <prompt> <max_new_tokens>")
+}
+
+fn parse_u32(text: str) -> u32 fails { std.Malformed, std.Overflow } {
+    let n = std.num.parse_u64(text)?
+    if n > 4294967295 { fail std.Overflow {} }
+    n.to_u32()
+}
+
+fn generate(path: str, prompt: str, max_new_tokens: u32) -> () needs { blood_vk_compute.VulkanFFI, std.sys.Fs, std.sys.Stdio } fails { blood_vk_compute.VkError } {
+    let ctx = blood_vk_compute.create_context()?
+    defer blood_vk_compute.destroy_context(move ctx)
+    let dev = blood_vk_compute.create_compute_device(ctx)?
+    defer blood_vk_compute.destroy_device(move dev)
+    let tokens = blood_vk_compute.run_gguf_generation_tokens(dev, path, prompt, max_new_tokens)?
+    let file = try { std.sys.Fs.read(path)? } catch { _ => fail blood_vk_compute.vk_error(-1) }
+    let model = blood_vk_compute.parse_gguf_model(file.view_of())?
+    let tok = blood_vk_compute.llm_tokenizer_from_gguf(model)
+    let prompt_tokens = blood_vk_compute.llm_tokenize(tok, prompt)
+    let prompt_line = std.bytes.Bytes.new()
+    prompt_line.push_str("prompt_tokens:")
+    let pi: u64 = 0
+    while pi < prompt_tokens.len() {
+        prompt_line.push_str(" ")
+        prompt_line.push_u64(prompt_tokens.view_of()[pi].to_u64())
+        pi = pi + 1
+    }
+    std.sys.Stdio.eprintln(prompt_line.into_str_lossy())
+    let text = blood_vk_compute.llm_detokenize(tok, tokens.view_of())
+    std.sys.Stdio.eprintln(text)
+    let line = std.bytes.Bytes.new()
+    line.push_str("tokens:")
+    let i: u64 = 0
+    while i < tokens.len() {
+        line.push_str(" ")
+        line.push_u64(tokens.view_of()[i].to_u64())
+        i = i + 1
+    }
+    std.sys.Stdio.eprintln(line.into_str_lossy())
+    ()
+}
+
+pub fn main() -> () needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() < 3 {
+            usage()
+            return ()
+        }
+        let path = args.view_of()[0].clone()
+        let prompt = args.view_of()[1].clone()
+        let max_new = try { parse_u32(args.view_of()[2].clone())? } catch { _ => 0 }
+        if max_new == 0 {
+            usage()
+            return ()
+        }
+        let dispatch = provide { blood_vk_compute.Dl } { blood_vk_compute.vk_load_default() }
+        let r: i32 = try {
+            provide { std.Unsafe } {
+                provide { blood_vk_compute.VulkanRaw, blood_vk_compute.VulkanHelpers, blood_vk_compute.LibC, blood_vk_compute.VulkanFFI.Loaded(dispatch) } {
+                    generate(path, prompt, max_new)?
+                }
+            }
+            1
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln(blood_vk_compute.vk_error_message(e))
+                0
+            },
+        }
+        if r == 0 {
+            std.sys.Stdio.eprintln("gguf_generate: FAILED")
+        }
+    }
+}

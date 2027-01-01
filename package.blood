@@ -9,6 +9,6 @@ Package {
     batches: [
         Batch { name: "tests", marks: [.Test, .Leaf], include: ["tests/*_tests.blood"] }
         Batch { name: "examples", marks: [.Leaf], include: ["examples/*"] }
-        Batch { name: "default", include: ["*.blood", "src/vk/*.blood"], exclude: ["tests/*_tests.blood", "examples/*"] }
+        Batch { name: "default", include: ["*.blood", "src/vk/*.blood"], exclude: ["tests/*_tests.blood", "examples/*", "apps/*", "workspace.blood"] }
     ]
 }

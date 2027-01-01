@@ -1,6 +1,6 @@
 namespace blood_vk_compute
 
-extern service Dl {
+pub extern service Dl {
     fn dlopen(@ptr path: [u8], flags: i32) -> u64 = "dlopen"
     fn dlsym(handle: u64, @ptr name: [u8]) -> u64 = "dlsym"
     fn dlclose(handle: u64) -> i32 = "dlclose"
@@ -3151,7 +3151,7 @@ pub fn vk_load_dispatch(path: [u8]) -> VkDispatch needs { Dl } fails { VkError }
     d
 }
 
-extern service LibC {
+pub extern service LibC {
     fn puts(@ptr s: [u8]) -> i32 = "puts"
     fn fflush(stream: u64) -> i32 = "fflush"
 }

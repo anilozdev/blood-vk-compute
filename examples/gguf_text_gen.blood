@@ -1,7 +1,8 @@
 namespace blood_vk_compute
 
 /// End-to-end GGUF text generation example.
-/// Usage: provide a GGUF model path via argument in a real host harness.
+/// The runnable CLI is `apps/gguf_generate`. This example keeps a placeholder path
+/// for harnesses that only type-check the library example batch.
 pub fn example_gguf_text_gen_main() -> () needs { VulkanFFI, std.sys.Fs, std.sys.Stdio } {
     let path = "model.gguf"
     let prompt = "Hello"

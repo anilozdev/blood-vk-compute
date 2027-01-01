@@ -7,7 +7,7 @@ Goal: a typed, safe wrapper over the Vulkan compute API. The C ABI shim in `src/
 ## Current State
 - Package version is `0.1.0` (`package.blood`). Tag `v0.1.0` exists; later commits on `main` are documented under `CHANGELOG.md` `Unreleased`.
 - `blood check` is the type-check gate on Blood `0.0.26`.
-- Tests live under `tests/`: **17** VM unit/fuzz tests, **21** native GPU integration tests, **2** loader error tests, and Gate 3–9 tests (**103** named tests total).
+- Tests live under `tests/`: **18** VM unit/fuzz tests, **22** native GPU integration tests, **2** loader error tests, and Gate 3–9 tests (**105** named tests total).
 - Native GPU tests require a Vulkan device. GitHub CI uses Mesa lavapipe. Local Gate PASS requires both lavapipe and the RX 9070 XT.
 - `clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c` must stay warning-free.
 - All **48** GLSL shaders in `shaders/` compile via `python3 tools/compile_shaders.py` (`glslangValidator` -> `spirv-opt -O` -> `spirv-val`) with SHA-256 hashes in `shaders/manifest.sha256`.
@@ -27,8 +27,13 @@ Goal: a typed, safe wrapper over the Vulkan compute API. The C ABI shim in `src/
 - `kernels.blood` — Auto-generated embedded SPIR-V accessors for **48** compute/AI/vision/signal kernels.
 - `src/vk_kernels.c` — Generated C-embedded SPIR-V used by C baseline tools and CI shader checks; not compiled into the Blood library build.
 - `src/vk_helpers.c` — Standard-C helpers for slice/struct conversion, physical-device parsing, remaining `bv_vk_*` trampolines, queue locks, in-flight tracking, and leak counters.
-- `examples/` — `vector_add`, `saxpy`, `reduction`, `llm_inference`, `llm_runner`, `gguf_text_gen`, `vision_pipeline`, `multi_gpu_bench`, `vs_raw_vulkan_bench`.
+- `llm_runner.blood` — LLaMA GGUF loader, sentencepiece tokenizer, and greedy generation.
+- `workspace.blood` — Workspace root for the library plus consumer apps.
+- `apps/vector_add` — Standalone vector-add consumer.
+- `apps/gguf_generate` — CLI that takes a GGUF path, prompt, and token count.
+- `examples/` — `vector_add`, `saxpy`, `reduction`, `llm_inference`, `gguf_text_gen`, `vision_pipeline`, `multi_gpu_bench`, `vs_raw_vulkan_bench`.
 - `tests/` — unit, loader, GPU integration, and Gate 3–9 tests.
+- `tests/fixtures/tiny_llama_q8_0.gguf` — Handwritten llama fixture for CI parse, tokenize, and one forward pass.
 - `tools/` — shader compile, layout sentinel, C baselines, and Gate 2–9 runners.
 - `docs/` — living docs plus historical `docs/evidence/` and `docs/blockers/`.
 - `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md`, `todo.md`, `.github/workflows/ci.yml`.

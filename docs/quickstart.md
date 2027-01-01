@@ -24,7 +24,7 @@ bash tools/ensure_vulkan_headers.sh
 Tests live under `tests/`.
 
 ```sh
-# Pure VM unit tests (16 of 17; the safetensors/GGUF fuzz test needs native)
+# Pure VM unit tests (17 of 18; the safetensors/GGUF fuzz test needs native)
 ~/.blood/toolchains/v0.0.26/blood test --engine vm tests/unit_tests.blood \
   -k "gguf tokenizer" \
   -k "vk_align_up" \
@@ -55,13 +55,57 @@ VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
   -k "gate9 fault creation rx9070xt"
 ```
 
+## Session bootstrap
+
+A consumer program provides the Vulkan session in `main`. Library sources and
+`examples/` do not contain `std.Unsafe`; the root program entry does, because
+Blood requires that capability for `@indirect` Vulkan calls.
+
+```blood
+let dispatch = provide { blood_vk_compute.Dl } { blood_vk_compute.vk_load_default() }
+provide { std.Unsafe } {
+    provide { blood_vk_compute.VulkanRaw, blood_vk_compute.VulkanHelpers, blood_vk_compute.LibC, blood_vk_compute.VulkanFFI.Loaded(dispatch) } {
+        let ctx = blood_vk_compute.create_context()?
+        blood_vk_compute.destroy_context(move ctx)
+    }
+}
+```
+
 ## Run examples
+
+From this repository:
+
+```sh
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
+  ~/.blood/toolchains/v0.0.26/blood run vector_add.main
+```
+
+The same vector-add path is also covered by the Gate 7 harness:
 
 ```sh
 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
   ~/.blood/toolchains/v0.0.26/blood test --engine native --timeout 300 \
   -k "gate7 example vector_add lavapipe"
 ```
+
+Generate text from a local GGUF model:
+
+```sh
+~/.blood/toolchains/v0.0.26/blood run gguf_generate.main -- /path/to/model.gguf "Once upon a time" 16
+```
+
+## Depend on the library
+
+There is no release tag for the current `main` line. Pin the commit you checked:
+
+```sh
+blood pkg add github:anilozdev/blood-vk-compute@<commit> --allow-ffi
+```
+
+Replace `<commit>` with the full commit SHA you intend to use. The consumer
+`package.blood` needs `ffi: Ffi {}` and `allow_ffi: true` on that dependency. Inside this
+repository, `apps/vector_add` depends on the root package with
+`source: .Path { path: "../.." }`.
 
 ## One-hour soak test
 

@@ -1,0 +1,7 @@
+Package {
+    name: "vector_add"
+    version: "0.1.0"
+    entry: "vector_add.main"
+    ffi: Ffi {}
+    deps: [Dep { name: "blood_vk_compute", source: .Path { path: "../.." }, allow_ffi: true }]
+}

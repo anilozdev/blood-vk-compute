@@ -233,6 +233,7 @@ pub struct GpuWeight {
 pub struct GgufLlmRunner {
     pub pool: MemoryPool
     pub cfg: LlmConfig
+    pub max_seq: u32
     pub weights: Vec<GpuWeight>
     pub k_caches: Vec<Tensor>
     pub v_caches: Vec<Tensor>
@@ -409,6 +410,9 @@ pub fn create_gguf_llm_runner(dev: Device, gguf_path: str, max_seq: u32) -> Gguf
     let file = read_file_all(gguf_path)?
     let model = parse_gguf_model(file.view_of())?
     let cfg = llm_config_from_gguf(model)?
+    if max_seq == 0 || max_seq > cfg.n_ctx {
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
 
     // Size pool generously (dequantized F32 weights + KV cache + scratch).
     let pool = create_memory_pool(dev, 512 * 1024 * 1024, BufferKind.HostVisible)?
@@ -468,6 +472,7 @@ pub fn create_gguf_llm_runner(dev: Device, gguf_path: str, max_seq: u32) -> Gguf
     GgufLlmRunner {
         pool: pool,
         cfg: cfg,
+        max_seq: max_seq,
         weights: weights,
         k_caches: k_caches,
         v_caches: v_caches,
@@ -543,11 +548,11 @@ pub fn llm_runner_forward_token(dev: Device, mut reg: KernelRegistry, mut runner
         record_op_rope_f32(dev, mut reg, mut batch, runner.k, k_pairs, cfg.head_dim / 2, k_pairs, pos, 0, cfg.rope_theta, 1.0)?
         batch_compute_barrier(batch)
 
-        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, pos)?
+        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, runner.max_seq, cfg.head_dim, pos)?
         batch_compute_barrier(batch)
 
         let scale = 1.0 / (cfg.head_dim.to_f32().sqrt())
-        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, cfg.n_ctx, scale)?
+        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, runner.max_seq, scale)?
         batch_compute_barrier(batch)
 
         record_op_linear(dev, mut reg, mut batch, runner.weights[wo_i], runner.attn_out, runner.xb2, cfg.n_embd, cfg.n_embd)?
@@ -645,11 +650,11 @@ pub fn llm_runner_forward_token_record(dev: Device, mut reg: KernelRegistry, mut
         record_op_rope_f32(dev, mut reg, mut batch, runner.k, k_pairs, cfg.head_dim / 2, k_pairs, pos, 0, cfg.rope_theta, 1.0)?
         batch_compute_barrier(batch)
 
-        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, pos)?
+        record_op_kv_cache_update_f32(dev, mut reg, mut batch, runner.k, runner.v, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, runner.max_seq, cfg.head_dim, pos)?
         batch_compute_barrier(batch)
 
         let scale = 1.0 / (cfg.head_dim.to_f32().sqrt())
-        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, cfg.n_ctx, scale)?
+        record_op_flash_decoding_f32(dev, mut reg, mut batch, runner.q, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], runner.attn_out, cfg.n_head, cfg.n_kv_head, pos + 1, cfg.head_dim, runner.max_seq, scale)?
         batch_compute_barrier(batch)
 
         record_op_linear(dev, mut reg, mut batch, runner.weights[wo_i], runner.attn_out, runner.xb2, cfg.n_embd, cfg.n_embd)?
@@ -773,39 +778,236 @@ priv fn str_from_bytes(bytes: [u8], start: u64, len: u64) -> str {
 }
 
 priv fn is_sentencepiece_vocab(tok: LlmTokenizer) -> bool {
-    // Heuristic: vocab contains ▁ prefix tokens or scores are present (SPM unigram).
-    if tok.scores.len() > 0 && tok.scores.len() == tok.tokens.len() { return true }
-    let i: u64 = 0
-    while i < tok.tokens.len() && i < 200 {
-        let t = tok.tokens[i].clone()
-        let tb = std.bytes.of_str(t)
-        if tb.len() >= 3 && tb[0] == 226 && tb[1] == 150 && tb[2] == 129 { return true } // '▁'
-        i = i + 1
-    }
-    false
+    // llama.cpp SPM vocabs store one score per token and have no merge table.
+    tok.scores.len() > 0 && tok.scores.len() == tok.tokens.len() && tok.merges.len() == 0
 }
 
 priv fn sp_normalize(prompt: str, sp: bool) -> std.bytes.Bytes {
     let src = std.bytes.of_str(prompt)
     let out = std.bytes.Bytes.with_capacity(src.len() + 4)
     if sp {
-        // prepend ▁
-        out.push_byte(226); out.push_byte(150); out.push_byte(129)
+        // Match llama.cpp: escape spaces to U+2581, then prepend U+2581 unless already present.
+        let escaped = std.bytes.Bytes.with_capacity(src.len() * 3)
         let i: u64 = 0
         while i < src.len() {
             let b = src[i]
             if b == 32 {
-                out.push_byte(226); out.push_byte(150); out.push_byte(129)
+                escaped.push_byte(226); escaped.push_byte(150); escaped.push_byte(129)
             } else {
-                out.push_byte(b)
+                escaped.push_byte(b)
             }
             i = i + 1
+        }
+        let ev = escaped.view_of()
+        let starts_with_space = ev.len() >= 3 && ev[0] == 226 && ev[1] == 150 && ev[2] == 129
+        if !starts_with_space {
+            out.push_byte(226); out.push_byte(150); out.push_byte(129)
+        }
+        let j: u64 = 0
+        while j < ev.len() {
+            out.push_byte(ev[j])
+            j = j + 1
         }
     } else {
         let i: u64 = 0
         while i < src.len() { out.push_byte(src[i]); i = i + 1 }
     }
     out
+}
+
+priv fn utf8_char_len(b: u8) -> u64 {
+    if b < 128 { 1 }
+    else if b < 224 { 2 }
+    else if b < 240 { 3 }
+    else { 4 }
+}
+
+priv fn spm_byte_token(tok: LlmTokenizer, byte_val: u8) -> u32 {
+    let hx = "0123456789ABCDEF"
+    let name = std.bytes.Bytes.with_capacity(6)
+    name.push_byte(60); name.push_byte(48); name.push_byte(120)
+    name.push_byte(hx.byte(((byte_val >> 4) & 15).to_u64()))
+    name.push_byte(hx.byte((byte_val & 15).to_u64()))
+    name.push_byte(62)
+    let id = tok_find_token_id(tok, name.into_str_lossy())
+    if id >= 0 { id.to_u32() } else { byte_val.to_u32() }
+}
+
+priv fn spm_push_symbol_text(text: std.bytes.Bytes, start: u64, len: u64) -> str {
+    str_from_bytes(text.view_of(), start, len)
+}
+
+/// llama.cpp sentencepiece merge: repeatedly join the highest-scoring adjacent pair.
+priv fn llm_tokenize_spm(tok: LlmTokenizer, prompt: str) -> Vec<u32> {
+    let normalized = sp_normalize(prompt, true)
+    let bytes = normalized.view_of()
+    let sym_start: Vec<u64> = Vec.new<u64>()
+    let sym_len: Vec<u64> = Vec.new<u64>()
+    let sym_prev: Vec<i64> = Vec.new<i64>()
+    let sym_next: Vec<i64> = Vec.new<i64>()
+    let offs: u64 = 0
+    while offs < bytes.len() {
+        let mut_len = utf8_char_len(bytes[offs])
+        let take = if offs + mut_len <= bytes.len() { mut_len } else { bytes.len() - offs }
+        let idx = sym_start.len()
+        sym_start.push(offs)
+        sym_len.push(take)
+        sym_prev.push(if idx == 0 { -1 } else { (idx - 1).to_i64() })
+        sym_next.push(-1)
+        if idx > 0 { sym_next[idx - 1] = idx.to_i64() }
+        offs = offs + take
+    }
+
+    let bg_left: Vec<u64> = Vec.new<u64>()
+    let bg_right: Vec<u64> = Vec.new<u64>()
+    let bg_score: Vec<f32> = Vec.new<f32>()
+    let bg_size: Vec<u64> = Vec.new<u64>()
+    let merge_text: Vec<str> = Vec.new<str>()
+    let merge_left: Vec<u64> = Vec.new<u64>()
+    let merge_right: Vec<u64> = Vec.new<u64>()
+
+    let seed: u64 = 1
+    while seed < sym_start.len() {
+        let left = seed - 1
+        let right = seed
+        let text = spm_push_symbol_text(normalized, sym_start[left], sym_len[left] + sym_len[right])
+        let id = tok_find_token_id(tok, text.clone())
+        if id >= 0 {
+            bg_left.push(left)
+            bg_right.push(right)
+            bg_score.push(tok.scores[id.to_u64()])
+            bg_size.push(sym_len[left] + sym_len[right])
+            let found = rev_merge_index(merge_text.view_of(), text.clone())
+            if found >= 0 {
+                merge_left[found.to_u64()] = left
+                merge_right[found.to_u64()] = right
+            } else {
+                merge_text.push(text)
+                merge_left.push(left)
+                merge_right.push(right)
+            }
+        }
+        seed = seed + 1
+    }
+
+    loop {
+        let best: i64 = -1
+        let bi: u64 = 0
+        while bi < bg_left.len() {
+            let left = bg_left[bi]
+            let right = bg_right[bi]
+            if sym_len[left] != 0 && sym_len[right] != 0 && sym_len[left] + sym_len[right] == bg_size[bi] {
+                if best < 0 {
+                    best = bi.to_i64()
+                } else {
+                    let cur = best.to_u64()
+                    let better = bg_score[bi] > bg_score[cur] || (bg_score[bi] == bg_score[cur] && left < bg_left[cur])
+                    if better { best = bi.to_i64() }
+                }
+            }
+            bi = bi + 1
+        }
+        if best < 0 { break }
+        let chosen = best.to_u64()
+        let left = bg_left[chosen]
+        let right = bg_right[chosen]
+        sym_len[left] = sym_len[left] + sym_len[right]
+        sym_len[right] = 0
+        let nxt = sym_next[right]
+        sym_next[left] = nxt
+        if nxt >= 0 { sym_prev[nxt.to_u64()] = left.to_i64() }
+
+        let prev = sym_prev[left]
+        if prev >= 0 {
+            let p = prev.to_u64()
+            let text = spm_push_symbol_text(normalized, sym_start[p], sym_len[p] + sym_len[left])
+            let id = tok_find_token_id(tok, text.clone())
+            if id >= 0 {
+                bg_left.push(p)
+                bg_right.push(left)
+                bg_score.push(tok.scores[id.to_u64()])
+                bg_size.push(sym_len[p] + sym_len[left])
+                let found = rev_merge_index(merge_text.view_of(), text.clone())
+                if found >= 0 {
+                    merge_left[found.to_u64()] = p
+                    merge_right[found.to_u64()] = left
+                } else {
+                    merge_text.push(text)
+                    merge_left.push(p)
+                    merge_right.push(left)
+                }
+            }
+        }
+        if nxt >= 0 {
+            let r = nxt.to_u64()
+            let text = spm_push_symbol_text(normalized, sym_start[left], sym_len[left] + sym_len[r])
+            let id = tok_find_token_id(tok, text.clone())
+            if id >= 0 {
+                bg_left.push(left)
+                bg_right.push(r)
+                bg_score.push(tok.scores[id.to_u64()])
+                bg_size.push(sym_len[left] + sym_len[r])
+                let found = rev_merge_index(merge_text.view_of(), text.clone())
+                if found >= 0 {
+                    merge_left[found.to_u64()] = left
+                    merge_right[found.to_u64()] = r
+                } else {
+                    merge_text.push(text)
+                    merge_left.push(left)
+                    merge_right.push(r)
+                }
+            }
+        }
+    }
+
+    let pieces: Vec<u32> = Vec.new<u32>()
+    if sym_start.len() == 0 { return pieces }
+    let todo: Vec<u64> = Vec.new<u64>()
+    let chain: Vec<u64> = Vec.new<u64>()
+    let walk: i64 = 0
+    while walk >= 0 {
+        chain.push(walk.to_u64())
+        walk = sym_next[walk.to_u64()]
+    }
+    let ci = chain.len()
+    while ci > 0 {
+        ci = ci - 1
+        todo.push(chain[ci])
+    }
+    while todo.len() > 0 {
+        let last = todo.len() - 1
+        let sym = todo[last]
+        let popped = todo.pop() ?? sym
+        let text = spm_push_symbol_text(normalized, sym_start[sym], sym_len[sym])
+        let id = tok_find_token_id(tok, text.clone())
+        if id >= 0 {
+            pieces.push(id.to_u32())
+        } else {
+            let found = rev_merge_index(merge_text.view_of(), text)
+            if found >= 0 {
+                todo.push(merge_right[found.to_u64()])
+                todo.push(merge_left[found.to_u64()])
+            } else {
+                let b0 = sym_start[sym]
+                let bl = sym_len[sym]
+                let bj: u64 = 0
+                while bj < bl {
+                    pieces.push(spm_byte_token(tok, bytes[b0 + bj]))
+                    bj = bj + 1
+                }
+            }
+        }
+    }
+    pieces
+}
+
+priv fn rev_merge_index(texts: [str], text: str) -> i64 {
+    let i: u64 = 0
+    while i < texts.len() {
+        if texts[i] == text { return i.to_i64() }
+        i = i + 1
+    }
+    -1
 }
 
 priv fn hex_val(b: u8) -> i32 {
@@ -850,6 +1052,19 @@ pub fn llm_tokenize(tok: LlmTokenizer, prompt: str) -> Vec<u32> {
         let i: u64 = 0
         while i < b.len() { out.push(b[i].to_u32()); i = i + 1 }
         return out
+    }
+
+    if is_sentencepiece_vocab(tok) {
+        let pieces = llm_tokenize_spm(tok, prompt)
+        let final_out: Vec<u32> = Vec.new<u32>()
+        if tok.add_bos { final_out.push(tok.bos) }
+        let pi: u64 = 0
+        while pi < pieces.len() {
+            final_out.push(pieces[pi])
+            pi = pi + 1
+        }
+        if tok.add_eos { final_out.push(tok.eos) }
+        return final_out
     }
 
     let sp = is_sentencepiece_vocab(tok)
@@ -1084,7 +1299,7 @@ pub fn llm_runner_prefill_sequence(dev: Device, mut reg: KernelRegistry, mut run
         while t2 < seq {
             let k_t = tensor_slice_1d_f32(k_seq, (t2 * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
             let v_t = tensor_slice_1d_f32(v_seq, (t2 * cfg.n_kv_head * cfg.head_dim).to_u64(), (cfg.n_kv_head * cfg.head_dim).to_u64())?
-            record_op_kv_cache_update_f32(dev, mut reg, mut batch, k_t, v_t, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, cfg.n_ctx, cfg.head_dim, start_pos + t2)?
+            record_op_kv_cache_update_f32(dev, mut reg, mut batch, k_t, v_t, runner.k_caches[layer.to_u64()], runner.v_caches[layer.to_u64()], cfg.n_kv_head, 1, runner.max_seq, cfg.head_dim, start_pos + t2)?
             t2 = t2 + 1
         }
         batch_compute_barrier(batch)
@@ -1150,29 +1365,44 @@ pub fn llm_runner_prefill_batched(dev: Device, mut reg: KernelRegistry, mut runn
     pos
 }
 
-/// End-to-end GGUF model runner: load model, run prompt tokens, greedy-decode `max_new_tokens`, return generated text.
-pub fn run_gguf_text_generation(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> str needs { VulkanFFI, std.sys.Fs } fails { VkError } {
-    let runner = create_gguf_llm_runner(dev, gguf_path, 2048)?
+/// End-to-end GGUF model runner: load model, run prompt tokens, greedy-decode `max_new_tokens`, return generated token ids.
+pub fn run_gguf_generation_tokens(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> Vec<u32> needs { VulkanFFI, std.sys.Fs } fails { VkError } {
+    let file = read_file_all(gguf_path)?
+    let model = parse_gguf_model(file.view_of())?
+    let cfg = llm_config_from_gguf(model)?
+    let tok = llm_tokenizer_from_gguf(model)
+    let runner = create_gguf_llm_runner(dev, gguf_path, cfg.n_ctx)?
     let reg = create_kernel_registry(dev)?
     defer destroy_kernel_registry(move reg)
 
-    let file = read_file_all(gguf_path)?
-    let model = parse_gguf_model(file.view_of())?
-    let tok = llm_tokenizer_from_gguf(model)
-
     let prompt_tokens = llm_tokenize(tok, prompt)
+    if prompt_tokens.len() == 0 || prompt_tokens.len().to_u32() > runner.max_seq {
+        destroy_memory_pool(move runner.pool)
+        fail make_error(VkErrorKind.InvalidArgument)
+    }
     let pos: u32 = 0
     pos = llm_runner_prefill_batched(dev, mut reg, mut runner, prompt_tokens.view_of(), pos)?
 
     let generated: Vec<u32> = Vec.new<u32>()
     let step: u32 = 0
-    while step < max_new_tokens {
+    while step < max_new_tokens && pos < runner.max_seq {
         let next = llm_runner_greedy_sample(dev, mut reg, mut runner)?
         if next == runner.cfg.eos_token { break }
         generated.push(next)
+        if pos + 1 >= runner.max_seq { break }
         llm_runner_forward_token(dev, mut reg, mut runner, next, pos)?
         pos = pos + 1
         step = step + 1
     }
+    destroy_memory_pool(move runner.pool)
+    generated
+}
+
+/// End-to-end GGUF model runner: load model, run prompt tokens, greedy-decode `max_new_tokens`, return generated text.
+pub fn run_gguf_text_generation(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> str needs { VulkanFFI, std.sys.Fs } fails { VkError } {
+    let file = read_file_all(gguf_path)?
+    let model = parse_gguf_model(file.view_of())?
+    let tok = llm_tokenizer_from_gguf(model)
+    let generated = run_gguf_generation_tokens(dev, gguf_path, prompt, max_new_tokens)?
     llm_detokenize(tok, generated.view_of())
 }

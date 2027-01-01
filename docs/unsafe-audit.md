@@ -9,19 +9,22 @@ grep -R "std.Unsafe" -n . --include=*.blood
 ## Result
 
 - Library source (`lib.blood`, `runtime_ext.blood`, `infra.blood`, `tensor.blood`,
-  `ai_ops.blood`, `bench.blood`, `kernels.blood`, `src/vk/ffi.blood`, `src/vk/loader.blood`):
+  `ai_ops.blood`, `bench.blood`, `kernels.blood`, `llm_runner.blood`, `src/vk/ffi.blood`,
+  `src/vk/loader.blood`):
   **0 uses**.
 - Examples (`examples/*.blood`): **0 uses**.
-- All `std.Unsafe` uses occur in `tests/*_tests.blood` harnesses, where they are
+- Standalone apps (`apps/*/main.blood`) provide `std.Unsafe` in `main`, because Blood
+  allows that capability only in the root program entry or in tests.
+- All other `std.Unsafe` uses occur in `tests/*_tests.blood` harnesses, where they are
   required to provide the dynamically loaded `Dl`, `VulkanRaw`, `VulkanHelpers`, and
   `VulkanFFI` services.
 
-Total test-harness `provide { std.Unsafe }` blocks: **84**.
+Total test-harness `provide { std.Unsafe }` blocks: **85**.
 
 | File | Blocks | Purpose of the unsafe capability |
 |---|---:|---|
 | `tests/unit_tests.blood` | 1 | VM-level unit tests that exercise FFI-shaped helpers. |
-| `tests/gpu_integration_tests.blood` | 21 | GPU integration tests using the Vulkan FFI. |
+| `tests/gpu_integration_tests.blood` | 22 | GPU integration tests using the Vulkan FFI. |
 | `tests/gate3_blood_tests.blood` | 5 | Instance/device creation and cleanup tests. |
 | `tests/gate4_buffer_tests.blood` | 10 | Buffer allocation, mapping, upload, and readback tests. |
 | `tests/gate5_vector_add_tests.blood` | 2 | Vector-add pipeline and dispatch tests. |
@@ -36,8 +39,10 @@ Total test-harness `provide { std.Unsafe }` blocks: **84**.
 
 ## Invariants
 
-1. No public API user code requires `std.Unsafe`; examples are checked by
-   `grep -rn "Unsafe" examples/` in the gate scripts.
+1. Library sources and `examples/` contain no `std.Unsafe`. Examples are checked
+   by `grep -rn "Unsafe" examples/` in the gate scripts. A standalone consumer
+   `main` under `apps/` provides `std.Unsafe` because Blood allows that
+   capability only in the root program entry or in tests.
 2. The only dynamic loading path is `src/vk/loader.blood` (`extern service Dl`).
    It is not itself a `std.Unsafe` use; it declares `dlopen`, `dlsym`, and
    `dlclose` through Blood's extern-service mechanism.

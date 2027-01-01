@@ -350,3 +350,39 @@ test "gguf tokenizer greedy longest match without merges" {
     let back = llm_detokenize(tok, ids.view_of())
     assert back == "Hi"
 }
+
+test "gguf tokenizer spm score merges" {
+    let tokens: Vec<str> = Vec.new<str>()
+    tokens.push("<unk>")
+    tokens.push("<s>")
+    tokens.push("</s>")
+    tokens.push("▁")
+    tokens.push("H")
+    tokens.push("i")
+    tokens.push("▁H")
+    tokens.push("▁Hi")
+    let scores: Vec<f32> = Vec.new<f32>()
+    scores.push(-10.0)
+    scores.push(-10.0)
+    scores.push(-10.0)
+    scores.push(-5.0)
+    scores.push(-1.0)
+    scores.push(-1.0)
+    scores.push(-0.5)
+    scores.push(0.0)
+    let tok = LlmTokenizer {
+        tokens: tokens,
+        merges: Vec.new<str>(),
+        scores: scores,
+        bos: 1,
+        eos: 2,
+        add_bos: true,
+        add_eos: false,
+    }
+    let ids = llm_tokenize(tok, "Hi")
+    assert ids.len() == 2
+    assert ids[0] == 1
+    assert ids[1] == 7
+    let back = llm_detokenize(tok, ids.view_of())
+    assert back == "<s> Hi"
+}

@@ -1,12 +1,15 @@
 # blood-vk-compute Public API (v0.1.0)
 
 This document is the public API contract for `blood_vk_compute` version `0.1.0` (Blood toolchain `0.0.26`).
-All examples and user code must use only the symbols listed here. `std.Unsafe` is
-never required in user code.
+Library sources and `examples/` contain no `std.Unsafe`. A standalone consumer
+program must still provide the Vulkan session in its own `main`, because Blood
+allows `provide { std.Unsafe }` only in the root program entry or in tests.
 
 ## 0. Module scope and API counts
 
-Public API counts are taken from current `pub fn` declarations in the `0.1.0` tree. The Phase 9 evidence commit was `75ebca218c08df747c0201f4e90903f0ce523c56`; later `main` commits did not change these module totals:
+Public API counts are taken from current `pub fn` declarations in the `0.1.0` tree.
+The Phase 9 evidence commit was `75ebca218c08df747c0201f4e90903f0ce523c56`. The
+core `lib.blood` count is unchanged. `llm_runner.blood` is now a library source.
 
 | Module file | `pub fn` count | Stability in `0.1.0` |
 |---|---:|---|
@@ -17,13 +20,33 @@ Public API counts are taken from current `pub fn` declarations in the `0.1.0` tr
 | `ai_ops.blood` | 74 | AI/ML operation API |
 | `bench.blood` | 3 | Benchmark helper API |
 | `kernels.blood` | 48 | Generated SPIR-V accessor API |
+| `llm_runner.blood` | 16 | GGUF runner, tokenizer, and generation API |
 | `src/vk/loader.blood` | 3 | Loader API |
-| **Total** | **375** | 144 core + 231 non-core |
+| **Total** | **391** | 144 core + 247 non-core |
 
 Core `0.1.0` API sections below document the 144 functions in `lib.blood`. The
-remaining 231 functions are public but are not part of the minimal core contract;
+remaining 247 functions are public but are not part of the minimal core contract;
 their signatures live in the corresponding source files and are subject to change
 in later releases.
+
+## Session bootstrap
+
+Every public Vulkan call declares `needs { VulkanFFI }`. A consumer `main` loads
+the dispatch table and provides the services before calling the library:
+
+```blood
+let dispatch = provide { blood_vk_compute.Dl } { blood_vk_compute.vk_load_default() }
+provide { std.Unsafe } {
+    provide { blood_vk_compute.VulkanRaw, blood_vk_compute.VulkanHelpers, blood_vk_compute.LibC, blood_vk_compute.VulkanFFI.Loaded(dispatch) } {
+        let ctx = blood_vk_compute.create_context()?
+        // buffers, pipelines, dispatch
+        blood_vk_compute.destroy_context(move ctx)
+    }
+}
+```
+
+The consumer package needs `ffi: Ffi {}` and must depend on `blood_vk_compute` with `allow_ffi: true`.
+Runnable programs live in `apps/vector_add` and `apps/gguf_generate`.
 
 ## 1. Context
 
@@ -160,7 +183,24 @@ pub fn destroy_command_stream(move stream: CommandStream) needs { VulkanFFI }
 ## 7. Examples
 
 See `examples/vector_add.blood`, `examples/saxpy.blood`, `examples/reduction.blood`.
-All examples use only the symbols in this document and contain no `std.Unsafe`.
+Those example functions contain no `std.Unsafe`; the Gate 7 harness provides the
+Vulkan session. Standalone programs under `apps/` provide that session in `main`.
+
+Higher-level calls used by real programs, outside the 144 core functions:
+
+```blood
+pub fn op_rmsnorm_f32(...)
+pub fn parse_gguf_model(bytes: [u8]) -> GgufModel needs { VulkanFFI } fails { VkError }
+pub fn create_gguf_llm_runner(dev: Device, gguf_path: str, max_seq: u32) -> GgufLlmRunner needs { VulkanFFI, std.sys.Fs } fails { VkError }
+pub fn run_gguf_generation_tokens(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> Vec<u32> needs { VulkanFFI, std.sys.Fs } fails { VkError }
+pub fn run_gguf_text_generation(dev: Device, gguf_path: str, prompt: str, max_new_tokens: u32) -> str needs { VulkanFFI, std.sys.Fs } fails { VkError }
+pub fn llm_tokenize(tok: LlmTokenizer, prompt: str) -> Vec<u32>
+```
+
+`op_*` signatures are in `ai_ops.blood`. GGUF parsing is in `tensor.blood`. The
+LLaMA runner is in `llm_runner.blood`. `apps/gguf_generate` calls
+`run_gguf_generation_tokens` and prints the detokenized text plus token ids.
+
 ## 8. Complete core API reference (lib.blood)
 
 All public functions in lib.blood. Signatures reproduced verbatim from source.

@@ -7,7 +7,7 @@
 [![Status](https://img.shields.io/badge/status-main%20ready-brightgreen.svg)](https://github.com/anilozdev/blood-vk-compute)
 
 > Headless Vulkan compute (GPGPU / AI / Vision / Signal) library for **Blood** (`0.0.26`).
-> Compute-only: no graphics, no windowing, no swapchain. `0` `std.Unsafe` blocks in `src/` and `examples/`.
+> Compute-only: no graphics, no windowing, no swapchain. `0` `std.Unsafe` blocks in library sources and `examples/`. A consumer `main` provides the Vulkan session.
 
 ## What it is
 
@@ -35,7 +35,8 @@ timestamp pools, and 48 ready-to-dispatch SPIR-V compute kernels.
 - **Kernels (48):** `fill`, `copy`, `saxpy`, `reduce`, `prefix_sum`, `matmul` (16x16 tiled),
   quantization packers (Q8_0, Q4_0, BitNet b1.58), GGUF/SafeTensors loaders, and more.
 - **Multi-GPU:** `MultiGpuContext` all-reduce.
-- **Safety:** zero `std.Unsafe` in `src/` and `examples/`; all public paths return typed
+- **Safety:** zero `std.Unsafe` in library sources and `examples/`; consumer programs
+  provide the Vulkan session in `main`; all public paths return typed
   `VkError`; `checked_mul_u64` overflow guards.
 
 ## Verified status
@@ -57,15 +58,21 @@ bash tools/ensure_vulkan_headers.sh
 clang -fsyntax-only -Wall -Wextra -Werror src/vk_helpers.c src/vk_kernels.c
 ```
 
-Run an example:
+Run the standalone vector-add program:
 
 ```sh
 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
-  ~/.blood/toolchains/v0.0.26/blood test --engine native --timeout 120 --show-output -k "gate7 example vector_add lavapipe"
+  ~/.blood/toolchains/v0.0.26/blood run vector_add.main
+```
+
+Generate text from a local GGUF model:
+
+```sh
+~/.blood/toolchains/v0.0.26/blood run gguf_generate.main -- /path/to/model.gguf "Once upon a time" 16
 ```
 
 Other examples in `examples/`: `saxpy`, `reduction`, `vision_pipeline`, `llm_inference`,
-`llm_runner`, `gguf_text_gen`, `multi_gpu_bench`, `vs_raw_vulkan_bench`.
+`gguf_text_gen`, `multi_gpu_bench`, `vs_raw_vulkan_bench`.
 
 ## Compatibility
 
@@ -76,13 +83,13 @@ See [docs/compatibility.md](docs/compatibility.md) for driver/GPU/Vulkan version
 
 ## Documentation map
 
-- [docs/api.md](docs/api.md) — public API (144 core + 231 non-core functions)
+- [docs/api.md](docs/api.md) — public API (144 core + 247 non-core functions)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module layout and loader design
 - [docs/KERNELS.md](docs/KERNELS.md) — 48 compute kernels
 - [docs/quickstart.md](docs/quickstart.md) — setup and first run
 - [docs/troubleshooting.md](docs/troubleshooting.md) — common issues
 - [docs/compatibility.md](docs/compatibility.md) — verified hardware/drivers
-- [docs/unsafe-audit.md](docs/unsafe-audit.md) — `std.Unsafe` audit (84 test blocks, 0 in src/examples)
+- [docs/unsafe-audit.md](docs/unsafe-audit.md) — `std.Unsafe` audit (85 test blocks, 0 in src/examples)
 - [docs/SAFETY_AND_SECURITY.md](docs/SAFETY_AND_SECURITY.md) — input hardening and memory safety
 - [bench/RESULTS.md](bench/RESULTS.md) — benchmark results
 - [CHANGELOG.md](CHANGELOG.md) — release history

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Workspace apps `apps/vector_add` and `apps/gguf_generate` that consume `blood_vk_compute` as a separate package.
+- Library GGUF runner in `llm_runner.blood`, including sentencepiece tokenization and greedy token generation.
+- Tiny llama GGUF fixture at `tests/fixtures/tiny_llama_q8_0.gguf` for parse, tokenize, and one forward pass.
+
 ### Fixed
 
 - Stopped the GPU kernel parity test from calling `query_device_fault_info` on a healthy device. `vkGetDeviceFaultInfoEXT` is valid only after `VK_ERROR_DEVICE_LOST`.
@@ -17,6 +23,7 @@
 ### Documentation
 
 - Living docs now describe package version `0.1.0`, `src/vk/` FFI paths, 48 shaders, and the `tests/` layout.
+- Consumer docs describe the Vulkan session bootstrap, including the root-program `std.Unsafe` requirement.
 - CI and local scripts run the VM-capable unit-test suite instead of a single VM test.
 
 ## v0.1.0

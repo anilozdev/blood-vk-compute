@@ -1713,3 +1713,37 @@ test "gpu command batch desc pool overflow" {
     }
     }
 }
+
+test "tiny llama gguf fixture parse tokenize and forward" {
+    provide { std.sys.Host } {
+        let __vk_dispatch = provide { Dl } { vk_load_default() }
+        provide { std.Unsafe } {
+        provide { VulkanRaw, VulkanHelpers, LibC, VulkanFFI.Loaded(__vk_dispatch) } {
+            let file = std.sys.Fs.read("tests/fixtures/tiny_llama_q8_0.gguf")?
+            let model = parse_gguf_model(file.view_of())?
+            let cfg = llm_config_from_gguf(model)?
+            assert cfg.n_layer == 1
+            assert cfg.n_embd == 32
+            assert cfg.vocab_size == 16
+            let tok = llm_tokenizer_from_gguf(model)
+            let ids = llm_tokenize(tok, "Hi")
+            assert ids.len() == 2
+            assert ids[0] == 1
+            assert ids[1] == 7
+
+            let ctx = create_context()?
+            let dev = create_compute_device(ctx)?
+            let runner = create_gguf_llm_runner(dev, "tests/fixtures/tiny_llama_q8_0.gguf", cfg.n_ctx)?
+            let reg = create_kernel_registry(dev)?
+            llm_runner_forward_token(dev, mut reg, mut runner, ids[0], 0)?
+            llm_runner_forward_token(dev, mut reg, mut runner, ids[1], 1)?
+            let next = llm_runner_greedy_sample(dev, mut reg, mut runner)?
+            assert next < cfg.vocab_size
+            destroy_kernel_registry(move reg)
+            destroy_memory_pool(move runner.pool)
+            destroy_device(move dev)
+            destroy_context(move ctx)
+        }
+        }
+    }
+}
