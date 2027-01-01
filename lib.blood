@@ -939,6 +939,12 @@ fn query_device_info(pd: u64, index: u32) -> DeviceInfo needs { VulkanFFI } {
         supports_bda = VulkanFFI.bv_read_u32(f12v, 164) != 0
     }
 
+    // Vulkan 1.1 fallback: extension presence implies feature availability for these promoted features.
+    if api_version < VK_API_VERSION_1_2 {
+        if has_device_extension(pd, "VK_KHR_buffer_device_address") { supports_bda = true }
+        if has_device_extension(pd, "VK_KHR_timeline_semaphore") { supports_timeline = true }
+    }
+
     let supports_coop_mat = has_device_extension(pd, "VK_KHR_cooperative_matrix")
 
     DeviceInfo {
@@ -1146,6 +1152,8 @@ pub fn create_compute_device_by_index(ctx: Context, device_index: u32, opts: Dev
     let push_desc_name = push_ascii_cstr("VK_KHR_push_descriptor")
     let coop_mat_name = push_ascii_cstr("VK_KHR_cooperative_matrix")
     let sync2_name = push_ascii_cstr("VK_KHR_synchronization2")
+    let bda_ext_name = push_ascii_cstr("VK_KHR_buffer_device_address")
+    let timeline_ext_name = push_ascii_cstr("VK_KHR_timeline_semaphore")
     let fault_name = push_ascii_cstr("VK_EXT_device_fault")
     let dev_ext_arr = zero_bytes(40)
     let dev_ext_count: u32 = 0
@@ -1169,6 +1177,18 @@ pub fn create_compute_device_by_index(ctx: Context, device_index: u32, opts: Dev
     }
     if enable_sync2 && info.api_version < VK_API_VERSION_1_3 {
         let ep = VulkanFFI.bv_slice_ptr(sync2_name.view_of())
+        let es = dev_ext_arr.slice_mut(0, 40)
+        VulkanFFI.bv_write_u64(mut es, dev_ext_count.to_u64() * 8, ep)
+        dev_ext_count = dev_ext_count + 1
+    }
+    if enable_bda && info.api_version < VK_API_VERSION_1_2 {
+        let ep = VulkanFFI.bv_slice_ptr(bda_ext_name.view_of())
+        let es = dev_ext_arr.slice_mut(0, 40)
+        VulkanFFI.bv_write_u64(mut es, dev_ext_count.to_u64() * 8, ep)
+        dev_ext_count = dev_ext_count + 1
+    }
+    if enable_timeline && info.api_version < VK_API_VERSION_1_2 {
+        let ep = VulkanFFI.bv_slice_ptr(timeline_ext_name.view_of())
         let es = dev_ext_arr.slice_mut(0, 40)
         VulkanFFI.bv_write_u64(mut es, dev_ext_count.to_u64() * 8, ep)
         dev_ext_count = dev_ext_count + 1

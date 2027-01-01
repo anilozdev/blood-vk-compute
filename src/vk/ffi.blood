@@ -85,6 +85,8 @@ pub const VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2: i32 = 1000314001
 pub const VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2: i32 = 1000314002
 pub const VK_STRUCTURE_TYPE_DEPENDENCY_INFO: i32 = 1000314003
 pub const VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES: i32 = 1000314007
+pub const VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES: i32 = 1000257002
+pub const VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES: i32 = 1000207003
 pub const VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO: i32 = 14
 pub const VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO: i32 = 15
 pub const VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO: i32 = 31
@@ -1578,10 +1580,25 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         VulkanHelpers.bv_memcpy_f64_from_u64(mut dst, src_addr)
     }
     fn bv_cstr_eq_at(buf: [u8], off: u64, needle: [u8]) -> u32 {
-        VulkanHelpers.bv_cstr_eq_at(buf, off, needle)
+        if off >= buf.len() { return 0 }
+        let max_len = buf.len() - off
+        if needle.len() >= max_len { return 0 }
+        let mut_i: u64 = 0
+        while mut_i < needle.len() {
+            if buf[off + mut_i] != needle[mut_i] { return 0 }
+            mut_i = mut_i + 1
+        }
+        if buf[off + needle.len()] == 0 { 1 } else { 0 }
     }
     fn bv_cstr_len_at(buf: [u8], off: u64, max_scan: u64) -> u32 {
-        VulkanHelpers.bv_cstr_len_at(buf, off, max_scan)
+        if off >= buf.len() { return 0 }
+        let limit = buf.len() - off
+        if max_scan < limit { limit = max_scan }
+        let i: u64 = 0
+        while i < limit && buf[off + i] != 0 {
+            i = i + 1
+        }
+        i.to_u32()
     }
     fn bv_pd_props_size() -> u64 {
         VulkanHelpers.bv_pd_props_size()
@@ -1680,7 +1697,20 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         VulkanHelpers.bv_debug_print_all()
     }
     fn bv_bytes_contains(hay: [u8], needle: [u8]) -> u32 {
-        VulkanHelpers.bv_bytes_contains(hay, needle)
+        if needle.len() == 0 { return 1 }
+        if needle.len() > hay.len() { return 0 }
+        let i: u64 = 0
+        while i + needle.len() <= hay.len() {
+            let ok: u32 = 1
+            let j: u64 = 0
+            while j < needle.len() {
+                if hay[i + j] != needle[j] { ok = 0; break }
+                j = j + 1
+            }
+            if ok == 1 { return 1 }
+            i = i + 1
+        }
+        0
     }
     fn bv_vmrss_kb() -> i64 {
         VulkanHelpers.bv_vmrss_kb()
@@ -1698,16 +1728,36 @@ pub layer VulkanFFI.Loaded(dispatch: VkDispatch): VulkanFFI needs { VulkanRaw, V
         VulkanHelpers.bv_print_skip(label, reason)
     }
     fn bv_fill_pattern(mut dst: [u8]) -> () {
-        VulkanHelpers.bv_fill_pattern(mut dst)
+        let i: u64 = 0
+        while i < dst.len() {
+            dst[i] = (((i * 131) + 7) & 255).to_u8()
+            i = i + 1
+        }
     }
     fn bv_bytes_equal(a: [u8], b: [u8]) -> u32 {
-        VulkanHelpers.bv_bytes_equal(a, b)
+        if a.len() != b.len() { return 0 }
+        let i: u64 = 0
+        while i < a.len() {
+            if a[i] != b[i] { return 0 }
+            i = i + 1
+        }
+        1
     }
     fn bv_bytes_first_diff(a: [u8], b: [u8]) -> u64 {
-        VulkanHelpers.bv_bytes_first_diff(a, b)
+        let n = if a.len() < b.len() { a.len() } else { b.len() }
+        let i: u64 = 0
+        while i < n {
+            if a[i] != b[i] { return i }
+            i = i + 1
+        }
+        n
     }
     fn bv_xorshift64(state: u64) -> u64 {
-        VulkanHelpers.bv_xorshift64(state)
+        let s = state
+        s = s ^ (s << 13)
+        s = s ^ (s >> 7)
+        s = s ^ (s << 17)
+        s
     }
     fn bv_print_roundtrip(label: [u8], size: u64, ok: u32, first_diff: u64) -> () {
         VulkanHelpers.bv_print_roundtrip(label, size, ok, first_diff)
