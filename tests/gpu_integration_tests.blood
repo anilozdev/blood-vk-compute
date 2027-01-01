@@ -1086,10 +1086,11 @@ test "gpu v1 full kernel parity suite and p9-p15 gates" {
         let batch = create_command_batch(dev)?
         defer destroy_command_batch(move batch)
 
-        // 1. Live VK_EXT_memory_budget & fault info probe
+        // 1. Live VK_EXT_memory_budget probe.
+        // query_device_fault_info calls vkGetDeviceFaultInfoEXT, which is valid
+        // only after VK_ERROR_DEVICE_LOST (VUID-vkGetDeviceFaultInfoEXT-device-07336).
         let budget = query_memory_budget(dev)
         assert budget.total_device_local_bytes > 0
-        let _fault = query_device_fault_info(dev)
 
         // 2. Corrupt PipelineCache header rejection
         let corrupt = zero_bytes(16)

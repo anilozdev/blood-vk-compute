@@ -99,6 +99,8 @@ pub struct DeviceFaultReport {
 }
 
 /// Query `VK_EXT_device_fault` information after `VK_ERROR_DEVICE_LOST`.
+/// `vkGetDeviceFaultInfoEXT` requires the device to be in the lost state.
+/// Calling this on a healthy device is invalid and raises a validation error.
 pub fn query_device_fault_info(dev: Device) -> DeviceFaultReport needs { VulkanFFI } {
     if dev.fn_get_device_fault_info == 0 {
         return DeviceFaultReport {

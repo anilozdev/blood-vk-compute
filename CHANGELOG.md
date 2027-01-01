@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Stopped the GPU kernel parity test from calling `query_device_fault_info` on a healthy device. `vkGetDeviceFaultInfoEXT` is valid only after `VK_ERROR_DEVICE_LOST`.
+
 ### Changed
 
 - Ported selected C helpers toward Blood and kept remaining ABI shims in `src/vk_helpers.c`.

@@ -21,6 +21,9 @@
 - Inspect the ring buffer with `VulkanFFI.bv_debug_print_all()` in tests.
 - Validation errors are counted by `validation_error_count()` and must be zero
   for passing gates.
+- Call `query_device_fault_info` only after a Vulkan call returns
+  `VkErrorKind.DeviceLost`. Calling it on a healthy device trips
+  `VUID-vkGetDeviceFaultInfoEXT-device-07336`.
 
 ## Out-of-memory errors
 
